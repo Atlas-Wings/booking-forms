@@ -35,6 +35,22 @@ Both are `PUBLIC_` variables, so they end up in the browser. Do not put secrets 
 - `/` lists the forms.
 - `/transport` is the transport request form.
 
+These two pages are a temporary example. See the plan below.
+
+## Plan
+
+- **One form at the root.** There will be a single booking form at
+  `book.atlaswings.ma/`, not one path per form.
+- **Everything comes in the link.** The form type, the brand ID (`aw_brand`) and
+  the tracking values (`utm_*`) are passed as query params, for example
+  `book.atlaswings.ma/?type=transport&aw_brand=...&utm_source=...`.
+- **Saved on arrival.** The form reads these params when the visitor lands and
+  saves them, so the channel is kept even if the visitor moves around.
+- **Clean address bar.** After saving, the params are removed from the address
+  bar with `history.replaceState`.
+- The brand ID and the tracking values are sent with each request to the back
+  office. Form settings will come from the back office (Module 2 Configuration).
+
 ## Deploy
 
 Deployed on Vercel, at **book.atlaswings.ma**. Vercel detects Astro, runs
