@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/booking.css';
 
 interface Props {
 	title?: string;
@@ -12,15 +13,23 @@ const { title = 'Atlas Wings booking' } = Astro.props;
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
+		<!-- Light or dark: follows the device. ?theme=light|dark forces one (for checks). Runs before paint. -->
+		<script is:inline>
+			(function () {
+				var f = new URLSearchParams(location.search).get('theme');
+				var m = matchMedia('(prefers-color-scheme: dark)');
+				var apply = function () { document.documentElement.classList.toggle('dark', f ? f === 'dark' : m.matches); };
+				apply();
+				if (!f) m.addEventListener('change', apply);
+			})();
+		</script>
 	</head>
-	<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
-		<main class="mx-auto w-full max-w-xl px-4 py-8 sm:py-12">
-			<slot />
-		</main>
+	<body>
+		<slot />
 	</body>
 </html>
