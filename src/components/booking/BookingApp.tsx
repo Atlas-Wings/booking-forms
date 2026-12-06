@@ -9,7 +9,6 @@ import { longDate } from '../../lib/dates';
 import { mockApp, mockScenario, mockUi } from '../../lib/mock-data';
 import type { Brand, FormConfig, FormSettings, MessagingApp, Product } from '../../lib/types';
 import { FormCard, PhoneBar, PhoneSummary, ProductHeader, Summary } from './Form';
-import { Ic } from './Icon';
 import { buildRequest, clearDraft, emptyDraft, FIELD_ORDER, handleOf, loadDraft, sampleDraft, saveDraft, ticketTotal, validate, type Draft, type FieldKey } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
@@ -114,14 +113,14 @@ export default function BookingApp() {
 	let body;
 	if (load === 'error') {
 		body = (
-			<StateCard red icon="CloudCross" title={T.errLoadT} text={T.errLoadP}>
-				<button type="button" className="btn out" onClick={fetchForm}><Ic n="Refresh" v="Linear" size={15} />{T.tryAgain}</button>
+			<StateCard red title={T.errLoadT} text={T.errLoadP}>
+				<button type="button" className="btn out" onClick={fetchForm}>{T.tryAgain}</button>
 			</StateCard>
 		);
 	} else if (load === 'inactive') {
-		body = <StateCard icon="Global" title={T.inactiveT} text={T.inactiveP}><WaButton href={waLink(DEFAULT_BRAND.whatsapp)} /></StateCard>;
+		body = <StateCard title={T.inactiveT} text={T.inactiveP}><WaButton href={waLink(DEFAULT_BRAND.whatsapp)} /></StateCard>;
 	} else if (load === 'noProduct') {
-		body = <StateCard icon="Ticket" title={T.noProductT} text={T.noProductP}><a className="btn out" href={brand.website}><Ic n="ArrowLeft2" size={15} />{T.backToSite}</a></StateCard>;
+		body = <StateCard title={T.noProductT} text={T.noProductP}><a className="btn out" href={brand.website}>{T.backToSite}</a></StateCard>;
 	} else if (done && product) {
 		body = <Success reference={done.reference} draft={done.draft} product={product} brand={brand} />;
 	}
@@ -135,9 +134,9 @@ export default function BookingApp() {
 					{loading ? <span className="brand" aria-hidden><Sk w={28} h={28} r={8} /><Sk w={150} h={12} /></span>
 						: <span className="brand"><Logo brand={topBrand} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
 					<span className="top-r">
-						<span className="secure"><Ic n="ShieldTick" size={15} />{T.secure}</span>
+						<span className="secure">{T.secure}</span>
 						<a className="help" href={waLink(topBrand.whatsapp)} target="_blank" rel="noopener noreferrer">
-							<Ic n="Whatsapp" size={16} /><span className="desk-only">{T.helpLong}</span><span className="phone-only">{T.help}</span>
+							<span className="desk-only">{T.helpLong}</span><span className="phone-only">{T.help}</span>
 						</a>
 					</span>
 				</div>
@@ -173,13 +172,12 @@ function Success({ reference, draft, product, brand }: { reference: string; draf
 	const recap = [draft.date && longDate(draft.date), draft.time, T.ticketsN(ticketTotal(draft.tickets))].filter(Boolean).join(' · ');
 	return (
 		<section className="card ok-card" aria-live="polite">
-			<span className="ok-ic"><Ic n="TickCircle" v="Bold" size={48} /></span>
+			<span className="ok-ic"></span>
 			<h2>{T.okTitle}</h2>
 			<p className="st-s">{T.okThanks(first)}<b>{draft.email}</b>.</p>
 			<div className="ref">
 				<span className="muted">{T.ref}</span><b className="mono">{reference}</b>
-				<button type="button" className="icon-btn cp" title={T.copy} aria-label={T.copy} onClick={copy}><Ic n={copied ? 'TickCircle' : 'Copy'} size={14} /></button>
-				{copied && <span className="cp-ok" role="status">{T.copied}</span>}
+				<button type="button" className="btn out sm cp" onClick={copy} aria-live="polite">{copied ? T.copied : T.copy}</button>
 			</div>
 			<div className="ok-sum"><b className="ell" title={product.name}>{product.name}</b><span className="muted">{recap}</span></div>
 			<p className="st-s">{T.okConfirm1}<b>{T.appNames[draft.app]}</b> ({handleOf(draft)}){T.okConfirm2}</p>

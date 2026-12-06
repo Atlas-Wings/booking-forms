@@ -1,7 +1,6 @@
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from 'react';
 import { T } from '../../config/copy';
 import type { Brand } from '../../lib/types';
-import { Ic } from './Icon';
 
 export const Sk = ({ w = '100%', h = 10, r = 6, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) => (
 	<span className="sk" aria-hidden style={{ width: w, height: h, borderRadius: r, ...style }} />
@@ -15,7 +14,7 @@ export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
 	);
 }
 
-export const Soon = () => <span className="soon"><Ic n="Clock" size={11} />{T.soon}</span>;
+export const Soon = () => <span className="soon">{T.soon}</span>;
 
 /** A field: label, control, then the error line or the note. `name` marks it for "scroll to the first error". */
 export function Field({ id, label, children, note, err, soon, name, className = '' }: {
@@ -25,20 +24,19 @@ export function Field({ id, label, children, note, err, soon, name, className = 
 		<div className={`f${err ? ' has-err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
 			<label htmlFor={id}>{label}{soon && <Soon />}</label>
 			{children}
-			{err ? <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={12} />{err}</span>
+			{err ? <span className="ferr" id={id ? `${id}-err` : undefined} role="alert">{err}</span>
 				: note && <span className="hint" id={id ? `${id}-note` : undefined}>{note}</span>}
 		</div>
 	);
 }
 
 /** A text input in the field style. Long values are cut with "…"; the full value shows in the tooltip. */
-export function TextInput({ id, icon, value, onChange, onBlur, placeholder, err, type = 'text', autoComplete, inputMode, describedBy, maxLength = 200, right, noPaste, disabled }: {
-	id: string; icon?: string; value: string; onChange: (v: string) => void; onBlur?: () => void; placeholder?: string; err?: boolean;
+export function TextInput({ id, value, onChange, onBlur, placeholder, err, type = 'text', autoComplete, inputMode, describedBy, maxLength = 200, right, noPaste, disabled }: {
+	id: string; value: string; onChange: (v: string) => void; onBlur?: () => void; placeholder?: string; err?: boolean;
 	type?: string; autoComplete?: string; inputMode?: 'text' | 'email' | 'tel'; describedBy?: string; maxLength?: number; right?: ReactNode; noPaste?: boolean; disabled?: boolean;
 }) {
 	return (
 		<div className={`in${err ? ' err' : ''}${disabled ? ' dis' : ''}`}>
-			{icon && <Ic n={icon} size={16} className="in-ic" />}
 			<input
 				id={id} type={type} value={value} placeholder={placeholder} title={value || undefined} autoComplete={autoComplete} disabled={disabled}
 				inputMode={inputMode} maxLength={maxLength} aria-invalid={err || undefined} aria-describedby={describedBy}
@@ -50,10 +48,9 @@ export function TextInput({ id, icon, value, onChange, onBlur, placeholder, err,
 	);
 }
 
-export function StateCard({ icon, title, text, red, children }: { icon: string; title: string; text: string; red?: boolean; children?: ReactNode }) {
+export function StateCard({ title, text, red, children }: { title: string; text: string; red?: boolean; children?: ReactNode }) {
 	return (
-		<section className="card state" role={red ? 'alert' : undefined}>
-			<span className={`s-ic${red ? ' red' : ''}`}><Ic n={icon} size={44} /></span>
+		<section className={`card state${red ? ' err-s' : ''}`} role={red ? 'alert' : undefined}>
 			<b>{title}</b>
 			<p>{text}</p>
 			{children}
@@ -62,7 +59,7 @@ export function StateCard({ icon, title, text, red, children }: { icon: string; 
 }
 
 export function WaButton({ href }: { href: string }) {
-	return <a className="btn out" href={href} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={15} />{T.messageUs}</a>;
+	return <a className="btn out" href={href} target="_blank" rel="noopener noreferrer">{T.messageUs}</a>;
 }
 
 export const waLink = (num: string, text?: string) => `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}`;

@@ -3,7 +3,7 @@
 import { BOOKING_CONFIG } from '../../config/booking';
 import { LANGUAGE_NAMES, T } from '../../config/copy';
 import { longDate, shortDate } from '../../lib/dates';
-import type { Brand, FormSettings, MessagingApp, Product, Tickets } from '../../lib/types';
+import type { Brand, FormSettings, Product, Tickets } from '../../lib/types';
 import { Ic } from './Icon';
 import { countedTickets, handleOf, ticketTotal, ticketsLine, type Draft, type Errors, type FieldKey } from './model';
 import { CountrySelect, InlineCalendar, TimeSelect } from './Pickers';
@@ -17,12 +17,10 @@ export function ProductHeader({ product, brand, loading }: { product: Product; b
 		<div className={`prod${loading ? ' loadf' : ''}`}>
 			<span className="crumb">{crumb}</span>
 			<h1 className="p-n" title={product.name}>{product.name}</h1>
-			<span className="p-b">{T.by} <b>{brand.name}</b> · <span className="ok-t"><Ic n="TickCircle" size={13} />{T.freeCancel}</span></span>
+			<span className="p-b">{T.by} <b>{brand.name}</b> · <span className="ok-t">{T.freeCancel}</span></span>
 		</div>
 	);
 }
-
-const APP_ICONS: Record<MessagingApp, string> = { whatsapp: 'Whatsapp', telegram: 'Send2', signal: 'MessageText1', other: 'Messages2' };
 
 function TicketRow({ k, label, age, note, value, canAdd, onChange, disabled }: {
 	k: keyof Tickets; label: string; age: string; note?: string; value: number; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean;
@@ -55,11 +53,11 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 
 	return (
 		<section className={`card fcard${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
-			{alertCount > 0 && <p className="alert" role="alert"><Ic n="Danger" size={16} /><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
+			{alertCount > 0 && <p className="alert" role="alert"><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
 			<fieldset disabled={dis}>
 				<div className="sec-h"><span className="n">1</span><span className="sh-t">{T.secWhen}</span></div>
 				<div className="when-g">
-					<Field label={T.date} name="date" err={errors.date} note={<><Ic n="InfoCircle" size={12} />{T.dateNote(settings.minNoticeHours, settings.bookAheadDays)}</>}>
+					<Field label={T.date} name="date" err={errors.date} note={<>{T.dateNote(settings.minNoticeHours, settings.bookAheadDays)}</>}>
 						<InlineCalendar id="f-date" value={draft.date} settings={settings} disabled={dis} onChange={(v) => { up({ date: v }); touch('date'); }} />
 					</Field>
 					<Field id="f-time" label={T.time} name="time" err={errors.time}>
@@ -76,7 +74,7 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 						<TicketRow k="adult" label={T.adult} age={T.adultAge} value={t.adult} canAdd={canAdd('adult')} disabled={dis} onChange={(v) => setTicket('adult', v)} />
 						<div className="tk-sum"><span>{T.total}</span><b className="num">{T.ticketsN(ticketTotal(t))}</b></div>
 					</div>
-					{errors.tickets ? <span className="ferr tk-err" role="alert"><Ic n="Danger" size={12} />{errors.tickets}</span>
+					{errors.tickets ? <span className="ferr tk-err" role="alert">{errors.tickets}</span>
 						: countedTickets(t) >= settings.maxTickets && <span className="hint tk-err">{T.maxNote(settings.maxTickets)}</span>}
 				</div>
 
@@ -85,7 +83,7 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 					<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
 						err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
 				</Field>
-				<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={<><Ic n="Whatsapp" size={12} className="wa" />{T.phoneNote}</>}>
+				<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={<>{T.phoneNote}</>}>
 					<div className="phone-in">
 						<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => { up({ phoneCountry: iso }); }} />
 						<TextInput id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(v) => up({ phone: v })} onBlur={() => touch('phone')}
@@ -97,10 +95,10 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 						<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
 							placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} />
 					</Field>
-					<Field id="f-email2" label={T.email2} name="email2" err={errors.email2}>
+					<Field id="f-email2" label={T.email2} name="email2" err={errors.email2} note={emailsMatch ? <span className="ok-msg" id="f-email2-ok">{T.emailsMatch}</span> : undefined}>
 						<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
 							err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!BOOKING_CONFIG.allowPasteConfirmEmail}
-							right={emailsMatch && <Ic n="TickCircle" size={16} className="ok-i" />} />
+							describedBy={emailsMatch ? 'f-email2-ok' : undefined} />
 					</Field>
 				</div>
 				<Field label={T.app} note={T.appNote}>
@@ -109,7 +107,7 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 							<label key={id} className={`app${id === draft.app ? ' on' : ''}`}>
 								<input type="radio" className="sr-only" name="app" value={id} checked={id === draft.app} disabled={dis}
 									onChange={() => up({ app: id, handle: id === 'whatsapp' || id === 'signal' ? '' : id === draft.app ? draft.handle : '', handleEdited: false })} />
-								<Ic n={APP_ICONS[id]} size={15} />{T.appNames[id]}
+								{T.appNames[id]}
 							</label>
 						))}
 					</div>
@@ -121,7 +119,7 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 						placeholder={draft.app === 'telegram' ? T.handleTelegramPh : draft.app === 'other' ? T.handleOtherPh : ''} maxLength={80} />
 				</Field>
 				<Field id="f-lang" label={T.language} note={T.languageNote}>
-					<div className="in"><Ic n="Global" size={16} className="in-ic" />
+					<div className="in">
 						<select id="f-lang" value={draft.language} onChange={(e) => up({ language: e.target.value })}>
 							{BOOKING_CONFIG.languages.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l] ?? l}</option>)}
 						</select>
@@ -138,12 +136,12 @@ export function FormCard({ draft, set, settings, errors, alertCount, touch, lock
 							</Field>
 							<Field label={T.payMethod} soon>
 								<div className="pm-row">
-									<span className="pm dis" aria-disabled="true"><Ic n="Card" size={15} />{T.card}</span>
-									<span className="pm dis" aria-disabled="true"><Ic n="MoneyRecive" size={15} />{T.cash}</span>
+									<span className="pm dis" aria-disabled="true">{T.card}</span>
+									<span className="pm dis" aria-disabled="true">{T.cash}</span>
 								</div>
 							</Field>
 						</div>
-						<p className="note"><Ic n="InfoCircle" size={13} />{T.payNote}</p>
+						<p className="note">{T.payNote}</p>
 					</>
 				)}
 			</fieldset>
@@ -157,15 +155,15 @@ export function SummaryBody({ product, draft, loading }: { product: Product; dra
 		<div className={`sm-b${loading ? ' loadf' : ''}`}>
 			<b className="sm-pn ell2" title={product.name}>{product.name}</b>
 			<ul className="sm-l">
-				<li><Ic n="Calendar" size={14} />{draft.date ? <span className="ell">{longDate(draft.date)}</span> : <span className="muted">{T.noDate}</span>}</li>
-				<li><Ic n="Clock" size={14} />{draft.time || <span className="muted">{T.noTime}</span>}</li>
-				<li><Ic n="Ticket" size={14} />{n ? <span className="ell" title={ticketsLine(draft.tickets)}>{ticketsLine(draft.tickets)}</span> : <span className="muted">{T.noTickets}</span>}</li>
+				<li>{draft.date ? <span className="ell">{longDate(draft.date)}</span> : <span className="muted">{T.noDate}</span>}</li>
+				<li>{draft.time || <span className="muted">{T.noTime}</span>}</li>
+				<li>{n ? <span className="ell" title={ticketsLine(draft.tickets)}>{ticketsLine(draft.tickets)}</span> : <span className="muted">{T.noTickets}</span>}</li>
 			</ul>
 		</div>
 	);
 }
 
-const Failed = () => <p className="alert sm" role="alert"><Ic n="Danger" size={15} /><span><b>{T.failedT}</b> {T.failedP}</span></p>;
+const Failed = () => <p className="alert sm" role="alert"><span><b>{T.failedT}</b> {T.failedP}</span></p>;
 
 export function Summary({ product, draft, loading, sending, failed, onSend }: {
 	product: Product; draft: Draft; loading?: boolean; sending: boolean; failed: boolean; onSend: () => void;

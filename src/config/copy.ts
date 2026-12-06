@@ -53,6 +53,7 @@ export const EN = {
 	email: 'Email address',
 	emailPh: 'name@example.com',
 	email2: 'Confirm email address',
+	emailsMatch: 'The two emails match.',
 	app: 'Messaging app',
 	appNote: "We send your driver's details there.",
 	appNames: { whatsapp: 'WhatsApp', telegram: 'Telegram', signal: 'Signal', other: 'Other' } as Record<string, string>,

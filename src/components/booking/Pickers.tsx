@@ -68,7 +68,7 @@ export function TimeSelect({ id, value, onChange, onClose, date, settings, err, 
 		<div className="rel" ref={p.wrapRef}>
 			<button type="button" id={id} ref={p.triggerRef} disabled={disabled} aria-haspopup="listbox" aria-expanded={p.open} aria-invalid={err || undefined}
 				className={`in sel-btn${value ? '' : ' ph'}${p.open ? ' focus' : ''}${err ? ' err' : ''}`} onClick={() => setOpen(!p.open)}>
-				<Ic n="Clock" size={16} className="in-ic" /><span className="in-t ell">{value || T.timePh}</span><Ic n="ArrowDown2" size={14} className="muted" />
+				<span className="in-t ell">{value || T.timePh}</span><Ic n="ArrowDown2" size={14} className="muted" />
 			</button>
 			{p.open && (
 				<>
@@ -80,7 +80,7 @@ export function TimeSelect({ id, value, onChange, onClose, date, settings, err, 
 							return (
 								<button type="button" role="option" aria-selected={s === value} key={s} data-t={s} disabled={off} title={off ? T.tooSoon(settings.minNoticeHours) : undefined}
 									className={`opt-r${s === value ? ' sel' : ''}`} onClick={() => { onChange(s); p.close(); onClose(); }}>
-									{s}{s === value && <Ic n="TickCircle" size={15} />}
+									{s}
 								</button>
 							);
 						})}
@@ -117,7 +117,7 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 					<div className="sheet-bd" onClick={() => p.setOpen(false)} />
 					<div className="pop-t cc-pop">
 						<span className="grab" />
-						<label className="cc-s"><Ic n="SearchNormal1" v="Linear" size={14} />
+						<label className="cc-s">
 							<input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.searchCountry} aria-label={T.searchCountry} />
 						</label>
 						<div className="cc-list" role="listbox" aria-label={T.country}>
