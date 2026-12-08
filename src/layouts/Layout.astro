@@ -18,16 +18,9 @@ const { title = 'Atlas Wings booking' } = Astro.props;
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
-		<!-- Light or dark: follows the device. ?theme=light|dark forces one (for checks). Runs before paint. -->
-		<script is:inline>
-			(function () {
-				var f = new URLSearchParams(location.search).get('theme');
-				var m = matchMedia('(prefers-color-scheme: dark)');
-				var apply = function () { document.documentElement.classList.toggle('dark', f ? f === 'dark' : m.matches); };
-				apply();
-				if (!f) m.addEventListener('change', apply);
-			})();
-		</script>
+		<!-- Light mode only (owner): no dark theme, even on a device set to dark. -->
+		<meta name="color-scheme" content="light only" />
+		<meta name="theme-color" content="#f4f4f5" />
 	</head>
 	<body>
 		<slot />

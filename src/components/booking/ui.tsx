@@ -6,10 +6,14 @@ export const Sk = ({ w = '100%', h = 10, r = 6, style }: { w?: number | string; 
 	<span className="sk" aria-hidden style={{ width: w, height: h, borderRadius: r, ...style }} />
 );
 
+/** The brand logo from Module 2; the initials on the brand colour when there is none or it fails to load. */
 export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
+	const [broken, setBroken] = useState(false);
+	useEffect(() => setBroken(false), [brand.logoUrl]);
+	const img = brand.logoUrl && !broken;
 	return (
-		<span className="b-logo" aria-hidden style={{ width: size, height: size, background: brand.color, fontSize: size * 0.36 }}>
-			{brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : brand.initials}
+		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: size, height: size, background: img ? undefined : brand.color, fontSize: size * 0.36 }}>
+			{img ? <img src={brand.logoUrl!} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : brand.initials}
 		</span>
 	);
 }
@@ -17,6 +21,11 @@ export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
 export const Soon = () => <span className="soon">{T.soon}</span>;
 
 /** A field: label, control, then the error line or the note. `name` marks it for "scroll to the first error". */
+/** A country flag (SVG from country-flag-icons, served from /flags; Windows has no emoji flags). */
+export function Flag({ iso }: { iso: string }) {
+	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={20} height={14} loading="lazy" decoding="async" />;
+}
+
 export function Field({ id, label, children, note, err, soon, name, className = '' }: {
 	id?: string; label: ReactNode; children: ReactNode; note?: ReactNode; err?: string; soon?: boolean; name?: string; className?: string;
 }) {
@@ -58,11 +67,13 @@ export function StateCard({ title, text, red, children }: { title: string; text:
 	);
 }
 
-export function WaButton({ href }: { href: string }) {
+/** "Message us" on WhatsApp. Hidden when there is no number (BOOKING_CONFIG.helpWhatsapp, or the brand's). */
+export function WaButton({ href }: { href: string | null }) {
+	if (!href) return null;
 	return <a className="btn out" href={href} target="_blank" rel="noopener noreferrer">{T.messageUs}</a>;
 }
 
-export const waLink = (num: string, text?: string) => `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+export const waLink = (num: string | null, text?: string) => (num ? `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null);
 
 /** True below 768px (phone layout). False on the server. */
 export function useIsPhone() {

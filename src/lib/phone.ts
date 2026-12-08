@@ -5,10 +5,7 @@ export interface Country {
 	iso: CountryCode;
 	name: string;
 	dial: string; // "+44"
-	flag: string; // emoji
 }
-
-const flagOf = (iso: string) => String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 
 let cache: Country[] | null = null;
 export function countries(): Country[] {
@@ -16,7 +13,7 @@ export function countries(): Country[] {
 	let names: Intl.DisplayNames | null = null;
 	try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* old browser: ISO codes */ }
 	cache = getCountries()
-		.map((iso) => ({ iso, name: names?.of(iso) ?? iso, dial: `+${getCountryCallingCode(iso)}`, flag: flagOf(iso) }))
+		.map((iso) => ({ iso, name: names?.of(iso) ?? iso, dial: `+${getCountryCallingCode(iso)}` }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 	return cache;
 }

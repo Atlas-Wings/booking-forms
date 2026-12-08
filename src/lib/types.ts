@@ -8,8 +8,7 @@ export interface Brand {
 	initials: string;
 	color: string; // the logo tile colour (and the accent if ACCENT = "brand")
 	active: boolean;
-	whatsapp: string; // digits only, for wa.me links
-	website: string; // "Back to the website" on the product-not-available page
+	website: string; // brand.websiteUrl: "Back to the website" on the product-not-available page
 }
 
 export interface CategoryRef {
@@ -17,20 +16,55 @@ export interface CategoryRef {
 	name: string;
 }
 
-/** Module 3 Products. The client clicks a product on the brand's website; the link carries aw_product. */
-export interface Product {
-	id: string; // aw_product, e.g. "prd_RAK_AIRPORT"
+/** One way to book the product (e.g. "Group tour"), with its start times and product prices. */
+export interface ProductOption {
+	id: string;
 	name: string;
-	category: CategoryRef;
-	subCategory: CategoryRef | null;
+	description: string | null;
+	durationMinutes: number | null;
+	startTimes: string[]; // "HH:mm", the times the client can pick
+	prices: Record<string, number>; // people type code → product price (the day price comes from availability)
+}
+
+/** A people type (adult, child, infant…). Only enabled ones are sent. */
+export interface PeopleType {
+	code: string;
+	label: string;
+	minAge: number | null;
+	maxAge: number | null;
+	minCount: number;
+	maxCount: number;
+	countsInSeats: boolean; // false: an infant that does not count toward the max
+}
+
+/** The product the client clicked on (the link carries aw_product = the product id). */
+export interface Product {
+	id: string; // product.ref (UUID)
+	name: string;
+	category: CategoryRef | null; // the top category
+	subCategory: CategoryRef | null; // the product's own category (null when it sits on a top category)
+	verified: boolean;
+	currency: string; // "EUR"
+	priceFrom: number | null;
+	options: ProductOption[];
+	peopleTypes: PeopleType[];
+	capacity: { minPeople: number; maxPeople: number };
+	freeCancellationHours: number | null;
 }
 
 /** Configuration › Form settings */
+/** Configuration › Form settings (version 2). Defaults: DEFAULT_SETTINGS in src/config/booking.ts. */
 export interface FormSettings {
-	minNoticeHours: number;
-	bookAheadDays: number;
-	timeStepMinutes: number;
-	maxTickets: number; // passengers per booking
+	minNoticeHours: number; // dates.minNoticeHours
+	bookAheadMonths: number; // dates.maxMonthsAhead: the last bookable day is today + N months (Casablanca)
+	firstSlot: string; // dates.firstSlot "HH:mm"
+	lastSlot: string; // dates.lastSlot "HH:mm"
+	timeStepMinutes: 15 | 30 | 60; // dates.slotStepMinutes
+	maxTickets: number; // tickets.maxPerBooking
+	infantsCountTowardMax: boolean; // tickets.infantsCountTowardMax
+	languages: string[]; // contact.languages (ISO codes); the first is the fallback
+	allowPasteConfirmEmail: boolean; // contact.allowPasteConfirmEmail
+	helpWhatsapp: string | null; // help.whatsappNumber (digits). null: no WhatsApp buttons
 }
 
 /** GET /api/public/form?product=…&brand=… */
@@ -53,16 +87,30 @@ export interface Channel {
 
 export type MessagingApp = 'whatsapp' | 'telegram' | 'signal' | 'other';
 
-export interface Tickets {
-	infant: number;
-	child: number;
-	adult: number;
+/** People type code → count, e.g. { adult: 2, child: 1 }. */
+export type Tickets = Record<string, number>;
+
+/** GET /api/public/availability: one day. */
+export type DayStatus = 'open' | 'closed' | 'full';
+export interface DayAvailability {
+	status: DayStatus;
+	priceFrom: number | null;
+	prices: Record<string, Record<string, number>> | null; // optionId → people type → day price
+}
+/** GET /api/public/availability: one month. */
+export interface MonthAvailability {
+	month: string; // "YYYY-MM"
+	currency: string;
+	days: Record<string, DayAvailability>; // "YYYY-MM-DD" → day
 }
 
 /** POST /api/public/requests. "When to pay" and "Payment method" are not sent yet. */
 export interface BookingRequest {
-	productId: string;
+	productRef: string; // the product id (UUID)
+	productName?: string; // the name from the link, if any (unverified)
 	brandId: string;
+	optionId?: string; // left out when the product has one option
+	// No price: the server calculates it. Any price in the body would be ignored.
 	channel: Channel;
 	date: string; // yyyy-mm-dd
 	time: string; // HH:mm
@@ -73,10 +121,21 @@ export interface BookingRequest {
 	messaging: { app: MessagingApp; handle: string };
 	language: string;
 	browser: { language: string; timeZone: string };
+	/** Anti-spam: a hidden field people never fill (bots do), and when the form was ready (ISO). */
+	website: string;
+	startedAt: string;
 }
 export interface BookingResult {
 	reference: string;
 }
+
+/** Why a send failed, mapped from the server answer (see lib/api.ts). */
+export type SendError =
+	| { kind: 'validation'; fields: Partial<Record<string, string>> } // 400 validation_error, per field
+	| { kind: 'rateLimited'; retryAfterSeconds: number | null } // 429
+	| { kind: 'inactive' } // the brand was turned off since the page loaded
+	| { kind: 'noProduct'; brand: Brand | null } // the product was turned off since the page loaded
+	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
 export type LoadResult =
 	| { status: 'ok'; config: FormConfig }

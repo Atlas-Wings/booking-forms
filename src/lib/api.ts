@@ -1,45 +1,98 @@
-// The back-office calls (booking form v2 SPEC §5). While the API is not built, the mock answers (src/lib/mock-data.ts).
-import { mockGetForm, mockSendRequest } from './mock-data';
-import type { BookingRequest, BookingResult, LoadResult } from './types';
-
-/** Set to false when GET /api/public/form and POST /api/public/requests exist. */
-const USE_MOCK = true;
-
-const API = (import.meta.env.PUBLIC_BACKOFFICE_API_URL ?? 'https://api.atlaswings.ma').replace(/\/$/, '');
+// The back-office calls (design/bookings/public-api-contract.md):
+//   GET  /api/public/form?brand=…&product=…
+//   GET  /api/public/availability?product=…&month=YYYY-MM&brand=…
+//   POST /api/public/requests
+// Server answers are read by the mappers in src/lib/api-shapes.ts, so a change in the Backend's
+// shapes only touches that file. Errors: { error, message, ...extra }.
+import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
+import { mockGetAvailability, mockGetForm, mockSendRequest } from './mock-data';
+import type { BookingRequest, BookingResult, Brand, LoadResult, MonthAvailability, SendError } from './types';
 
 /**
- * Expected answers (to agree with backend):
- * 200 { brand, product, settings }; 404 { reason: "brand" } for an unknown or inactive brand;
- * 404 { reason: "product", brand } for a missing, unknown or inactive product.
+ * The real back office by default. Local dev can use the mock with PUBLIC_USE_MOCK=true
+ * (a production build never uses it).
  */
-export async function getForm(productId: string | null, brandId: string | null): Promise<LoadResult> {
-	if (USE_MOCK) return mockGetForm(productId, brandId);
+export const USE_MOCK = import.meta.env.DEV && import.meta.env.PUBLIC_USE_MOCK === 'true';
+
+// Empty (the default): same-origin /api, which vercel.json rewrites to api.atlaswings.ma (no CORS needed).
+// Local dev against a back office: PUBLIC_BACKOFFICE_API_URL=http://localhost:<port> (its CORS allows localhost:4321).
+const API = (import.meta.env.PUBLIC_BACKOFFICE_API_URL ?? '').replace(/\/$/, '');
+const TIMEOUT_MS = 15000;
+
+async function call(path: string, init: RequestInit = {}): Promise<Response> {
+	const ctrl = new AbortController();
+	const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+	try {
+		// No cookies: the public API is anonymous, so no CSRF token is needed.
+		return await fetch(`${API}${path}`, { ...init, credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json', ...init.headers } });
+	} finally {
+		clearTimeout(t);
+	}
+}
+
+const body = (res: Response) => res.json().catch(() => null) as Promise<Record<string, unknown> | null>;
+/** 404/410 product_* answers carry the brand, so "This product is not available" can still show it. */
+const brandOf = (b: Record<string, unknown> | null): Brand | null => mapBrand(b?.brand as Parameters<typeof mapBrand>[0], API);
+
+/** Load the brand, the product and the form settings. */
+export async function getForm(productId: string | null, brandId: string | null, productName: string | null = null): Promise<LoadResult> {
+	if (USE_MOCK) return mockGetForm(productId, brandId, productName);
 	try {
 		const q = new URLSearchParams();
-		if (productId) q.set('product', productId);
 		if (brandId) q.set('brand', brandId);
-		const res = await fetch(`${API}/api/public/form?${q}`, { headers: { Accept: 'application/json' } });
-		if (res.status === 404 || res.status === 410) {
-			const body = await res.json().catch(() => null);
-			return body?.reason === 'product' && body.brand ? { status: 'noProduct', brand: body.brand } : { status: 'inactive' };
-		}
-		if (!res.ok) return { status: 'error' };
-		const config = await res.json();
-		if (!config?.brand?.active) return { status: 'inactive' };
-		if (!config.product) return { status: 'noProduct', brand: config.brand };
-		return { status: 'ok', config };
+		if (productId) q.set('product', productId);
+		const res = await call(`/api/public/form?${q}`);
+		const b = await body(res);
+		if (res.ok) return mapFormResponse(b, API, productName);
+		const code = String(b?.error ?? '');
+		// brand_required (no aw_brand), brand_not_found, brand_inactive → "This booking page is not available".
+		if (code.startsWith('brand')) return { status: 'inactive' };
+		// product_required, product_not_found, product_inactive → "This product is not available".
+		if (code.startsWith('product')) { const brand = brandOf(b); return brand ? { status: 'noProduct', brand } : { status: 'inactive' }; }
+		return { status: 'error' }; // 429, 5xx, anything else: "We could not load the booking form" + Try again
 	} catch {
 		return { status: 'error' };
 	}
 }
 
+/** The open, closed and full days of one month ("YYYY-MM"), with the day prices. Throws on any failure. */
+export async function getAvailability(productId: string, brandId: string, month: string): Promise<MonthAvailability> {
+	if (USE_MOCK) return mockGetAvailability(productId, month);
+	const q = new URLSearchParams({ product: productId, month, brand: brandId });
+	const res = await call(`/api/public/availability?${q}`);
+	if (!res.ok) throw new Error(`availability ${res.status}`);
+	return mapAvailability(await body(res), month);
+}
+
+/** Send the request. Resolves with the server's reference, or throws a SendError. */
 export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
 	if (USE_MOCK) return mockSendRequest(req);
-	const res = await fetch(`${API}/api/public/requests`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-		body: JSON.stringify(req),
-	});
-	if (!res.ok) throw new Error(`send failed: ${res.status}`);
-	return res.json();
+	let res: Response;
+	try {
+		res = await call('/api/public/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
+	} catch {
+		throw { kind: 'failed' } satisfies SendError;
+	}
+	const b = await body(res);
+	if (res.ok) {
+		// A spam send gets a fake reference too: the form cannot tell, and shows it the same way.
+		const reference = typeof b?.reference === 'string' ? b.reference : '';
+		if (!reference) throw { kind: 'failed' } satisfies SendError;
+		return { reference };
+	}
+	const code = String(b?.error ?? '');
+	if (res.status === 429) {
+		const header = Number(res.headers.get('Retry-After'));
+		const extra = Number(b?.retryAfterSeconds);
+		throw { kind: 'rateLimited', retryAfterSeconds: extra > 0 ? extra : header > 0 ? header : null } satisfies SendError;
+	}
+	if (code.startsWith('brand')) throw { kind: 'inactive' } satisfies SendError;
+	if (code.startsWith('product')) throw { kind: 'noProduct', brand: brandOf(b) } satisfies SendError;
+	if (res.status === 400) {
+		const fields = mapSendErrorFields(b);
+		if (Object.keys(fields).length) throw { kind: 'validation', fields } satisfies SendError;
+	}
+	throw { kind: 'failed' } satisfies SendError;
 }
+
+export const isSendError = (e: unknown): e is SendError => typeof e === 'object' && e !== null && 'kind' in e;

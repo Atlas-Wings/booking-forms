@@ -1,0 +1,190 @@
+// The public API's shapes, and the mappers between them and the form's own types (src/lib/types.ts).
+// Contract: design/bookings/public-api-contract.md. The mappers are lenient: a missing field falls back
+// to a safe default, so a small change on the server does not break the page.
+import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
+import { T } from '../config/copy';
+import type { Brand, DayAvailability, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
+
+type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
+
+/** GET /api/public/form?brand=…&product=… → 200. */
+export interface ServerForm {
+	brand?: ServerBrand;
+	formSettings?: {
+		dates?: { minNoticeHours?: number; maxMonthsAhead?: number; firstSlot?: string; lastSlot?: string; slotStepMinutes?: number };
+		tickets?: { maxPerBooking?: number; infantsCountTowardMax?: boolean };
+		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
+		help?: { whatsappNumber?: string | null };
+	};
+	product?: {
+		ref?: string | null;
+		name?: string | null;
+		verified?: boolean;
+		category?: { id?: string; name?: string } | null;
+		subCategory?: { id?: string; name?: string } | null;
+		currency?: string;
+		priceFrom?: number | null;
+		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
+			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[] }[];
+		peopleTypes?: { code?: string; label?: string; minAge?: number | null; maxAge?: number | null; minCount?: number; maxCount?: number; countsInSeats?: boolean }[];
+		capacity?: { minPeople?: number; maxPeople?: number };
+		freeCancellationHours?: number | null;
+	} | null;
+}
+
+const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim() : d);
+const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
+const money = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'AW';
+/** Only http(s) links are used (logo image, website). A same-site path like /api/… is allowed too, put on `apiBase`. */
+const safeUrl = (v: unknown, apiBase: string | null = null) => {
+	const s = str(v);
+	if (apiBase !== null && /^\/api\/[\w\-./]+$/.test(s)) return `${apiBase}${s}`;
+	try { return s && /^https?:$/.test(new URL(s).protocol) ? s : null; } catch { return null; }
+};
+const ref = (c: { id?: string; name?: string } | null | undefined) => (c && str(c.name) ? { id: str(c.id), name: str(c.name) } : null);
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function mapBrand(b: ServerBrand | undefined | null, apiBase = ''): Brand | null {
+	if (!b || !str(b.id)) return null;
+	const name = str(b.name, DEFAULT_BRAND.name);
+	return {
+		id: str(b.id),
+		name,
+		// /api/public/brands/{publicId}/logo; a 404 (no logo) shows the initials instead.
+		logoUrl: safeUrl(b.logoUrl, apiBase),
+		initials: initials(name),
+		color: /^#[0-9a-f]{3,8}$/i.test(str(b.color)) ? str(b.color) : DEFAULT_BRAND.color,
+		active: true, // an inactive brand is a 410, not a 200
+		website: safeUrl(b.websiteUrl) ?? DEFAULT_BRAND.website,
+	};
+}
+
+function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>[number]): ProductOption | null {
+	if (!o || !str(o.id)) return null;
+	const prices: Record<string, number> = {};
+	for (const p of o.prices ?? []) { const v = money(p?.price); if (str(p?.peopleType) && v !== null) prices[str(p.peopleType)] = v; }
+	return {
+		id: str(o.id),
+		name: str(o.name, T.optionDefault),
+		description: str(o.description) || null,
+		durationMinutes: typeof o.durationMinutes === 'number' && o.durationMinutes > 0 ? o.durationMinutes : null,
+		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
+		prices,
+	};
+}
+
+function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleTypes']>[number]): PeopleType | null {
+	if (!p || !/^[a-z0-9_-]{1,32}$/i.test(str(p.code))) return null;
+	const minCount = num(p.minCount, 0, 0, 500);
+	return {
+		code: str(p.code),
+		label: str(p.label, str(p.code)),
+		minAge: typeof p.minAge === 'number' ? p.minAge : null,
+		maxAge: typeof p.maxAge === 'number' ? p.maxAge : null,
+		minCount,
+		maxCount: num(p.maxCount, 500, minCount, 500),
+		countsInSeats: p.countsInSeats !== false,
+	};
+}
+
+export function mapProduct(p: ServerForm['product'], linkName: string | null = null): Product | null {
+	if (!p || !str(p.ref)) return null;
+	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && o.startTimes.length > 0);
+	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
+	if (!options.length || !peopleTypes.length) return null; // nothing to book: "This product is not available"
+	const minPeople = num(p.capacity?.minPeople, 1, 1, 500);
+	return {
+		id: str(p.ref),
+		name: str(p.name) || linkName || T.yourBooking,
+		category: ref(p.category),
+		subCategory: ref(p.subCategory),
+		verified: p.verified === true,
+		currency: /^[A-Z]{3}$/.test(str(p.currency)) ? str(p.currency) : 'EUR',
+		priceFrom: money(p.priceFrom),
+		options,
+		peopleTypes,
+		capacity: { minPeople, maxPeople: num(p.capacity?.maxPeople, 500, minPeople, 500) },
+		freeCancellationHours: typeof p.freeCancellationHours === 'number' && p.freeCancellationHours > 0 ? p.freeCancellationHours : null,
+	};
+}
+
+function mapSettings(s: ServerForm['formSettings']): FormSettings {
+	const D = DEFAULT_SETTINGS;
+	const d = s?.dates, t = s?.tickets, c = s?.contact;
+	const first = HHMM.test(str(d?.firstSlot)) ? str(d?.firstSlot) : D.firstSlot;
+	const last = HHMM.test(str(d?.lastSlot)) && str(d?.lastSlot) >= first ? str(d?.lastSlot) : D.lastSlot;
+	const step = d?.slotStepMinutes === 15 || d?.slotStepMinutes === 30 || d?.slotStepMinutes === 60 ? d.slotStepMinutes : D.timeStepMinutes;
+	const langs = Array.isArray(c?.languages) ? c.languages.map((l) => str(l).toLowerCase()).filter((l) => /^[a-z]{2,3}$/.test(l)) : [];
+	return {
+		minNoticeHours: num(d?.minNoticeHours, D.minNoticeHours, 0, 24 * 30),
+		bookAheadMonths: num(d?.maxMonthsAhead, D.bookAheadMonths, 1, 24),
+		firstSlot: first,
+		lastSlot: last,
+		timeStepMinutes: step,
+		maxTickets: num(t?.maxPerBooking, D.maxTickets, 1, 500),
+		infantsCountTowardMax: typeof t?.infantsCountTowardMax === 'boolean' ? t.infantsCountTowardMax : D.infantsCountTowardMax,
+		languages: langs.length ? langs : D.languages,
+		allowPasteConfirmEmail: typeof c?.allowPasteConfirmEmail === 'boolean' ? c.allowPasteConfirmEmail : D.allowPasteConfirmEmail,
+		helpWhatsapp: str(s?.help?.whatsappNumber).replace(/\D/g, '') || null,
+	};
+}
+
+export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | null = null): LoadResult {
+	const r = (raw ?? {}) as ServerForm;
+	const brand = mapBrand(r.brand, apiBase);
+	if (!brand) return { status: 'error' };
+	const product = mapProduct(r.product, linkName);
+	if (!product) return { status: 'noProduct', brand };
+	return { status: 'ok', config: { brand, product, settings: mapSettings(r.formSettings) } };
+}
+
+/** GET /api/public/availability → 200. Unknown statuses count as closed. */
+export function mapAvailability(raw: unknown, month: string): MonthAvailability {
+	const r = (raw ?? {}) as { month?: string; currency?: string; days?: { date?: string; status?: string; priceFrom?: number | null; prices?: Record<string, Record<string, number>> | null }[] };
+	const days: Record<string, DayAvailability> = {};
+	for (const d of r.days ?? []) {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(str(d?.date))) continue;
+		const status = d.status === 'open' || d.status === 'full' ? d.status : 'closed';
+		let prices: DayAvailability['prices'] = null;
+		if (status === 'open' && d.prices && typeof d.prices === 'object') {
+			prices = {};
+			for (const [opt, byType] of Object.entries(d.prices)) {
+				const m: Record<string, number> = {};
+				for (const [k, v] of Object.entries(byType ?? {})) { const x = money(v); if (x !== null) m[k] = x; }
+				prices[opt] = m;
+			}
+		}
+		days[str(d.date)] = { status, priceFrom: status === 'open' ? money(d.priceFrom) : null, prices };
+	}
+	return { month: str(r.month, month), currency: /^[A-Z]{3}$/.test(str(r.currency)) ? str(r.currency) : 'EUR', days };
+}
+
+// 400 { error: "invalid_request", reasons: { field: code } } → the form's fields and its own text.
+type Msg = string;
+const REASONS: Record<string, { field: string | ((code: string) => string); text: Record<string, Msg> }> = {
+	date: { field: 'date', text: { required: T.errDate, invalid: T.errDate, too_soon: T.errDateSoon, too_far: T.errDateFar, closed: T.errDayClosed, full: T.errDayFull } },
+	time: { field: 'time', text: { required: T.errTime, invalid: T.errTime, not_offered: T.errTimeList } },
+	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats } },
+	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
+	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
+	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
+	messaging: { field: (c) => (c === 'invalid_app' ? 'app' : 'handle'), text: { invalid_app: T.errAppOffered, handle_required: T.errHandleOther, too_long: T.errHandleLong } },
+	language: { field: 'language', text: { invalid: T.errLanguage, not_offered: T.errLanguage } },
+	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
+};
+
+/** Field errors the form can show. `request`, `extras`, `pickupAddress` (the form sends neither) or any unknown key → {}: "Could not send". */
+export function mapSendErrorFields(raw: unknown): Record<string, string> {
+	const reasons = ((raw ?? {}) as { reasons?: Record<string, unknown> }).reasons;
+	if (!reasons || typeof reasons !== 'object') return {};
+	if (!Object.keys(reasons).every((k) => REASONS[k])) return {};
+	const out: Record<string, string> = {};
+	for (const [key, code] of Object.entries(reasons)) {
+		const r = REASONS[key]!;
+		const m = r.text[String(code)] ?? Object.values(r.text)[0];
+		const field = typeof r.field === 'function' ? r.field(String(code)) : r.field;
+		if (!out[field]) out[field] = m;
+	}
+	return out;
+}

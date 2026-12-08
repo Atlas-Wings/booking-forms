@@ -17,15 +17,37 @@ export const longDate = (k: string) => {
 export const shortDate = (k: string) => longDate(k).replace(/ \d{4}$/, '');
 export const monthTitle = (y: number, m: number) => fmt({ month: 'long', year: 'numeric' }).format(new Date(y, m, 1));
 
-/** Earliest pickup moment and the last bookable day, from Form settings. */
-export function bookingWindow(noticeHours: number, aheadDays: number, now = new Date()) {
+/** The booking rules run in Morocco time (the server checks them in Africa/Casablanca too).
+ *  This returns "now" as a Date whose local fields show the time in Casablanca, whatever the visitor's time zone. */
+export const BOOKING_TZ = 'Africa/Casablanca';
+export function nowInMorocco(d = new Date()): Date {
+	try {
+		const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: BOOKING_TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+			.formatToParts(d).map((x) => [x.type, x.value]));
+		return new Date(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+	} catch {
+		return d;
+	}
+}
+
+/** `d` plus `n` calendar months; a day that does not exist moves to the month's last day (31 Aug + 6 → 28/29 Feb). */
+export function addMonths(d: Date, n: number): Date {
+	const y = d.getFullYear(), m = d.getMonth() + n;
+	const last = new Date(y, m + 1, 0).getDate();
+	return new Date(y, m, Math.min(d.getDate(), last));
+}
+
+/** Earliest pickup moment and the last bookable day (today + N months), in Morocco time. */
+export function bookingWindow(noticeHours: number, aheadMonths: number, now = nowInMorocco()) {
 	const min = new Date(now.getTime() + noticeHours * 3600_000);
-	const max = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + aheadDays));
+	const max = startOfDay(addMonths(now, aheadMonths));
 	return { min, minDay: startOfDay(min), max };
 }
 
-export function timeSlots(step: number) {
+/** The pickup times: from first to last slot (inclusive), every `step` minutes. */
+export function timeSlots(step: number, first = '00:00', last = '23:59') {
+	const toMin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 	const out: string[] = [];
-	for (let m = 0; m < 24 * 60; m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+	for (let m = toMin(first); m <= toMin(last); m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
 	return out;
 }
