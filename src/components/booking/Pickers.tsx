@@ -1,66 +1,171 @@
-// The inline calendar, the time list and the country list (lists: popover on desktop, bottom sheet on phone).
+// The date strip, the "More dates" calendar, the time chips and the lists (popover on desktop, bottom sheet on phone).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { T } from '../../config/copy';
-import { bookingWindow, fromKey, longDate, monthTitle, nowInMorocco, pad, startOfDay, toKey } from '../../lib/dates';
-import { countries, countryOf, detectCountry } from '../../lib/phone';
-import type { FormSettings, MonthAvailability } from '../../lib/types';
+import { bookingWindow, fromKey, longDate, monthTitle, pad, startOfDay, toKey } from '../../lib/dates';
+import { countries, countryOf } from '../../lib/phone';
+import type { DayAvailability, FormSettings, MonthAvailability } from '../../lib/types';
 import { Ic } from './Icon';
 import { Flag, usePopover } from './ui';
 
 /** One month's state in the date picker: loading, failed, or the days from GET /api/public/availability. */
 export type MonthState = 'loading' | 'error' | MonthAvailability;
 
-export function InlineCalendar({ value, onChange, settings, disabled, id, months, onMonth, money }: {
-	value: string; onChange: (v: string) => void; settings: FormSettings; disabled?: boolean; id: string;
-	months: Record<string, MonthState>; onMonth: (month: string) => void; money: (n: number) => string;
+/** A fixed day for the loader: the first render (build time and the browser) must be the same. */
+export const LOADER_NOW = new Date(2026, 0, 5, 12, 0);
+
+const WD = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+const MO = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/** A day's state for the pickers: from the booking window and GET /api/public/availability. */
+export interface DayInfo { key: string; status: 'open' | 'closed' | 'full' | 'past' | null; price: number | null; low: boolean; reason?: string }
+export type DayLookup = (d: Date) => DayInfo;
+
+/** Builds the day lookup used by the date strip and the calendar. `lead` gives the shown price of an open day. */
+export function useDayLookup(settings: FormSettings, months: Record<string, MonthState>, now: Date,
+	lead: (day: DayAvailability) => { price: number | null; low: boolean }): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
+	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths, now), [settings, now]);
+	const look: DayLookup = (d) => {
+		const key = toKey(d);
+		if (d < win.minDay) return { key, status: 'past', price: null, low: false, reason: d < startOfDay(now) ? T.tooLate : T.tooSoon(settings.minNoticeHours) };
+		if (d > win.max) return { key, status: 'closed', price: null, low: false, reason: T.tooFar(settings.bookAheadMonths) };
+		const st = months[monthKey(d)];
+		if (typeof st !== 'object') return { key, status: null, price: null, low: false };
+		const day = st.days[key];
+		if (!day || day.status === 'closed') return { key, status: 'closed', price: null, low: false, reason: T.dayClosed };
+		if (day.status === 'full') return { key, status: 'full', price: null, low: false, reason: T.dayFull };
+		const l = lead(day);
+		return { key, status: 'open', price: l.price, low: l.low };
+	};
+	return { look, win };
+}
+
+/** The date strip: 7 days in a row (4 on phone, CSS) from the first bookable day, and a "More dates" tile. */
+export function DateStrip({ value, onChange, look, start, months, onMonth, money, disabled, onMore }: {
+	value: string; onChange: (v: string) => void; look: DayLookup; start: Date; months: Record<string, MonthState>; onMonth: (m: string) => void;
+	money: (n: number) => string; disabled?: boolean; onMore: () => void;
 }) {
-	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths), [settings]);
+	const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+	const needed = [...new Set(days.map(monthKey))];
+	useEffect(() => { if (!disabled) needed.forEach((m) => { if (!months[m]) onMonth(m); }); }, [needed.join(), disabled]); // eslint-disable-line react-hooks/exhaustive-deps
+	return (
+		<div className="strip" role="group" aria-label={T.date}>
+			{days.map((d) => {
+				const x = look(d);
+				const off = x.status !== 'open';
+				const label = `${WD.format(d)} ${d.getDate()} ${MO.format(d)}`;
+				return (
+					<button type="button" key={x.key} className={`dchip${x.key === value ? ' on' : ''}${off && x.status !== null ? ' dis' : ''}${x.status === null ? ' wait' : ''}`}
+						disabled={disabled || off} aria-pressed={x.key === value} title={x.reason} aria-label={`${label}${x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
+						onClick={() => onChange(x.key)}>
+						<small>{WD.format(d)}</small><b>{MO.format(d)} {d.getDate()}</b>
+						{x.status === 'open' ? <span className={`dp num${x.low ? ' low' : ''}`}>{x.price !== null ? money(x.price) : '—'}</span>
+							: <span className="dp off">{x.status === 'full' ? T.dayFull : x.status === null ? '…' : '—'}</span>}
+					</button>
+				);
+			})}
+			<button type="button" className="dchip more" disabled={disabled} onClick={onMore} aria-haspopup="dialog"><Ic n="Calendar" size={18} /><b>{T.moreDates}</b></button>
+		</div>
+	);
+}
+
+/** "More dates": a 2-month calendar (1 month in a bottom sheet on phone) with the price under each day. */
+export function CalendarModal({ value, onPick, onClose, look, win, months, onMonth, money, note }: {
+	value: string; onPick: (v: string) => void; onClose: () => void; look: DayLookup; win: { minDay: Date; max: Date };
+	months: Record<string, MonthState>; onMonth: (m: string) => void; money: (n: number) => string; note: string;
+}) {
 	const first = value ? fromKey(value) : win.minDay;
 	const [view, setView] = useState({ y: first.getFullYear(), m: first.getMonth() });
-	const today = startOfDay(nowInMorocco());
-	const lead = (new Date(view.y, view.m, 1).getDay() + 6) % 7; // Monday first
-	const days = new Date(view.y, view.m + 1, 0).getDate();
-	const canPrev = new Date(view.y, view.m, 1) > win.minDay;
-	const canNext = new Date(view.y, view.m + 1, 1) <= win.max;
+	const box = useRef<HTMLDivElement>(null);
+	const back = useRef<HTMLElement | null>(null);
+	const ms = [new Date(view.y, view.m, 1), new Date(view.y, view.m + 1, 1)];
+	const canPrev = ms[0] > win.minDay;
+	const canNext1 = new Date(view.y, view.m + 1, 1) <= win.max; // phone (1 month)
+	const canNext2 = new Date(view.y, view.m + 2, 1) <= win.max; // desktop (2 months)
 	const move = (n: number) => setView(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
-	const monthKey = `${view.y}-${pad(view.m + 1)}`;
-	const state = months[monthKey];
-	useEffect(() => { if (!disabled && !state) onMonth(monthKey); }, [monthKey, state, disabled]); // eslint-disable-line react-hooks/exhaustive-deps
-	const avail = typeof state === 'object' ? state : null;
-
+	useEffect(() => { ms.forEach((d) => { const k = monthKey(d); if (!months[k]) onMonth(k); }); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+	useEffect(() => {
+		back.current = document.activeElement as HTMLElement | null;
+		(box.current?.querySelector<HTMLElement>('.cmd.on:not([disabled])') ?? box.current?.querySelector<HTMLElement>('.cmd:not([disabled])') ?? box.current)?.focus();
+		const html = document.documentElement;
+		const was = html.style.overflow;
+		html.style.overflow = 'hidden';
+		return () => { html.style.overflow = was; back.current?.focus?.(); };
+	}, []);
+	const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+		if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
+		if (e.key === 'Tab') { // keep the focus in the dialog
+			const f = [...(box.current?.querySelectorAll<HTMLElement>('button:not([disabled])') ?? [])].filter((el) => el.offsetParent !== null);
+			if (!f.length) return;
+			const i = f.indexOf(document.activeElement as HTMLElement);
+			if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+		}
+	};
 	return (
-		<div className="cal" id={id} role="group" aria-label={T.date} aria-busy={state === 'loading' || undefined}>
-			<div className="cal-h">
-				<button type="button" className="icon-btn bd" disabled={disabled || !canPrev} aria-label={T.prevMonth} onClick={() => move(-1)}><Ic n="ArrowLeft2" size={14} /></button>
-				<b aria-live="polite">{monthTitle(view.y, view.m)}</b>
-				<button type="button" className="icon-btn bd" disabled={disabled || !canNext} aria-label={T.nextMonth} onClick={() => move(1)}><Ic n="ArrowRight2" size={14} /></button>
+		<>
+			<div className="scrim" onClick={onClose} />
+			<div className="calm" role="dialog" aria-modal="true" aria-label={T.chooseDate} ref={box} tabIndex={-1} onKeyDown={onKey}>
+				<span className="grab" aria-hidden />
+				<div className="calm-h"><b>{T.chooseDate}</b><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={22} /></button></div>
+				<div className="calm-ms">
+					{ms.map((m0, mi) => {
+						const y = m0.getFullYear(), m = m0.getMonth();
+						const lead = (m0.getDay() + 6) % 7;
+						const len = new Date(y, m + 1, 0).getDate();
+						const st = months[monthKey(m0)];
+						return (
+							<div key={mi} className={`cm${mi === 1 ? ' cm2' : ''}`}>
+								<div className="cm-h">
+									{mi === 0 && <button type="button" className="nav l" disabled={!canPrev} onClick={() => move(-1)} aria-label={T.prevMonth}><Ic n="ArrowLeft2" size={15} /></button>}
+									<b aria-live="polite">{monthTitle(y, m)}</b>
+									{mi === 0 && <button type="button" className="nav r ph-only" disabled={!canNext1} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={15} /></button>}
+									{mi === 1 && <button type="button" className="nav r" disabled={!canNext2} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={15} /></button>}
+								</div>
+								<div className={`cm-g${st === 'loading' ? ' wait' : ''}`}>
+									{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => <span key={w} className="cm-w" aria-hidden>{w}</span>)}
+									{Array.from({ length: lead }, (_, i) => <span key={`l${i}`} />)}
+									{Array.from({ length: len }, (_, i) => {
+										const d = new Date(y, m, i + 1);
+										const x = look(d);
+										const open = x.status === 'open';
+										return (
+											<button type="button" key={x.key} disabled={!open} onClick={() => onPick(x.key)} title={x.reason} aria-pressed={x.key === value}
+												aria-label={`${longDate(x.key)}${open && x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
+												className={`cmd ${x.status ?? 'wait'}${x.key === value ? ' on' : ''}${x.low ? ' low' : ''}`}>
+												<b className="num">{i + 1}</b>
+												{open ? <small className="num">{x.price !== null ? money(x.price) : ''}</small> : x.status === 'full' ? <small>{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
+											</button>
+										);
+									})}
+								</div>
+								{st === 'error' && <p className="cal-msg" role="alert">{T.daysError} <button type="button" className="lnk" onClick={() => onMonth(monthKey(m0))}>{T.tryAgain}</button></p>}
+							</div>
+						);
+					})}
+				</div>
+				<div className="calm-f"><span><i className="lg low" />{T.lowerPrice}</span><span><i className="lg full" />{T.dayFull}</span><span><i className="lg closed" />{T.dayClosed}</span><span className="muted">{note}</span></div>
 			</div>
-			<div className={`cal-g${state === 'loading' ? ' cal-load' : ''}`}>
-				{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => <span key={d} className="cw" aria-hidden>{d}</span>)}
-				{Array.from({ length: lead }, (_, i) => <span key={`l${i}`} />)}
-				{Array.from({ length: days }, (_, i) => {
-					const d = new Date(view.y, view.m, i + 1);
-					const k = toKey(d);
-					const soon = d < win.minDay, far = d > win.max;
-					const day = avail?.days[k];
-					const status = soon || far ? 'closed' : day?.status ?? (avail ? 'closed' : null); // null: not loaded yet
-					const off = status !== 'open';
-					const price = status === 'open' && day?.priceFrom != null ? money(day.priceFrom) : null;
-					const reason = soon ? T.tooSoon(settings.minNoticeHours) : far ? T.tooFar(settings.bookAheadMonths)
-						: status === 'full' ? T.dayFull : status === 'closed' ? T.dayClosed : status === 'open' ? T.dayOpen(price) : undefined;
-					return (
-						<button type="button" key={k} disabled={disabled || off} title={reason} aria-label={`${longDate(k)}${reason ? `. ${reason}` : ''}`} aria-pressed={k === value}
-							className={`cd${off ? ' off' : ''}${status === 'full' ? ' full' : ''}${status === 'open' ? ' open' : ''}${k === value ? ' sel' : ''}${d.getTime() === today.getTime() ? ' today' : ''}`} onClick={() => onChange(k)}>
-							<span className="cd-n">{i + 1}</span>
-							{status === 'full' ? <small className="cd-p">{T.dayFull}</small> : price ? <small className="cd-p">{price}</small> : null}
-						</button>
-					);
-				})}
-			</div>
-			{state === 'loading' && <p className="cal-msg muted" role="status">{T.daysLoading}</p>}
-			{state === 'error' && (
-				<p className="cal-msg" role="alert">{T.daysError} <button type="button" className="lnk" onClick={() => onMonth(monthKey)}>{T.tryAgain}</button></p>
-			)}
+		</>
+	);
+}
+
+/** The start times of the chosen option, as chips. On the first bookable day, times under the minimum notice are off. */
+export function TimeChips({ value, onChange, times, date, win, settings, disabled }: {
+	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean;
+}) {
+	const minTime = date && date === toKey(win.minDay) ? `${pad(win.min.getHours())}:${pad(win.min.getMinutes())}` : '';
+	return (
+		<div className="times" role="group" aria-label={T.time}>
+			{times.map((t) => {
+				const off = !!minTime && t < minTime;
+				return (
+					<button type="button" key={t} className={`tchip${t === value ? ' on' : ''}`} disabled={disabled || off} aria-pressed={t === value}
+						title={off ? T.tooSoon(settings.minNoticeHours) : undefined} onClick={() => onChange(t)}>
+						<b className="num">{t}</b>
+					</button>
+				);
+			})}
 		</div>
 	);
 }
@@ -187,28 +292,17 @@ export function ListSelect({ id, value, options, placeholder, heading, onChange,
 	);
 }
 
-/** The start times of the chosen option. On the first bookable day, times under the minimum notice are off. */
-export function TimeSelect({ id, value, onChange, onClose, date, times, settings, err, disabled, startOpen }: {
-	id: string; value: string; onChange: (v: string) => void; onClose: () => void; date: string; times: string[]; settings: FormSettings; err?: boolean; disabled?: boolean; startOpen?: boolean;
-}) {
-	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths), [settings]);
-	const minTime = date && date === toKey(win.minDay) ? `${pad(win.min.getHours())}:${pad(win.min.getMinutes())}` : '';
-	const options = times.map((s) => {
-		const off = !!minTime && s < minTime;
-		return { value: s, label: s, disabled: off, title: off ? T.tooSoon(settings.minNoticeHours) : undefined };
-	});
-	return <ListSelect id={id} value={value} options={options} placeholder={T.timePh} heading={T.timeHead} onChange={onChange} onClose={onClose} err={err} disabled={disabled} startOpen={startOpen} />;
-}
+/** Popular countries, first in the list (owner, v4). */
+const POPULAR = ['GB', 'FR', 'MA', 'ES', 'DE'];
 
-/** The phone country code: flag + dial code; a searchable list (type to filter, ↑ ↓ to move, Enter to choose, Esc to close). */
+/** The phone country code: flag + dial code; a list with search, Popular, then all countries.
+ *  Keys: type to filter, ↑ ↓ PageUp PageDown to move, Enter to choose, Esc to close. Phone: a bottom sheet. */
 export function CountrySelect({ value, onChange, disabled, startOpen }: { value: string; onChange: (iso: string) => void; disabled?: boolean; startOpen?: boolean }) {
 	const p = usePopover<HTMLButtonElement>();
 	const uid = useId();
 	const [q, setQ] = useState('');
 	const [active, setActive] = useState(0);
-	const box = useRef<HTMLDivElement>(null);
 	const c = countryOf(value);
-	const detected = useMemo(() => detectCountry(), []);
 	useEffect(() => { if (startOpen) p.setOpen(true); }, [startOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 	const all = countries();
 	const s = q.trim().toLowerCase();
@@ -220,15 +314,14 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 		if (n.includes(s)) return 2;
 		return x.dial.startsWith(s.replace(/^\+?/, '+')) ? 3 : 9;
 	};
-	const found = s ? all.map((x) => [x, rank(x)] as const).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([x]) => x) : all;
-	const top = s ? [] : [countryOf(detected)];
+	const found = s ? all.map((x) => [x, rank(x)] as const).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([x]) => x) : all.filter((x) => !POPULAR.includes(x.iso));
+	const top = s ? [] : POPULAR.map(countryOf);
 	const rows = [...top, ...found]; // keyboard order
 	useEffect(() => {
 		if (!p.open) return;
-		const i = s ? 0 : Math.max(0, rows.findIndex((x, n) => n >= top.length && x.iso === value));
-		setActive(i);
+		setActive(s ? 0 : Math.max(0, rows.findIndex((x) => x.iso === value)));
 	}, [p.open, s]); // eslint-disable-line react-hooks/exhaustive-deps
-	useEffect(() => { document.getElementById(`${uid}-c${active}`)?.scrollIntoView({ block: 'nearest' }); }, [active, uid]);
+	useEffect(() => { if (p.open) document.getElementById(`${uid}-c${active}`)?.scrollIntoView({ block: 'nearest' }); }, [active, uid, p.open]);
 
 	const choose = (i: number) => { const x = rows[i]; if (!x) return; onChange(x.iso); setQ(''); p.close(); };
 	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -241,31 +334,35 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 		else if (e.key === 'Tab') p.setOpen(false);
 	};
 	const Row = ({ x, i }: { x: (typeof all)[number]; i: number }) => (
-		<div id={`${uid}-c${i}`} role="option" aria-selected={x.iso === value} className={`opt-r${x.iso === value ? ' sel-c' : ''}${i === active ? ' act' : ''}`}
+		<div id={`${uid}-c${i}`} role="option" aria-selected={x.iso === value} className={`ccl-r${x.iso === value ? ' on' : ''}${i === active ? ' act' : ''}`}
 			onMouseMove={() => i !== active && setActive(i)} onClick={() => choose(i)}>
-			<Flag iso={x.iso} /><span className="ell">{x.name}</span><span className="muted push">{x.dial}</span>
+			<Flag iso={x.iso} /><span className="ell">{x.name}</span><span className="num muted">{x.dial}</span>
+			{x.iso === value && <Ic n="TickCircle" v="Bold" size={16} />}
 		</div>
 	);
 	return (
-		<div className="rel cc-w" ref={p.wrapRef}>
-			<button type="button" ref={p.triggerRef} disabled={disabled} className={`cc${p.open ? ' focus' : ''}`} aria-haspopup="listbox" aria-expanded={p.open}
+		<div className="cc-w" ref={p.wrapRef}>
+			<button type="button" ref={p.triggerRef} disabled={disabled} className={`cc${p.open ? ' on' : ''}`} aria-haspopup="listbox" aria-expanded={p.open}
 				aria-label={`${T.country}: ${c.name} ${c.dial}`} onClick={() => p.setOpen(!p.open)}
 				onKeyDown={(e) => { if (!p.open && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); p.setOpen(true); } }}>
-				<Flag iso={c.iso} />{c.dial}<Ic n="ArrowDown2" size={12} />
+				<Flag iso={c.iso} /><span className="num">{c.dial}</span><Ic n="ArrowDown2" size={13} />
 			</button>
 			{p.open && (
 				<>
 					<div className="sheet-bd" onClick={() => p.setOpen(false)} />
-					<div className="pop-t cc-pop">
-						<span className="grab" />
-						<label className="cc-s">
+					<div className="ccl pop-t">
+						<span className="grab" aria-hidden />
+						<label className="ccl-s">
+							<Ic n="SearchNormal1" v="Linear" size={16} />
 							<input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={T.searchCountry} aria-label={T.searchCountry}
 								role="combobox" aria-expanded="true" aria-controls={`${uid}-cl`} aria-autocomplete="list" aria-activedescendant={rows.length ? `${uid}-c${active}` : undefined} />
 						</label>
-						<div className="cc-list" role="listbox" id={`${uid}-cl`} aria-label={T.country} ref={box}>
-							{top.length > 0 && <><span className="muted small" aria-hidden>{T.detected}</span><Row x={top[0]} i={0} /><span className="muted small" aria-hidden>{T.allCountries}</span></>}
+						<div className="ccl-list" role="listbox" id={`${uid}-cl`} aria-label={T.country}>
+							{top.length > 0 && <small className="ccl-h" aria-hidden>{T.popular}</small>}
+							{top.map((x, i) => <Row key={`p${x.iso}`} x={x} i={i} />)}
+							{top.length > 0 && <small className="ccl-h" aria-hidden>{T.allCountries}</small>}
 							{found.map((x, n) => <Row key={x.iso} x={x} i={n + top.length} />)}
-							{found.length === 0 && <span className="muted small">{T.noCountry}</span>}
+							{found.length === 0 && <small className="ccl-h">{T.noCountry}</small>}
 						</div>
 					</div>
 				</>

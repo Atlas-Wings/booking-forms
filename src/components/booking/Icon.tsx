@@ -1,11 +1,18 @@
-// The only icons on the form are the ones needed to use a control (owner rule: no decorative icons):
-// select chevrons, the calendar's month arrows and the ticket +/−. Iconsax, imported one by one.
-import { Add, ArrowDown2, ArrowLeft2, ArrowRight2, Minus } from 'iconsax-react';
+// Iconsax icons, imported one by one (only these end up in the bundle).
+// v3 (owner approved, 9 Dec 2026): the Headout-style layout uses small icons for the trust lines, the summary
+// lines and the payment rows, as in design/booking-form/v3-headout-style.
+import {
+	Add, ArrowDown2, ArrowLeft, ArrowLeft2, ArrowRight2, ArrowUp2, Calendar, Card, Clock, CloseCircle, Copy, Danger, InfoCircle, Layer, Location, Lock1, Map1,
+	Messages3, Minus, Moneys, People, SearchNormal1, Send2, ShieldTick, Star1, TickCircle, Verify, Wallet2, Whatsapp,
+} from 'iconsax-react';
 import type { ComponentType } from 'react';
 
 type IconProps = { variant?: string; size?: number | string; color?: string; className?: string; 'aria-hidden'?: boolean };
-const ICONS = { Add, ArrowDown2, ArrowLeft2, ArrowRight2, Minus } as unknown as Record<string, ComponentType<IconProps>>;
-export type IconName = 'Add' | 'ArrowDown2' | 'ArrowLeft2' | 'ArrowRight2' | 'Minus';
+const ICONS = {
+	Add, ArrowDown2, ArrowLeft, ArrowLeft2, ArrowRight2, ArrowUp2, Calendar, Card, Clock, CloseCircle, Copy, Danger, InfoCircle, Layer, Location, Lock1, Map1,
+	Messages3, Minus, Moneys, People, SearchNormal1, Send2, ShieldTick, Star1, TickCircle, Verify, Wallet2, Whatsapp,
+} as unknown as Record<string, ComponentType<IconProps>>;
+export type IconName = keyof typeof ICONS;
 
 export function Ic({ n, size = 16, v = 'Bulk', className }: { n: IconName; size?: number; v?: 'Bulk' | 'Bold' | 'Linear'; className?: string }) {
 	const C = ICONS[n];

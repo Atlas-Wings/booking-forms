@@ -1,9 +1,9 @@
 // Form state, validation, the saved draft and the request body (booking form v2).
-import { DEFAULT_SETTINGS, MESSAGING_APPS } from '../../config/booking';
+import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { bookingWindow, pad, toKey } from '../../lib/dates';
-import { detectCountry, formatIntl, toE164 } from '../../lib/phone';
-import type { BookingRequest, Channel, DayAvailability, FormSettings, MessagingApp, Product, Tickets } from '../../lib/types';
+import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
+import { detectCountry, toE164 } from '../../lib/phone';
+import type { BookingRequest, Channel, DayAvailability, FormSettings, Product, Tickets } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -15,15 +15,12 @@ export interface Draft {
 	phone: string;
 	email: string;
 	email2: string;
-	app: MessagingApp;
-	handle: string;
-	handleEdited: boolean; // false: the handle follows the phone number (WhatsApp, Signal)
 	language: string;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'app' | 'handle' | 'language';
+export type FieldKey = 'date' | 'option' | 'time' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
 /** The order of the fields on the page (for "scroll to the first error"). */
-export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'fullName', 'phone', 'email', 'email2', 'app', 'handle', 'language'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'fullName', 'phone', 'email', 'email2', 'language'];
 
 /** The browser language if it is offered, else the first offered language. */
 export function browserLanguage(langs: string[] = DEFAULT_SETTINGS.languages): string {
@@ -44,23 +41,20 @@ export function startTickets(product: Product | null): Tickets {
 }
 
 export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product | null = null): Draft => ({
-	date: '', optionId: product?.options.length === 1 ? product.options[0].id : '', time: '', tickets: startTickets(product),
+	date: '', optionId: product?.options[0]?.id ?? '', time: '', tickets: startTickets(product), // the first option is picked (v3: option cards)
 	fullName: '', phoneCountry: detectCountry(), phone: '', email: '', email2: '',
-	app: MESSAGING_APPS[0], handle: '', handleEdited: false, language: browserLanguage(s.languages),
+	language: browserLanguage(s.languages),
 });
 
 export const optionOf = (d: Draft, product: Product) => product.options.find((o) => o.id === d.optionId) ?? null;
 
 /** A saved draft may hold an app, a language, an option, a time or a people type that is no longer offered: reset those. */
 export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
-	const app = MESSAGING_APPS.includes(d.app) ? d.app : MESSAGING_APPS[0];
-	const option = product.options.find((o) => o.id === d.optionId) ?? (product.options.length === 1 ? product.options[0] : null);
+	const option = product.options.find((o) => o.id === d.optionId) ?? product.options[0] ?? null;
 	const codes = product.peopleTypes.map((p) => p.code);
 	const kept = Object.fromEntries(codes.map((c) => [c, Math.max(0, Math.floor(Number(d.tickets?.[c]) || 0))]));
 	return {
 		...d,
-		app,
-		...(app !== d.app ? { handle: '', handleEdited: false } : {}),
 		language: s.languages.includes(d.language) ? d.language : browserLanguage(s.languages),
 		optionId: option?.id ?? '',
 		time: option && d.time && option.startTimes.includes(d.time) ? d.time : '',
@@ -84,12 +78,6 @@ export function sampleDraft(s: FormSettings, product: Product): Draft {
 		email: 'emma.johansson@gmail.com', email2: 'emma.johansson@gmail.com', language: 'en',
 	};
 }
-
-/** The handle shown for WhatsApp / Signal when the client has not edited it. */
-export function autoHandle(d: Draft): string {
-	return d.phone.trim() ? formatIntl(d.phoneCountry, d.phone) : '';
-}
-export const handleOf = (d: Draft) => (!d.handleEdited && (d.app === 'whatsapp' || d.app === 'signal') ? autoHandle(d) : d.handle);
 
 export const ticketTotal = (t: Tickets) => Object.values(t).reduce((n, v) => n + (v || 0), 0);
 /** People counted as seats (a people type with countsInSeats: false, like an infant, is not counted). */
@@ -146,20 +134,13 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	if (!EMAIL.test(d.email.trim())) e.email = T.errEmail;
 	if (!e.email && d.email2.trim().toLowerCase() !== d.email.trim().toLowerCase()) e.email2 = T.errEmail2;
 	else if (e.email && !d.email2.trim()) e.email2 = T.errEmail2;
-	if (!MESSAGING_APPS.includes(d.app)) e.app = T.errAppOffered;
 	if (!s.languages.includes(d.language)) e.language = T.errLanguage;
-	const h = handleOf(d).trim();
-	const appName = T.appNames[d.app];
-	if (d.app === 'telegram' ? !/^@?[A-Za-z0-9_]{5,32}$/.test(h) : d.app === 'other' ? h.length < 3 : h.replace(/\D/g, '').length < 6) {
-		e.handle = d.app === 'other' ? T.errHandleOther : T.errHandle(appName);
-	}
 	return e;
 }
 
 /** The POST body. It never carries a price: the server calculates it. */
 export function buildRequest(d: Draft, product: Product, brandId: string, channel: Channel, anti: { website: string; startedAt: string }, productName: string | null): BookingRequest {
 	const e164 = toE164(d.phoneCountry, d.phone) ?? '';
-	const h = handleOf(d).trim();
 	return {
 		productRef: product.id,
 		...(productName ? { productName } : {}),
@@ -172,7 +153,6 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		fullName: d.fullName.trim(),
 		phone: { country: d.phoneCountry, e164 },
 		email: d.email.trim(),
-		messaging: { app: d.app, handle: (d.app === 'whatsapp' || d.app === 'signal') ? (toE164(d.phoneCountry, h) ?? h) : h },
 		language: d.language,
 		browser: { language: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
 		website: anti.website,
@@ -206,4 +186,29 @@ export function saveDraft(productId: string, d: Draft) {
 }
 export function clearDraft(productId: string) {
 	try { sessionStorage.removeItem(draftKey(productId)); } catch { /* ignore */ }
+}
+
+/** The people type whose price is shown on dates and options ("€24 / adult"): the first one with a price. */
+export function leadType(product: Product) {
+	const o = product.options[0];
+	return product.peopleTypes.find((p) => (o?.prices[p.code] ?? 0) > 0) ?? product.peopleTypes[0];
+}
+/** The lead price of a day for an option (the day price), and whether it is lower than the product price. */
+export function dayLead(product: Product, optionId: string, day: DayAvailability | null | undefined): { price: number | null; low: boolean } {
+	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
+	const code = leadType(product)?.code;
+	if (!o || !code) return { price: day?.priceFrom ?? null, low: false };
+	const base = o.prices[code] ?? null;
+	const price = day ? (day.prices?.[o.id]?.[code] ?? day.priceFrom) : base;
+	return { price, low: price !== null && base !== null && price < base };
+}
+/** "11 Dec, 08:00": the last moment to cancel for free (date + time - hours). null without a date or time. */
+export function freeUntil(d: Draft, product: Product): string | null {
+	const h = product.freeCancellationHours;
+	if (!h || !d.date || !d.time) return null;
+	const at = fromKey(d.date);
+	at.setHours(+d.time.slice(0, 2), +d.time.slice(3, 5));
+	at.setTime(at.getTime() - h * 3600_000);
+	const mon = new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(at);
+	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }

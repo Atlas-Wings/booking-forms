@@ -1,10 +1,7 @@
 // Form-side choices. The booking rules and contact options now come from the back office
 // (Form settings v2, GET /api/public/form); DEFAULT_SETTINGS are their defaults, used by the mock,
 // the loader and any field the server leaves out.
-import type { Brand, FormSettings, MessagingApp } from '../lib/types';
-
-/** The messaging apps: a fixed list (owner decision). The server checks the app against the same list. */
-export const MESSAGING_APPS: MessagingApp[] = ['whatsapp', 'telegram', 'signal', 'other'];
+import type { Brand, FormSettings } from '../lib/types';
 
 /** The back office's defaults for the final Form settings (owner decision). */
 export const DEFAULT_SETTINGS: FormSettings = {
@@ -28,8 +25,6 @@ export const BOOKING_CONFIG = {
 	productNameFromLink: true,
 	/** OWNER DECIDES (default brand): the server answers 400 brand_required when the link has no aw_brand.
 	 *  A default brand, if wanted, is the PUBLIC_BRAND_ID env value (set it in Vercel). */
-	/** Accent colour: "atlas" (our accent) or "brand" (the brand's colour). The logo tile always keeps its colour. */
-	accent: 'atlas' as 'atlas' | 'brand',
 	/** How long the product, brand and channel are kept after arrival. */
 	arrivalTtlDays: 30,
 	/** Footer links. */
@@ -43,7 +38,7 @@ export const DEFAULT_BRAND: Brand = {
 	name: 'Atlas Wings',
 	logoUrl: null,
 	initials: 'AW',
-	color: '#18181b',
+	color: '#b4461f', // one button colour for all brands (owner): Atlas Wings terracotta
 	active: true,
 	website: 'https://atlaswings.ma',
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from 'react';
 import { T } from '../../config/copy';
 import type { Brand } from '../../lib/types';
+import { Ic } from './Icon';
 
 export const Sk = ({ w = '100%', h = 10, r = 6, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) => (
 	<span className="sk" aria-hidden style={{ width: w, height: h, borderRadius: r, ...style }} />
@@ -20,21 +21,21 @@ export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
 
 export const Soon = () => <span className="soon">{T.soon}</span>;
 
-/** A field: label, control, then the error line or the note. `name` marks it for "scroll to the first error". */
 /** A country flag (SVG from country-flag-icons, served from /flags; Windows has no emoji flags). */
 export function Flag({ iso }: { iso: string }) {
 	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={20} height={14} loading="lazy" decoding="async" />;
 }
 
+/** A field (v3): the label in bold with a small hint under it, the control, then the error line.
+ *  `name` marks it for "scroll to the first error". */
 export function Field({ id, label, children, note, err, soon, name, className = '' }: {
 	id?: string; label: ReactNode; children: ReactNode; note?: ReactNode; err?: string; soon?: boolean; name?: string; className?: string;
 }) {
 	return (
-		<div className={`f${err ? ' has-err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
-			<label htmlFor={id}>{label}{soon && <Soon />}</label>
+		<div className={`fl${err ? ' err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
+			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined}>{note}</small>}</span>
 			{children}
-			{err ? <span className="ferr" id={id ? `${id}-err` : undefined} role="alert">{err}</span>
-				: note && <span className="hint" id={id ? `${id}-note` : undefined}>{note}</span>}
+			{err && <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={13} />{err}</span>}
 		</div>
 	);
 }
@@ -59,7 +60,7 @@ export function TextInput({ id, value, onChange, onBlur, placeholder, err, type 
 
 export function StateCard({ title, text, red, children }: { title: string; text: string; red?: boolean; children?: ReactNode }) {
 	return (
-		<section className={`card state${red ? ' err-s' : ''}`} role={red ? 'alert' : undefined}>
+		<section className={`state${red ? ' err-s' : ''}`} role={red ? 'alert' : undefined}>
 			<b>{title}</b>
 			<p>{text}</p>
 			{children}
@@ -70,7 +71,7 @@ export function StateCard({ title, text, red, children }: { title: string; text:
 /** "Message us" on WhatsApp. Hidden when there is no number (BOOKING_CONFIG.helpWhatsapp, or the brand's). */
 export function WaButton({ href }: { href: string | null }) {
 	if (!href) return null;
-	return <a className="btn out" href={href} target="_blank" rel="noopener noreferrer">{T.messageUs}</a>;
+	return <a className="btn-ghost2" href={href} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={16} />{T.messageUs}</a>;
 }
 
 export const waLink = (num: string | null, text?: string) => (num ? `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null);

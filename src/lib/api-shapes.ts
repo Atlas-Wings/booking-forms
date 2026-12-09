@@ -25,10 +25,13 @@ export interface ServerForm {
 		currency?: string;
 		priceFrom?: number | null;
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
+			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[] }[];
 		peopleTypes?: { code?: string; label?: string; minAge?: number | null; maxAge?: number | null; minCount?: number; maxCount?: number; countsInSeats?: boolean }[];
 		capacity?: { minPeople?: number; maxPeople?: number };
 		freeCancellationHours?: number | null;
+		pickup?: { available?: boolean; note?: string | null } | null;
+		imageUrl?: string | null;
 	} | null;
 }
 
@@ -36,13 +39,15 @@ const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim(
 const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
 const money = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'AW';
-/** Only http(s) links are used (logo image, website). A same-site path like /api/… is allowed too, put on `apiBase`. */
+/** Only http(s) links are used (logo, product image, website). A same-site path like /api/…(?query) is allowed too, put on `apiBase`. */
 const safeUrl = (v: unknown, apiBase: string | null = null) => {
 	const s = str(v);
-	if (apiBase !== null && /^\/api\/[\w\-./]+$/.test(s)) return `${apiBase}${s}`;
+	if (apiBase !== null && /^\/api\/[\w\-./]+(\?[\w\-.=&%]*)?$/.test(s)) return `${apiBase}${s}`;
 	try { return s && /^https?:$/.test(new URL(s).protocol) ? s : null; } catch { return null; }
 };
 const ref = (c: { id?: string; name?: string } | null | undefined) => (c && str(c.name) ? { id: str(c.id), name: str(c.name) } : null);
+/** A short list of text lines (included / not included): strings only, at most 12. */
+const lines = (v: unknown) => (Array.isArray(v) ? v.map((x) => str(x)).filter(Boolean).slice(0, 12) : []);
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function mapBrand(b: ServerBrand | undefined | null, apiBase = ''): Brand | null {
@@ -71,6 +76,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		durationMinutes: typeof o.durationMinutes === 'number' && o.durationMinutes > 0 ? o.durationMinutes : null,
 		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
 		prices,
+		included: lines(o.included),
+		notIncluded: lines(o.notIncluded),
 	};
 }
 
@@ -88,7 +95,7 @@ function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleType
 	};
 }
 
-export function mapProduct(p: ServerForm['product'], linkName: string | null = null): Product | null {
+export function mapProduct(p: ServerForm['product'], linkName: string | null = null, apiBase = ''): Product | null {
 	if (!p || !str(p.ref)) return null;
 	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && o.startTimes.length > 0);
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
@@ -106,6 +113,9 @@ export function mapProduct(p: ServerForm['product'], linkName: string | null = n
 		peopleTypes,
 		capacity: { minPeople, maxPeople: num(p.capacity?.maxPeople, 500, minPeople, 500) },
 		freeCancellationHours: typeof p.freeCancellationHours === 'number' && p.freeCancellationHours > 0 ? p.freeCancellationHours : null,
+		pickup: { available: p.pickup?.available === true, note: str(p.pickup?.note) || null },
+		// a same-site /api/… path is put on the API base, like the brand logo
+		imageUrl: safeUrl(p.imageUrl, apiBase),
 	};
 }
 
@@ -134,7 +144,7 @@ export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | n
 	const r = (raw ?? {}) as ServerForm;
 	const brand = mapBrand(r.brand, apiBase);
 	if (!brand) return { status: 'error' };
-	const product = mapProduct(r.product, linkName);
+	const product = mapProduct(r.product, linkName, apiBase);
 	if (!product) return { status: 'noProduct', brand };
 	return { status: 'ok', config: { brand, product, settings: mapSettings(r.formSettings) } };
 }
@@ -169,7 +179,6 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
-	messaging: { field: (c) => (c === 'invalid_app' ? 'app' : 'handle'), text: { invalid_app: T.errAppOffered, handle_required: T.errHandleOther, too_long: T.errHandleLong } },
 	language: { field: 'language', text: { invalid: T.errLanguage, not_offered: T.errLanguage } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
 };

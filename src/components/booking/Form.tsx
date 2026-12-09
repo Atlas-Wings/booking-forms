@@ -1,62 +1,110 @@
-// The one-page form (booking form v2): product header, the form card (When · Tickets · Your details · Payment),
-// the summary with Send (sticky on desktop, under the form on phone) and the phone bottom bar.
-import { BOOKING_CONFIG, MESSAGING_APPS } from '../../config/booking';
+// The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
+// product header with trust lines, the sections (date strip, time, option, tickets, your details, payment, send),
+// the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
+import { useEffect, useState, type ReactNode } from 'react';
+import { BOOKING_CONFIG } from '../../config/booking';
 import { LANGUAGE_FLAGS, LANGUAGE_NAMES, T } from '../../config/copy';
-import { longDate, shortDate } from '../../lib/dates';
+import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PeopleType, Product } from '../../lib/types';
 import { Ic } from './Icon';
-import { countedTickets, estimateTotal, handleOf, maxSeats, optionOf, ticketTotal, ticketsLine, unitPrice, type Draft, type Errors, type FieldKey } from './model';
-import { CountrySelect, InlineCalendar, ListSelect, TimeSelect, type MonthState } from './Pickers';
+import { countedTickets, estimateTotal, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
+import { CalendarModal, CountrySelect, DateStrip, ListSelect, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
 
 /** Money as the API gives it ("€27", "€27.50"). The server sets the real price. */
 export const moneyFmt = (currency: string) => {
-	let f: Intl.NumberFormat;
-	try { f = new Intl.NumberFormat('en-GB', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }); } catch { f = new Intl.NumberFormat('en-GB'); }
-	return (n: number) => f.format(n);
+	// "€20" for whole amounts, "€16.50" otherwise.
+	const make = (d: number) => { try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }); } catch { return new Intl.NumberFormat('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }); } };
+	const whole = make(0), cents = make(2);
+	return (n: number) => (Number.isInteger(Math.round(n * 100) / 100) ? whole : cents).format(n);
 };
 
-export function ProductHeader({ product, brand, loading }: { product: Product; brand: Brand; loading?: boolean }) {
-	const crumb = [product.category?.name, product.subCategory?.name].filter(Boolean).join(' › ');
-	const money = moneyFmt(product.currency);
+const cap = (s: string) => s.replace(/^(\d+ )(\p{L})/u, (_, n: string, c: string) => n + c.toUpperCase());
+const peopleLine = (d: Draft, product: Product) => product.peopleTypes.filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
+const duration = (product: Product, d: Draft) => { const m = optionOf(d, product)?.durationMinutes; return m ? T.hours(m) : null; };
+
+export function ProductHeader({ product, loading }: { product: Product; loading?: boolean }) {
+	const crumb = [product.category?.name, product.subCategory?.name].filter(Boolean).join(' · ');
+	const h = product.freeCancellationHours;
+	const trust: [string, string, string][] = [
+		...(h ? [['ShieldTick', T.trustCancelT, T.trustCancelS(h)] as [string, string, string]] : []),
+		['Wallet2', T.trustPayT, T.trustPayS],
+		['Messages3', T.trustReplyT, T.trustReplyS],
+	];
 	return (
-		<div className={`prod${loading ? ' loadf' : ''}`}>
+		<div className={`ph1${loading ? ' loadf' : ''}`}>
 			{crumb && <span className="crumb">{crumb}</span>}
-			<h1 className="p-n" title={product.name}>{product.name}</h1>
-			<span className="p-b">
-				{T.by} <b>{brand.name}</b>
-				{product.priceFrom !== null && <> · <span>{T.priceFrom(money(product.priceFrom))}</span></>}
-				{product.freeCancellationHours !== null && <> · <span className="ok-t">{T.freeCancel(product.freeCancellationHours)}</span></>}
-			</span>
+			<h1 title={product.name}>{product.name}</h1>
+			<div className="trust">
+				{trust.map(([ic, t, s]) => <span key={t} className="tr"><span className="tr-i"><Ic n={ic} size={18} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
+			</div>
 		</div>
 	);
 }
 
-function TicketRow({ type, value, price, canAdd, onChange, disabled }: {
-	type: PeopleType; value: number; price: string | null; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean;
+/** The product's main image behind the header; nothing when there is none or it fails (the tint shows). */
+function Photo({ product }: { product: Product }) {
+	const [broken, setBroken] = useState(false);
+	useEffect(() => setBroken(false), [product.imageUrl]);
+	if (!product.imageUrl || broken) return null;
+	return <img className="p-img" src={product.imageUrl} alt="" referrerPolicy="no-referrer" decoding="async" onError={() => setBroken(true)} />;
+}
+
+/** The date tile: "SAT / 12 / DEC". */
+function DateTile({ date }: { date: string }) {
+	if (!date) return <span className="dtile none"><small>{T.noDateTile}</small><b className="num">–</b><small>&nbsp;</small></span>;
+	const d = fromKey(date);
+	const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o).format(d).toUpperCase();
+	return <span className="dtile"><small>{f({ weekday: 'short' })}</small><b className="num">{d.getDate()}</b><small>{f({ month: 'short' })}</small></span>;
+}
+
+function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
+	type: PeopleType; value: number; price: string | null; old: string | null; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean;
 }) {
 	const age = T.ageRange(type.minAge, type.maxAge);
 	const label = type.label;
 	return (
-		<div className="tk" data-k={type.code}>
-			<span className="tk-l"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}<span className="tk-n">{T.notCounted}</span></>}</small></span>
-			<span className="tk-p muted">{price ? T.perPerson(price) : T.priceLater}</span>
-			<span className="cnt-c">
-				<button type="button" className="icon-btn bd" disabled={disabled || value <= type.minCount} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14} /></button>
+		<div className="tkr" data-k={type.code}>
+			<span className="two"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}{T.notCounted}</>}</small></span>
+			<span className="cnt">
+				<button type="button" className="cb" disabled={disabled || value <= type.minCount} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={16} /></button>
 				<b className="num" aria-live="polite">{value}</b>
-				<button type="button" className="icon-btn bd" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14} /></button>
+				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={16} /></button>
 			</span>
+			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}{price}</>}</span>
 		</div>
 	);
 }
 
-export function FormCard({ draft, set, settings, product, day, months, onMonth, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot }: {
-	draft: Draft; set: Set; settings: FormSettings; product: Product; day: DayAvailability | null;
-	months: Record<string, MonthState>; onMonth: (month: string) => void; errors: Errors; alertCount: number; touch: (k: FieldKey) => void;
-	locked: boolean; loading?: boolean; ui?: { time?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
-}) {
+/** The box above Send when a send did not go through (connection, server, too many requests). */
+export type SendNotice = { t: string; p: string } | null;
+const Notice = ({ n }: { n: NonNullable<SendNotice> }) => <p className="alert sm" role="alert"><Ic n="Danger" size={18} /><span><b>{n.t}</b> {n.p}</span></p>;
+
+const Legal = ({ brand, request }: { brand: Brand; request?: boolean }) => (
+	<small className="legal">
+		{T.legal1}<a href={BOOKING_CONFIG.termsUrl}>{T.legalTerms}</a>{T.legalAnd}<a href={BOOKING_CONFIG.privacyUrl}>{T.legalPrivacy}</a>{T.legalOf(brand.name)}{request && T.legalRequest}
+	</small>
+);
+
+const SendButton = ({ sending, disabled, onSend, short, className = '' }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string }) => (
+	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
+		{sending ? <><span className="spin" aria-hidden />{T.sending}</> : <>{!short && <Ic n="Send2" size={18} />}{short ? T.sendShort : T.send}</>}
+	</button>
+);
+
+export interface ColumnProps {
+	draft: Draft; set: Set; settings: FormSettings; product: Product; brand: Brand; day: DayAvailability | null;
+	months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup; win: { min: Date; minDay: Date; max: Date }; stripStart: Date;
+	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
+	ui?: { cal?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
+	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
+}
+
+/** The form: all sections in one column. */
+export function FormColumn(props: ColumnProps) {
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa } = props;
 	const dis = locked || loading;
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const t = draft.tickets;
@@ -65,179 +113,265 @@ export function FormCard({ draft, set, settings, product, day, months, onMonth, 
 	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
 	const option = optionOf(draft, product);
-	const showOptions = product.options.length > 1;
-	const appName = T.appNames[draft.app];
-	const handle = handleOf(draft);
+	const lead = leadType(product);
+	const [cal, setCal] = useState(false);
+	useEffect(() => { if (ui?.cal) setCal(true); }, [ui?.cal]);
+	const est = loading ? null : estimateTotal(draft, product, day);
 	const emailsMatch = !errors.email && !errors.email2 && draft.email2.trim() !== '' && draft.email2.trim().toLowerCase() === draft.email.trim().toLowerCase() && /@.+\./.test(draft.email);
+	const pickDate = (v: string) => { up({ date: v }); touch('date'); };
 
 	return (
-		<section className={`card fcard${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
-			{alertCount > 0 && <p className="alert" role="alert"><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
+		<div className={`form${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
+			{alertCount > 0 && <p className="alert" role="alert"><Ic n="Danger" size={18} /><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
 			<fieldset disabled={dis}>
 				{/* Anti-spam: hidden from people and screen readers; bots that fill every field fill this one. */}
 				<div className="hp" aria-hidden="true">
 					<label htmlFor="f-website">{T.honeypot}</label>
 					<input id="f-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
 				</div>
-				<div className="sec-h"><span className="n">1</span><span className="sh-t">{T.secWhen}</span></div>
-				<div className="when-g">
-					<Field label={T.date} name="date" err={errors.date} note={<>{T.dateNote(settings.minNoticeHours, settings.bookAheadMonths)}</>}>
-						<InlineCalendar id="f-date" value={draft.date} settings={settings} disabled={dis} months={months} onMonth={onMonth} money={money}
-							onChange={(v) => { up({ date: v }); touch('date'); }} />
-					</Field>
-					<div className="when-r">
-						{showOptions && (
-							<Field id="f-option" label={T.option} name="option" err={errors.option}>
-								<ListSelect id="f-option" value={draft.optionId} heading={T.option} placeholder={T.optionPh} disabled={dis} err={!!errors.option}
-									options={product.options.map((o) => ({ value: o.id, label: o.name }))}
-									onChange={(v) => { const o = product.options.find((x) => x.id === v); up({ optionId: v, time: o?.startTimes.includes(draft.time) ? draft.time : '' }); }}
-									onClose={() => touch('option')} />
-							</Field>
-						)}
-						<Field id="f-time" label={T.time} name="time" err={errors.time} note={!option && showOptions ? T.errOption : undefined}>
-							<TimeSelect id="f-time" value={draft.time} date={draft.date} times={option?.startTimes ?? []} settings={settings} err={!!errors.time} disabled={dis || !option} startOpen={ui?.time}
-								onChange={(v) => up({ time: v })} onClose={() => touch('time')} />
-						</Field>
-					</div>
-				</div>
 
-				<div className="sec-h"><span className="n">2</span><span className="sh-t">{T.secTickets}</span></div>
-				<div data-field="tickets" className={errors.tickets ? 'has-err' : undefined}>
+				<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
+					<h2>{T.selectDate}</h2>
+					<DateStrip value={draft.date} onChange={pickDate} look={look} start={stripStart} months={months} onMonth={onMonth} money={money} disabled={dis} onMore={() => setCal(true)} />
+					{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.date}</span>}
+				</section>
+
+				<section className={`sec-b${errors.time ? ' has-err' : ''}`} id="s-time" data-field="time">
+					<h2>{T.selectTime}</h2>
+					<TimeChips value={draft.time} times={option?.startTimes ?? []} date={draft.date} win={win} settings={settings} disabled={dis} onChange={(v) => { up({ time: v }); touch('time'); }} />
+					{errors.time && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
+				</section>
+
+				{product.options.length > 1 && (
+					<section className={`sec-b${errors.option ? ' has-err' : ''}`} id="s-option" data-field="option">
+						<h2>{T.chooseOption}</h2>
+						<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
+							{product.options.map((o) => {
+								const on = o.id === draft.optionId;
+								const from = dayLead(product, o.id, day).price ?? o.prices[lead?.code ?? ''] ?? null;
+								const list = o.included.length + o.notIncluded.length > 0;
+								return (
+									<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
+										<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
+											onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '' }); touch('option'); }} />
+										<span className="oc-l">
+											<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
+											{o.description && <span className="oc-d">{o.description}</span>}
+											<span className="oc-m">
+												{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
+												{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+											</span>
+											{from !== null && lead && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(lead.label)}</small></span>}
+										</span>
+										{list && (
+											<ul className="oc-inc" aria-label={T.included}>
+												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
+												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
+											</ul>
+										)}
+									</label>
+								);
+							})}
+						</div>
+						{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
+					</section>
+				)}
+
+				<section className="sec-b" id="s-tickets" data-field="tickets">
+					<h2>{T.selectTickets}</h2>
 					<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
 						{product.peopleTypes.map((p) => {
 							const u = unitPrice(product, draft.optionId, p.code, day);
-							return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u !== null ? money(u) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
+							const base = option?.prices[p.code] ?? null;
+							return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
+								old={u !== null && base !== null && u !== base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
 						})}
-						<div className="tk-sum"><span>{T.total}</span><b className="num">{T.ticketsN(ticketTotal(t))}</b></div>
 					</div>
-					{errors.tickets ? <span className="ferr tk-err" role="alert">{errors.tickets}</span>
-						: countedTickets(t, product) >= max && <span className="hint tk-err">{T.maxNote(max)}</span>}
-				</div>
+					{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
+						: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
+				</section>
 
-				<div className="sec-h"><span className="n">3</span><span className="sh-t">{T.secDetails}</span></div>
-				<Field id="f-name" label={T.fullName} name="fullName" note={T.fullNameNote} err={errors.fullName}>
-					<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
-						err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
-				</Field>
-				<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={T.phoneNote}>
-					<div className="phone-in">
-						<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => { up({ phoneCountry: iso }); }} />
-						<TextInput id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(v) => up({ phone: v })} onBlur={() => touch('phone')}
-							placeholder={T.phonePh} err={!!errors.phone} autoComplete="tel-national" maxLength={20} describedBy={errors.phone ? 'f-phone-err' : 'f-phone-note'} />
+				<section className="sec-b" id="s-details">
+					<h2>{T.secDetails}</h2>
+					<p className="sub">{T.detailsSub}</p>
+					<div className="grid">
+						<Field id="f-name" label={T.fullName} name="fullName" note={T.fullNameNote} err={errors.fullName}>
+							<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
+								err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
+						</Field>
+						<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={T.phoneNote} className="has-drop">
+							<div className={`in pre${errors.phone ? ' err' : ''}`}>
+								<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => up({ phoneCountry: iso })} />
+								<input id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(e) => up({ phone: e.target.value })} onBlur={() => touch('phone')}
+									placeholder={T.phonePh} aria-invalid={!!errors.phone || undefined} autoComplete="tel-national" maxLength={20} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-note'} />
+							</div>
+						</Field>
+						<Field id="f-email" label={T.email} name="email" note={T.emailNote} err={errors.email}>
+							<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
+								placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} describedBy={errors.email ? 'f-email-err' : 'f-email-note'} />
+						</Field>
+						<Field id="f-email2" label={T.email2} name="email2" note={T.email2Note} err={errors.email2}>
+							<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
+								err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
+								describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
+								right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={18} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
+						</Field>
+						<Field id="f-lang" label={T.language} name="language" note={T.languageNote} err={errors.language}>
+							<ListSelect id="f-lang" value={draft.language} heading={T.language} placeholder={T.language} disabled={dis} err={!!errors.language}
+								options={settings.languages.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] ?? l, left: LANGUAGE_FLAGS[l] ? <Flag iso={LANGUAGE_FLAGS[l]} /> : undefined }))}
+								onChange={(v) => up({ language: v })} describedBy="f-lang-note" />
+						</Field>
 					</div>
-				</Field>
-				<div className="grid2">
-					<Field id="f-email" label={T.email} name="email" err={errors.email}>
-						<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
-							placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} />
-					</Field>
-					<Field id="f-email2" label={T.email2} name="email2" err={errors.email2} note={emailsMatch ? <span className="ok-msg" id="f-email2-ok">{T.emailsMatch}</span> : undefined}>
-						<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
-							err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
-							describedBy={emailsMatch ? 'f-email2-ok' : undefined} />
-					</Field>
-				</div>
-				<Field label={T.app} name="app" note={T.appNote} err={errors.app}>
-					<div className="apps" role="radiogroup" aria-label={T.app}>
-						{MESSAGING_APPS.map((id) => (
-							<label key={id} className={`app${id === draft.app ? ' on' : ''}`}>
-								<input type="radio" className="sr-only" name="app" value={id} checked={id === draft.app} disabled={dis}
-									onChange={() => up({ app: id, handle: id === 'whatsapp' || id === 'signal' ? '' : id === draft.app ? draft.handle : '', handleEdited: false })} />
-								{T.appNames[id]}
-							</label>
-						))}
-					</div>
-				</Field>
-				<Field id="f-handle" name="handle" err={errors.handle}
-					label={draft.app === 'other' ? T.handleOther : T.handleLabel(appName)}
-					note={draft.app === 'whatsapp' || draft.app === 'signal' ? T.handleNote : undefined}>
-					<TextInput id="f-handle" value={handle} onChange={(v) => up({ handle: v, handleEdited: true })} onBlur={() => touch('handle')} err={!!errors.handle}
-						placeholder={draft.app === 'telegram' ? T.handleTelegramPh : draft.app === 'other' ? T.handleOtherPh : ''} maxLength={80} />
-				</Field>
-				<Field id="f-lang" label={T.language} name="language" note={T.languageNote} err={errors.language}>
-					<ListSelect id="f-lang" value={draft.language} heading={T.language} placeholder={T.language} disabled={dis} err={!!errors.language}
-						options={settings.languages.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] ?? l, left: LANGUAGE_FLAGS[l] ? <Flag iso={LANGUAGE_FLAGS[l]} /> : undefined }))} onChange={(v) => up({ language: v })} describedBy="f-lang-note" />
-				</Field>
+				</section>
 
 				{BOOKING_CONFIG.paymentComingSoon && (
-					<>
-						<div className="sec-h"><span className="n">4</span><span className="sh-t">{T.secPayment}</span></div>
-						<div className="grid2">
-							<Field id="f-pay-when" label={T.whenPay} soon>
-								<ListSelect id="f-pay-when" value="driver" heading={T.whenPay} placeholder={T.whenPayValue} disabled options={[{ value: 'driver', label: T.whenPayValue }]} onChange={() => {}} />
-							</Field>
-							<Field label={T.payMethod} soon>
-								<div className="pm-row">
-									<span className="pm dis" aria-disabled="true">{T.card}</span>
-									<span className="pm dis" aria-disabled="true">{T.cash}</span>
-								</div>
-							</Field>
+					<section className="sec-b" id="s-pay">
+						<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={12} />{T.soon}</span></h2>
+						<div className="paybox" role="radiogroup" aria-label={T.secPayment}>
+							<span className="pr on" role="radio" aria-checked="true"><span className="radio on" /><span className="two"><b>{T.payDriver}</b><small>{T.payDriverS}</small></span><Ic n="Moneys" size={22} /></span>
+							<span className="pr dis" role="radio" aria-checked="false" aria-disabled="true"><span className="radio" /><span className="two"><b>{T.cardOnline}</b><small>{T.soon}</small></span><Ic n="Card" size={22} /></span>
 						</div>
-						<p className="note">{T.payNote}</p>
-					</>
+						<small className="note"><Ic n="InfoCircle" size={14} />{T.payNoteV3}</small>
+					</section>
 				)}
+
+				<section className="sec-b end" id="s-send">
+					<div className="tot big"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
+					<Legal brand={brand} request />
+					{failed && <Notice n={failed} />}
+					<SendButton sending={sending} disabled={loading} onSend={onSend} className="w desk-only" />
+				</section>
 			</fieldset>
-		</section>
-	);
-}
-
-export function SummaryBody({ product, draft, day, loading }: { product: Product; draft: Draft; day: DayAvailability | null; loading?: boolean }) {
-	const n = ticketTotal(draft.tickets);
-	const option = product.options.length > 1 ? optionOf(draft, product) : null;
-	const est = loading ? null : estimateTotal(draft, product, day);
-	return (
-		<div className={`sm-b${loading ? ' loadf' : ''}`}>
-			<b className="sm-pn ell2" title={product.name}>{product.name}</b>
-			<ul className="sm-l">
-				{option && <li><span className="ell">{option.name}</span></li>}
-				<li>{draft.date ? <span className="ell">{longDate(draft.date)}</span> : <span className="muted">{T.noDate}</span>}</li>
-				<li>{draft.time || <span className="muted">{T.noTime}</span>}</li>
-				<li>{n ? <span className="ell" title={ticketsLine(draft.tickets, product)}>{ticketsLine(draft.tickets, product)}</span> : <span className="muted">{T.noTickets}</span>}</li>
-			</ul>
-			{est !== null && draft.date && <><div className="sm-est"><span>{T.estTotal}</span><b className="num">{moneyFmt(product.currency)(est)}</b></div><span className="sm-estn">{T.estNote}</span></>}
+			<Why brand={brand} product={product} settings={settings} helpWa={helpWa} className="phone-only" />
+			{cal && !loading && (
+				<CalendarModal value={draft.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
+					onPick={(v) => { pickDate(v); setCal(false); }} note={T.calNote(lead?.label ?? T.adult, product.currency)} />
+			)}
 		</div>
 	);
 }
 
-/** The box above Send when a send did not go through (connection, server, too many requests). */
-export type SendNotice = { t: string; p: string } | null;
-const Notice = ({ n }: { n: NonNullable<SendNotice> }) => <p className="alert sm" role="alert"><b>{n.t}</b> {n.p}</p>;
+export function Why({ brand, product, settings, helpWa, className = '' }: { brand: Brand; product: Product; settings: FormSettings; helpWa: string | null; className?: string }) {
+	const wa = helpWa ? `+${helpWa}` : null;
+	const L: [string, string, string][] = [
+		['Verify', T.whyTeamT, T.whyTeamS],
+		['Messages3', T.whyReplyT, T.whyReplyS(wa)],
+		['Star1', T.whyGroupT, T.whyGroupS(maxSeats(product, settings))],
+	];
+	return (
+		<div className={`why ${className}`}>
+			<b className="why-h">{T.whyT(brand.name)}</b>
+			{L.map(([ic, t, s]) => <span key={t} className="why-r"><span className="tr-i"><Ic n={ic} size={17} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
+		</div>
+	);
+}
 
-export function Summary({ product, draft, day, loading, sending, failed, onSend }: {
-	product: Product; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; failed: SendNotice; onSend: () => void;
+/** When lines: option, time · length, people, pickup. */
+function WhenLines({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
+	const option = optionOf(draft, product);
+	const dur = duration(product, draft);
+	const people = peopleLine(draft, product);
+	const n = ticketTotal(draft.tickets);
+	return (
+		<ul className="ilines">
+			{option && <li><Ic n="Map1" size={16} /><span className="ell" title={option.name}>{option.name}</span></li>}
+			<li><Ic n="Clock" size={16} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
+			<li><Ic n="People" size={16} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? T.ticketsN(n) : people) : T.noTickets}</span></li>
+			{!short && product.pickup.available && <li><Ic n="Location" size={16} /><span className="ell">{product.pickup.note ?? T.pickupLine}</span></li>}
+		</ul>
+	);
+}
+
+function FreeLine({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
+	const h = product.freeCancellationHours;
+	if (!h) return null;
+	const until = freeUntil(draft, product);
+	return <span className="free"><Ic n="ShieldTick" v="Bold" size={16} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
+}
+
+/** The summary card: the original card, with the receipt SHAPE (torn top and bottom, 2 notches; owner 9 Dec 2026).
+ *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it. */
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet }: {
+	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean;
 }) {
+	const money = moneyFmt(product.currency);
+	const est = loading ? null : estimateTotal(draft, product, day);
+	const lines = product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
+		const n = draft.tickets[p.code];
+		const u = unitPrice(product, draft.optionId, p.code, day);
+		return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : money(u), sum: u === null ? null : money(u * n) };
+	});
 	return (
-		<aside className="sum" aria-label={T.summary}>
-			<div className="sum-c">
-				<h3>{T.summary}</h3>
-				<SummaryBody product={product} draft={draft} day={day} loading={loading} />
-				{failed && <Notice n={failed} />}
-				<button type="button" className="btn pri big" disabled={sending || loading} onClick={onSend}>
-					{sending ? <><span className="spin" aria-hidden />{T.sending}</> : T.send}
-				</button>
-				<p className="sum-f">{T.sumNote}</p>
-			</div>
-		</aside>
-	);
-}
-
-/** Phone: the summary under the form (the Send button is in the bottom bar). */
-export function PhoneSummary({ product, draft, day, loading, failed }: { product: Product; draft: Draft; day: DayAvailability | null; loading?: boolean; failed: SendNotice }) {
-	return <div className="sum-c psum2"><h3>{T.summary}</h3><SummaryBody product={product} draft={draft} day={day} loading={loading} />{failed && <Notice n={failed} />}</div>;
-}
-
-export function PhoneBar({ draft, loading, sending, onSend }: { draft: Draft; loading?: boolean; sending: boolean; onSend: () => void }) {
-	const n = ticketTotal(draft.tickets);
-	const when = draft.date ? [shortDate(draft.date), draft.time].filter(Boolean).join(' · ') : T.barNoDate;
-	return (
-		<div className="pbar">
-			<span className="two">
-				{loading ? <><span className="sk" style={{ width: 120, height: 13, borderRadius: 6 }} /><span className="sk" style={{ width: 80, height: 9, marginTop: 6, borderRadius: 6 }} /></>
-					: <><b>{T.ticketsN(n)}</b><small className="ell">{when}</small></>}
-			</span>
-			<button type="button" className="btn pri big" disabled={sending || loading} onClick={onSend}>
-				{sending ? <><span className="spin" aria-hidden />{T.sending}</> : T.sendShort}
-			</button>
+		<div className={`rshape${inSheet ? ' in-sheet' : ''}${loading ? ' loadf' : ''}`}>
+			<aside className="sum" aria-label={T.summary}>
+				{!inSheet && <div className={`sum-img${product.imageUrl ? ' photo' : ''}`}><Photo product={product} /><b className="sum-n" title={product.name}>{product.name}</b></div>}
+				<div className="sum-b">
+					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} /></div>
+					<FreeLine product={product} draft={draft} />
+					{lines.length > 0 && (
+						<div className="lines">
+							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>× {l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+						</div>
+					)}
+					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
+					<small className="tot-n">{T.sumNote}</small>
+					{!inSheet && failed && <Notice n={failed} />}
+					{!inSheet && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} />}
+					{!inSheet && <Legal brand={brand} />}
+				</div>
+			</aside>
 		</div>
 	);
 }
+
+/** Phone: the product image (else a tint) with the summary card floating on it. */
+export function PhoneHero({ product, draft, loading }: { product: Product; draft: Draft; loading?: boolean }) {
+	return (
+		<div className={`ph-hero${loading ? ' loadf' : ''}`}>
+			<span className="ph-tint" aria-hidden><Photo product={product} /></span>
+			<div className="ph-sumcard">
+				<b className="ell2" title={product.name}>{product.name}</b>
+				<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} short /></div>
+				<FreeLine product={product} draft={draft} short />
+			</div>
+		</div>
+	);
+}
+
+/** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend }: {
+	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void;
+}) {
+	const [sheet, setSheet] = useState(false);
+	const est = loading ? null : estimateTotal(draft, product, day);
+	useEffect(() => {
+		if (!sheet) return;
+		const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(false); };
+		document.addEventListener('keydown', k);
+		return () => document.removeEventListener('keydown', k);
+	}, [sheet]);
+	return (
+		<>
+			<div className="pbar">
+				<span className="two">
+					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
+					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={13} /></button>
+				</span>
+				<SendButton sending={sending} disabled={loading} onSend={onSend} short />
+			</div>
+			{sheet && (
+				<>
+					<div className="scrim" onClick={() => setSheet(false)} />
+					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
+						<span className="grab" aria-hidden />
+						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={22} /></button></div>
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet />
+					</div>
+				</>
+			)}
+		</>
+	);
+}
+
+export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`d-card ${className}`}>{children}</div>;
+export { DateTile, WhenLines };

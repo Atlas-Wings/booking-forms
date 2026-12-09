@@ -6,7 +6,7 @@ export interface Brand {
 	name: string;
 	logoUrl: string | null; // null: a tile with the initials on the brand colour
 	initials: string;
-	color: string; // the logo tile colour (and the accent if ACCENT = "brand")
+	color: string; // the logo tile colour (the API has no brand colour: terracotta for all)
 	active: boolean;
 	website: string; // brand.websiteUrl: "Back to the website" on the product-not-available page
 }
@@ -24,6 +24,8 @@ export interface ProductOption {
 	durationMinutes: number | null;
 	startTimes: string[]; // "HH:mm", the times the client can pick
 	prices: Record<string, number>; // people type code → product price (the day price comes from availability)
+	included: string[]; // "What is included" lines (may be empty)
+	notIncluded: string[];
 }
 
 /** A people type (adult, child, infant…). Only enabled ones are sent. */
@@ -50,6 +52,8 @@ export interface Product {
 	peopleTypes: PeopleType[];
 	capacity: { minPeople: number; maxPeople: number };
 	freeCancellationHours: number | null;
+	pickup: { available: boolean; note: string | null };
+	imageUrl: string | null; // the product's main image (public). null: a tinted header with the name
 }
 
 /** Configuration › Form settings */
@@ -85,8 +89,6 @@ export interface Channel {
 	firstSeenAt?: string; // ISO date of the first arrival
 }
 
-export type MessagingApp = 'whatsapp' | 'telegram' | 'signal' | 'other';
-
 /** People type code → count, e.g. { adult: 2, child: 1 }. */
 export type Tickets = Record<string, number>;
 
@@ -118,7 +120,6 @@ export interface BookingRequest {
 	fullName: string;
 	phone: { country: string; e164: string };
 	email: string;
-	messaging: { app: MessagingApp; handle: string };
 	language: string;
 	browser: { language: string; timeZone: string };
 	/** Anti-spam: a hidden field people never fill (bots do), and when the form was ready (ISO). */
