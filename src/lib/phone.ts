@@ -12,7 +12,9 @@ export function countries(): Country[] {
 	if (cache) return cache;
 	let names: Intl.DisplayNames | null = null;
 	try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* old browser: ISO codes */ }
+	// EH (Western Sahara) shares +212 with Morocco: left out.
 	cache = getCountries()
+		.filter((iso) => iso !== 'EH')
 		.map((iso) => ({ iso, name: names?.of(iso) ?? iso, dial: `+${getCountryCallingCode(iso)}` }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 	return cache;
@@ -30,7 +32,7 @@ const TZ: Record<string, CountryCode> = {
 /** The country detected from the browser language (en-GB → GB), else the time zone, else Morocco. */
 export function detectCountry(): CountryCode {
 	if (typeof navigator === 'undefined') return 'MA';
-	const known = new Set<string>(getCountries());
+	const known = new Set<string>(getCountries().filter((iso) => iso !== 'EH'));
 	for (const l of navigator.languages ?? [navigator.language]) {
 		const r = (l.split('-')[1] ?? '').toUpperCase();
 		if (known.has(r)) return r as CountryCode;
