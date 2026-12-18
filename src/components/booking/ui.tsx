@@ -3,8 +3,11 @@ import { T } from '../../config/copy';
 import type { Brand } from '../../lib/types';
 import { Ic } from './Icon';
 
+/** A px number as rem (base 16), so inline sizes follow the root font-size like the CSS (owner: form at 90%). */
+export const rem = (v: number | string) => (typeof v === 'number' ? `${v / 16}rem` : v);
+
 export const Sk = ({ w = '100%', h = 10, r = 6, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) => (
-	<span className="sk" aria-hidden style={{ width: w, height: h, borderRadius: r, ...style }} />
+	<span className="sk" aria-hidden style={{ width: rem(w), height: rem(h), borderRadius: rem(r), ...style }} />
 );
 
 /** The brand logo from Module 2; the initials on the brand colour when there is none or it fails to load. */
@@ -13,7 +16,7 @@ export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
 	useEffect(() => setBroken(false), [brand.logoUrl]);
 	const img = brand.logoUrl && !broken;
 	return (
-		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: size, height: size, background: img ? undefined : brand.color, fontSize: size * 0.36 }}>
+		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: rem(size), height: rem(size), background: img ? undefined : brand.color, fontSize: rem(size * 0.36) }}>
 			{img ? <img src={brand.logoUrl!} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : brand.initials}
 		</span>
 	);
@@ -23,7 +26,7 @@ export const Soon = () => <span className="soon">{T.soon}</span>;
 
 /** A country flag (SVG from country-flag-icons, served from /flags; Windows has no emoji flags). */
 export function Flag({ iso }: { iso: string }) {
-	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={20} height={14} loading="lazy" decoding="async" />;
+	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={20} height={14} style={{ width: rem(20), height: rem(14) }} loading="lazy" decoding="async" />;
 }
 
 /** A field (v3): the label in bold with a small hint under it, the control, then the error line.
