@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { LANGUAGE_FLAGS, LANGUAGE_NAMES, T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PeopleType, Product } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Product } from '../../lib/types';
 import { Ic } from './Icon';
 import { countedTickets, estimateTotal, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
 import { CalendarModal, CountrySelect, DateStrip, ListSelect, TimeChips, type DayLookup, type MonthState } from './Pickers';
@@ -25,12 +25,12 @@ const cap = (s: string) => s.replace(/^(\d+ )(\p{L})/u, (_, n: string, c: string
 const peopleLine = (d: Draft, product: Product) => product.peopleTypes.filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
 const duration = (product: Product, d: Draft) => { const m = optionOf(d, product)?.durationMinutes; return m ? T.hours(m) : null; };
 
-export function ProductHeader({ product, loading }: { product: Product; loading?: boolean }) {
+export function ProductHeader({ product, loading, payOnline }: { product: Product; loading?: boolean; payOnline?: boolean }) {
 	const crumb = [product.category?.name, product.subCategory?.name].filter(Boolean).join(' · ');
 	const h = product.freeCancellationHours;
 	const trust: [string, string, string][] = [
 		...(h ? [['ShieldTick', T.trustCancelT, T.trustCancelS(h)] as [string, string, string]] : []),
-		['Wallet2', T.trustPayT, T.trustPayS],
+		payOnline ? ['Lock1', T.trustPayOnT, T.trustPayOnS] : ['Wallet2', T.trustPayT, T.trustPayS],
 		['Messages3', T.trustReplyT, T.trustReplyS],
 	];
 	return (
@@ -88,11 +88,51 @@ const Legal = ({ brand, request }: { brand: Brand; request?: boolean }) => (
 	</small>
 );
 
-const SendButton = ({ sending, disabled, onSend, short, className = '' }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string }) => (
+/** Batch 11: online payment for this booking (null = "Send request", as before). `now` = the amount of `choice`. */
+export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice; now: number; minutes: number; currency: string };
+
+const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string; pay?: PayInfo | null }) => (
 	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
-		{sending ? <><span className="spin" aria-hidden />{T.sending}</> : <>{!short && <Ic n="Send2" size={18} />}{short ? T.sendShort : T.send}</>}
+		{sending ? <><span className="spin" aria-hidden />{pay ? T.payOpening : T.sending}</>
+			: pay ? <>{!short && <Ic n="Lock1" size={18} />}{T.payBtn(moneyFmt(pay.currency)(pay.now))}</>
+			: <>{!short && <Ic n="Send2" size={18} />}{short ? T.sendShort : T.send}</>}
 	</button>
 );
+
+/** Batch 11: the "Pay now" block (Deposit / Full choice, or one line), the hold time, and "Payment cancelled". */
+function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean }) {
+	const money = moneyFmt(pay.currency);
+	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
+	return (
+		<section className="sec-b" id="s-pay">
+			{cancelled && (
+				<p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>
+			)}
+			<h2>{T.payT}</h2>
+			<small className="note pay-s"><Ic n="Lock1" size={14} />{T.payS}</small>
+			{pay.fullOk ? (
+				<div className="paybox" role="radiogroup" aria-label={T.payT}>
+					{(['deposit', 'full'] as const).map((k) => {
+						const on = pay.choice === k, amt = k === 'full' ? pay.full : pay.deposit, r = rest(amt);
+						return (
+							<label key={k} className={`pr${on ? ' on' : ''}`}>
+								<input type="radio" name="pay" className="sr-only" checked={on} onChange={() => onChoice(k)} />
+								<span className={`radio${on ? ' on' : ''}`} />
+								<span className="two"><b>{k === 'full' ? T.payFull : T.payDeposit}</b><small>{r > 0 ? T.payRest(money(r)) : T.payNoRest}</small></span>
+								<b className="num pr-a">{money(amt)}</b>
+							</label>
+						);
+					})}
+				</div>
+			) : (
+				<div className="paybox one">
+					<span className="pr on"><Ic n="Wallet2" size={22} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
+				</div>
+			)}
+			<small className="note"><Ic n="Clock" size={14} />{T.payHold(pay.minutes)}</small>
+		</section>
+	);
+}
 
 export interface ColumnProps {
 	draft: Draft; set: Set; settings: FormSettings; product: Product; brand: Brand; day: DayAvailability | null;
@@ -100,11 +140,13 @@ export interface ColumnProps {
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
 	ui?: { cal?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
+	/** Batch 11 */
+	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
 }
 
 /** The form: all sections in one column. */
 export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa } = props;
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled } = props;
 	const dis = locked || loading;
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const t = draft.tickets;
@@ -224,7 +266,10 @@ export function FormColumn(props: ColumnProps) {
 					</div>
 				</section>
 
-				{BOOKING_CONFIG.paymentComingSoon && (
+				{pay && onPayChoice && <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />}
+				{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
+				{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
+				{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (
 					<section className="sec-b" id="s-pay">
 						<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={12} />{T.soon}</span></h2>
 						<div className="paybox" role="radiogroup" aria-label={T.secPayment}>
@@ -237,9 +282,9 @@ export function FormColumn(props: ColumnProps) {
 
 				<section className="sec-b end" id="s-send">
 					<div className="tot big"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
-					<Legal brand={brand} request />
+					<Legal brand={brand} request={!pay} />
 					{failed && <Notice n={failed} />}
-					<SendButton sending={sending} disabled={loading} onSend={onSend} className="w desk-only" />
+					<SendButton sending={sending} disabled={loading} onSend={onSend} className="w desk-only" pay={pay} />
 				</section>
 			</fieldset>
 			<Why brand={brand} product={product} settings={settings} helpWa={helpWa} className="phone-only" />
@@ -291,8 +336,8 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 
 /** The summary card: the original card, with the receipt SHAPE (torn top and bottom, 2 notches; owner 9 Dec 2026).
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet }: {
-	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean;
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay }: {
+	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -314,9 +359,9 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 						</div>
 					)}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
-					<small className="tot-n">{T.sumNote}</small>
+					<small className="tot-n">{pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
 					{!inSheet && failed && <Notice n={failed} />}
-					{!inSheet && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} />}
+					{!inSheet && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>
@@ -339,8 +384,8 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend }: {
-	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void;
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay }: {
+	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null;
 }) {
 	const [sheet, setSheet] = useState(false);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -357,7 +402,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend 
 					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={13} /></button>
 				</span>
-				<SendButton sending={sending} disabled={loading} onSend={onSend} short />
+				<SendButton sending={sending} disabled={loading} onSend={onSend} short pay={pay} />
 			</div>
 			{sheet && (
 				<>
@@ -365,7 +410,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend 
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={22} /></button></div>
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} />
 					</div>
 				</>
 			)}

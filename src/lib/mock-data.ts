@@ -12,9 +12,12 @@
 //   aw_brand=brand_old (or unknown): "This booking page is not available"
 //   aw_product=prd_old (or unknown, or none): "This product is not available"
 //   aw_product=prd_ourika: a product with 2 options
+//   Batch 11 payments: prd_ourika = 30 % deposit (full allowed), prd_rak_airport = €10 deposit (no full).
+//   ?mock_pay=off (online payment off), ?mock_pay=none (rule none). "Pay" goes straight to ?paid=REF (a stand-in for
+//   Stripe's page); the status turns CONFIRMED on the 3rd ask.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, Product, SendError } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -73,9 +76,11 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!brand || !brand.active) return { status: 'inactive' }; // 404 brand_not_found / 410 brand_inactive
 	const product = productId ? PRODUCTS[productId.toLowerCase()] : undefined;
 	if (!product) return { status: 'noProduct', brand }; // 404 product_not_found / 410 product_inactive
-	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}) };
+	const pay = mockPay();
+	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30 } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
-	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl }, settings } };
+	const payment: PaymentRule | null = pay === 'none' ? null : product.id === 'prd_ourika' ? { depositType: 'percent', depositValue: 30, allowFullPayment: true } : { depositType: 'fixed', depositValue: 10, allowFullPayment: false };
+	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl, payment }, settings } };
 }
 
 /** Like the server: past days, days under the notice and after the last bookable day are closed;
@@ -109,6 +114,33 @@ export async function mockSendRequest(req: BookingRequest): Promise<BookingResul
 	// The server answers a filled honeypot or a send under 3 s with a fake 201 (nothing saved).
 	if (req.website || Date.now() - Date.parse(req.startedAt) < 3000) console.info('[mock] would be dropped as spam (fake 201)');
 	if (isDev) console.info('[mock] POST /api/public/requests', req);
-	return { reference: `AW-${Array.from({ length: 5 }, () => REF_CHARS[Math.floor(Math.random() * REF_CHARS.length)]).join('')}` };
+	const reference = `AW-${Array.from({ length: 5 }, () => REF_CHARS[Math.floor(Math.random() * REF_CHARS.length)]).join('')}`;
+	if (!req.payment) return { reference };
+	// The real server opens Stripe Checkout; here we go straight to the success return URL.
+	sessionStorage.setItem(`mock_status_${reference}`, '0');
+	// sessionStorage.mock_stripe = "cancel": come back as if the client pressed "back" on Stripe's page.
+	const back = sessionStorage.getItem('mock_stripe') === 'cancel' ? `?cancelled=${reference}&token=mock-token` : `?paid=${reference}`;
+	return { reference, payment: { checkoutUrl: `${location.origin}${location.pathname}${back}`, amount: 0, currency: 'EUR', choice: req.payment, expiresAt: new Date(Date.now() + 30 * 60e3).toISOString() } };
+}
+
+/** ?mock_pay=off | none (kept for the tab, so the way back from "Stripe" sees the same rule). */
+function mockPay(): string | null {
+	if (!isDev || typeof sessionStorage === 'undefined') return null;
+	const m = sp().get('mock_pay');
+	if (m) sessionStorage.setItem('mock_pay', m);
+	return m ?? sessionStorage.getItem('mock_pay');
+}
+
+export async function mockPaymentStatus(reference: string): Promise<PaymentState> {
+	await wait(400);
+	const k = `mock_status_${reference}`;
+	const n = Number(sessionStorage.getItem(k) ?? '2') + 1;
+	sessionStorage.setItem(k, String(n));
+	return { reference, status: n >= 3 ? 'CONFIRMED' : 'AWAITING_PAYMENT', paymentStatus: n >= 3 ? 'DEPOSIT_PAID' : 'UNPAID' };
+}
+
+export async function mockCancelPayment(_reference: string, _token: string): Promise<boolean> {
+	await wait(400);
+	return true;
 }
 

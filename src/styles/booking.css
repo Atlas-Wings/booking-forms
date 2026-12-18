@@ -163,7 +163,7 @@ button.in { all: unset; box-sizing: border-box; position: relative; height: 56px
 
 /* payment */
 .soon { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 99px; background: #eef2ff; color: #3949ab; font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.paybox { border: 1px solid var(--line); border-radius: var(--r-card); }
+.paybox { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .pr { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--line); } .pr:last-child { border-bottom: 0; } .pr .two { flex: 1; }
 .pr b { font-size: 16px; color: var(--ink); font-weight: 600; } .pr small { font-size: 13px; color: var(--muted); } .pr > svg { color: var(--muted); flex: none; }
 .pr.dis { opacity: .5; }
@@ -268,6 +268,18 @@ main.one { max-width: 640px; margin: 0 auto; padding: 0 24px; }
 
 /* phone */
 .ph-hero, .pbar { display: none; }
+/* Batch 11: pay online (Stripe) */
+label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .radio { border-color: var(--brand); }
+.pr:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--r-card); }
+.pr-a { font-size: 19px !important; font-weight: 700 !important; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.paybox.one .pr { background: none; } .paybox.one .pr > svg { color: var(--brand); }
+.pay-s { margin: -6px 0 12px; display: flex; align-items: center; gap: 6px; } .pay-s svg { color: var(--good); }
+.pay-back { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--brand-line); background: var(--brand-soft); font-size: 14px; color: var(--text); }
+.pay-back svg { color: var(--brand); flex: none; margin-top: 1px; } .pay-back b { color: var(--brand-d); }
+.spin.big { width: 48px; height: 48px; border-width: 4px; color: var(--brand); }
+.d-ic.off { color: var(--muted); }
+.tot-n.paid { display: flex; align-items: center; gap: 6px; color: var(--good); font-weight: 600; }
+
 @media (max-width: 1080px) and (min-width: 768px) {
 	.wrap { grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; }
 	.steps { display: none !important; }

@@ -4,15 +4,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { getAvailability, getForm, isSendError, sendRequest } from '../../lib/api';
+import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { fromKey, nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi } from '../../lib/mock-data';
-import type { Brand, DayAvailability, FormConfig, FormSettings, Product } from '../../lib/types';
-import { Card, DateTile, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Summary, WhenLines, Why, type SendNotice } from './Form';
+import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
+import { Card, DateTile, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Summary, WhenLines, Why, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, sampleDraft, saveDraft, validate, type Draft, type Errors, type FieldKey } from './model';
+import { buildRequest, clearDraft, dayLead, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, validate, type Draft, type Errors, type FieldKey } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -40,6 +40,30 @@ const LOADING_SETTINGS: FormSettings = DEFAULT_SETTINGS;
 const FIRST_DRAFT: Draft = { ...emptyDraft(DEFAULT_SETTINGS), phoneCountry: 'MA', language: DEFAULT_SETTINGS.languages[0] };
 const BUILD_YEAR = 2026;
 
+// Batch 11: the way back from Stripe. `?paid=REF` → the "Booked" page (waits for the webhook);
+// `?cancelled=REF&token=…` → free the held seats, then the form again with "Payment cancelled — try again".
+// The draft stays in sessionStorage while the client is on Stripe's page (cleared once the booking is confirmed).
+const PAY_KEY = 'aw_booking_pay';
+// A payment link from the back office (or a "paid" return in another browser) has no draft here: it lands on
+// `?paid=REF` or `?payment=cancelled&reference=REF` and gets a short page of its own ("other").
+type Back = { kind: 'paid'; ref: string } | { kind: 'cancelled'; ref: string; token: string } | { kind: 'other'; ref: string; ok: boolean } | null;
+type PaidState = 'wait' | 'ok' | 'late' | 'failed';
+function readBack(): Back {
+	if (typeof location === 'undefined') return null;
+	const u = new URL(location.href), p = u.searchParams;
+	const paid = p.get('paid'), cancelled = p.get('cancelled'), token = p.get('token');
+	const linkOff = p.get('payment') === 'cancelled' ? p.get('reference') : null;
+	if (!paid && !cancelled && !linkOff) return null;
+	for (const k of ['paid', 'cancelled', 'token', 'payment', 'reference']) p.delete(k);
+	history.replaceState(history.state, '', u.pathname + (p.toString() ? `?${p}` : '') + u.hash);
+	if (linkOff) return { kind: 'other', ref: linkOff.slice(0, 40), ok: false };
+	if (paid) return readPending()?.reference === paid ? { kind: 'paid', ref: paid.slice(0, 40) } : { kind: 'other', ref: paid.slice(0, 40), ok: true };
+	return { kind: 'cancelled', ref: (cancelled ?? '').slice(0, 40), token: (token ?? '').slice(0, 200) };
+}
+const readPending = (): { reference: string; amount: number | null; choice: PayChoice } | null => {
+	try { return JSON.parse(sessionStorage.getItem(PAY_KEY) ?? 'null'); } catch { return null; }
+};
+
 export default function BookingApp() {
 	const [load, setLoad] = useState<Load>('loading');
 	const [cfg, setCfg] = useState<FormConfig | null>(null);
@@ -54,6 +78,10 @@ export default function BookingApp() {
 	const [honeypot, setHoneypot] = useState('');
 	const startedAt = useRef<Date | null>(null); // when the form was ready to fill (anti-spam timing)
 	const [done, setDone] = useState<{ reference: string; draft: Draft } | null>(null);
+	const [choice, setChoice] = useState<PayChoice>('deposit');
+	const back = useRef<Back>(null);
+	const [paid, setPaid] = useState<{ ref: string; state: PaidState } | null>(null);
+	const [payCancelled, setPayCancelled] = useState(false);
 	const [ui, setUi] = useState<{ cal?: boolean; cc?: boolean }>({});
 	const arrival = useRef<Arrival>({ brand: null, product: null, productName: null, channel: {} });
 	const [months, setMonths] = useState<Record<string, MonthState>>({}); // GET /api/public/availability, per month
@@ -77,8 +105,51 @@ export default function BookingApp() {
 
 	useEffect(() => {
 		arrival.current = captureArrival();
+		back.current = readBack();
+		const b = back.current;
+		if (b?.kind === 'cancelled') {
+			// Free the held seats now; the client pays again from the same form (the draft is kept).
+			void cancelPayment(b.ref, b.token);
+			setPayCancelled(true);
+			const pend = readPending();
+			if (pend?.choice) setChoice(pend.choice);
+			sessionStorage.removeItem(PAY_KEY);
+		}
 		fetchForm();
 	}, [fetchForm]);
+
+	// Back from Stripe with "paid": show the "Booked" page for the kept draft, then wait for the webhook.
+	useEffect(() => {
+		const b = back.current;
+		if (load !== 'ok' || b?.kind !== 'paid') return;
+		back.current = null;
+		setDone({ reference: b.ref, draft });
+		setPaid({ ref: b.ref, state: 'wait' });
+	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+	const waitRef = paid?.state === 'wait' ? paid.ref : null;
+	useEffect(() => {
+		if (!waitRef) return;
+		let live = true, n = 0;
+		const tick = () => {
+			n += 1;
+			getPaymentStatus(waitRef).then(
+				(r) => {
+					if (!live) return;
+					if (r.status === 'CONFIRMED') { setPaid({ ref: waitRef, state: 'ok' }); if (product) clearDraft(product.id); }
+					else if (r.status === 'CANCELLED') setPaid({ ref: waitRef, state: 'failed' });
+					else if (n >= 30) setPaid({ ref: waitRef, state: 'late' });
+					else setTimeout(tick, 2000);
+				},
+				() => { if (!live) return; if (n >= 30) setPaid({ ref: waitRef, state: 'late' }); else setTimeout(tick, 2000); }
+			);
+		};
+		tick();
+		return () => { live = false; };
+	}, [waitRef]); // eslint-disable-line react-hooks/exhaustive-deps
+	// "Payment cancelled": bring the payment block into view once the form is there.
+	useEffect(() => {
+		if (load === 'ok' && payCancelled) setTimeout(() => document.getElementById('s-pay')?.scrollIntoView({ block: 'center' }), 300);
+	}, [load, payCancelled]);
 
 	const settings = cfg?.settings;
 	const product = cfg?.product;
@@ -125,6 +196,12 @@ export default function BookingApp() {
 		el.querySelector<HTMLElement>('input:not([type=radio]), button:not([disabled]), select, textarea')?.focus({ preventScroll: true });
 	}, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+	// Batch 11: what the client pays online now (null = "Send request").
+	const pn = settings && product && !done ? payNow(draft, product, day, settings) : null;
+	const pay: PayInfo | null = pn && settings?.payment
+		? (() => { const c: PayChoice = pn.fullOk && choice === 'full' ? 'full' : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.timeToPayMinutes, currency: product?.currency ?? 'EUR' }; })()
+		: null;
+
 	const send = async () => {
 		if (!settings || !product || sending) return;
 		setSubmitted(true);
@@ -133,9 +210,17 @@ export default function BookingApp() {
 		setFailed(null);
 		const started = startedAt.current ?? new Date();
 		try {
-			const res = await sendRequest(buildRequest(draft, product, brand.id, arrival.current.channel,
-				{ website: honeypot, startedAt: started.toISOString() }, arrival.current.productName));
+			const req = buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName);
+			const res = await sendRequest({ ...req, payment: pay ? pay.choice : null });
+			if (res.payment?.checkoutUrl) {
+				// Keep the draft (sessionStorage) for the way back, then go to Stripe's payment page.
+				saveDraft(product.id, draft);
+				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
+				window.location.assign(res.payment.checkoutUrl);
+				return; // stays "sending" while the browser leaves
+			}
 			clearDraft(product.id);
+			setPayCancelled(false);
 			setDone({ reference: res.reference, draft });
 			window.scrollTo({ top: 0 });
 		} catch (e) {
@@ -150,6 +235,8 @@ export default function BookingApp() {
 				if (err.fields.date || err.fields.tickets === T.errSeats) loadMonth(draft.date.slice(0, 7));
 			} else if (err.kind === 'rateLimited') {
 				setFailed({ t: T.rateT, p: T.rateP(err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : null) });
+			} else if (err.kind === 'paymentUnavailable') {
+				setFailed({ t: T.payUnavailableT, p: T.payUnavailableP });
 			} else if (err.kind === 'inactive') {
 				setLoad('inactive');
 			} else if (err.kind === 'noProduct') {
@@ -177,7 +264,9 @@ export default function BookingApp() {
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const loading = load === 'loading';
-	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || !!done;
+	// A wait on the way back from Stripe ("?paid=") shows the full-page state, never the form.
+	const other = back.current?.kind === 'other' ? back.current : null;
+	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || !!done || !!other || (load === 'ok' && back.current?.kind === 'paid');
 	const topBrand = load === 'inactive' ? DEFAULT_BRAND : brand;
 	// "Help on WhatsApp": the Form settings help number. None (or no settings yet): hidden.
 	const helpWa = waLink(settings?.helpWhatsapp ?? null);
@@ -199,7 +288,17 @@ export default function BookingApp() {
 	const step = useStep(!full && !loading);
 
 	let body;
-	if (load === 'error') {
+	if (other) {
+		body = (
+			<section className="done" aria-live="polite">
+				{other.ok ? <span className="d-ic"><Ic n="TickCircle" v="Bold" size={56} /></span> : <span className="d-ic off"><Ic n="InfoCircle" size={56} /></span>}
+				<h1>{other.ok ? T.linkPaidT : T.linkOffT}</h1>
+				<p>{other.ok ? T.linkPaidP : T.linkOffP}</p>
+				<div className="ref"><small>{T.ref}</small><b className="mono">{other.ref}</b></div>
+				<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backToSite}</a>
+			</section>
+		);
+	} else if (load === 'error') {
 		body = (
 			<StateCard red title={T.errLoadT} text={helpWa ? T.errLoadP : T.errLoadPNoWa}>
 				<button type="button" className="btn-main" onClick={fetchForm}>{T.tryAgain}</button>
@@ -210,7 +309,8 @@ export default function BookingApp() {
 	} else if (load === 'noProduct') {
 		body = <StateCard title={T.noProductT} text={T.noProductP}><a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backToSite}</a></StateCard>;
 	} else if (done && product) {
-		body = <Success reference={done.reference} draft={done.draft} product={product} brand={brand} day={day} />;
+		body = <Success reference={done.reference} draft={done.draft} product={product} brand={brand} day={day} paid={paid?.state ?? null}
+			onRetry={() => { setDone(null); setPaid(null); setPayCancelled(true); sessionStorage.removeItem(PAY_KEY); }} />;
 	}
 
 	return (
@@ -250,17 +350,18 @@ export default function BookingApp() {
 					<PhoneHero product={p} draft={draft} loading={loading} />
 					<main className="wrap">
 						<div className="col">
-							<ProductHeader product={p} loading={loading} />
+							<ProductHeader product={p} loading={loading} payOnline={!!(s?.payment?.available && p.payment && p.payment.depositType !== 'none')} />
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
-								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null} />
+								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
+								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} />
 						</div>
 						<div className="side">
-							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} />
+							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay} />
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} />
 				</>
 			)}
 			<footer className="bf-foot muted">
@@ -290,7 +391,7 @@ function useStep(on: boolean) {
 	return step;
 }
 
-function Success({ reference, draft, product, brand, day }: { reference: string; draft: Draft; product: Product; brand: Brand; day: DayAvailability | null }) {
+function Success({ reference, draft, product, brand, day, paid, onRetry }: { reference: string; draft: Draft; product: Product; brand: Brand; day: DayAvailability | null; paid: PaidState | null; onRetry: () => void }) {
 	const [copied, setCopied] = useState(false);
 	const first = draft.fullName.trim().split(/\s+/)[0];
 	const copy = async () => {
@@ -299,11 +400,28 @@ function Success({ reference, draft, product, brand, day }: { reference: string;
 	const est = estimateTotal(draft, product, day);
 	const until = freeUntil(draft, product);
 	const site = brand.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+	// Batch 11: back from Stripe. Wait for the webhook, then "Booked" (or "Payment not completed").
+	if (paid === 'wait' || paid === 'failed') {
+		return (
+			<section className="done" aria-live="polite">
+				{paid === 'wait' ? <span className="spin big" aria-hidden /> : <span className="d-ic off"><Ic n="CloseCircle" size={56} /></span>}
+				<h1>{paid === 'wait' ? T.waitT : T.payFailT}</h1>
+				<p>{paid === 'wait' ? T.waitP : T.payFailP}</p>
+				<div className="ref"><small>{T.ref}</small><b className="mono">{reference}</b></div>
+				{paid === 'failed' && <button type="button" className="btn-main" onClick={onRetry}><Ic n="ArrowLeft" v="Linear" size={18} />{T.tryAgain}</button>}
+			</section>
+		);
+	}
+	const booked = paid === 'ok' || paid === 'late';
+	const pend = booked ? readPending() : null;
+	const paidAmount = pend?.reference === reference ? pend.amount : null;
+	const rest = paidAmount && est !== null ? Math.round((est - paidAmount) * 100) / 100 : 0;
+	const restTxt = rest > 0 ? moneyFmt(product.currency)(rest) : null;
 	return (
 		<section className="done" aria-live="polite">
 			<span className="d-ic"><Ic n="TickCircle" v="Bold" size={56} /></span>
-			<h1>{T.okTitle}</h1>
-			<p>{T.okThanks(first)}</p>
+			<h1>{booked ? T.bookedT : T.okTitle}</h1>
+			<p>{booked ? (paid === 'late' ? T.bookedLateP(first) : T.bookedP(first)) : T.okThanks(first)}</p>
 			<div className="ref">
 				<small>{T.ref}</small><b className="mono">{reference}</b>
 				<button type="button" className="copy" onClick={copy} aria-live="polite"><Ic n="Copy" size={16} />{copied ? T.copied : T.copy}</button>
@@ -313,9 +431,10 @@ function Success({ reference, draft, product, brand, day }: { reference: string;
 					<div className="two grow"><b className="ell2 d-pn" title={product.name}>{product.name}</b><WhenLines product={product} draft={draft} /></div>
 				</div>
 				{est !== null && <div className="tot"><span>{T.estTotal}</span><b className="num">{moneyFmt(product.currency)(est)}</b></div>}
-				<small className="tot-n">{T.okNote(until ? T.until(until) : null)}</small>
+				{booked && paidAmount ? <small className="tot-n paid"><Ic n="TickCircle" v="Bold" size={14} />{T.paidLine(moneyFmt(product.currency)(paidAmount))}</small> : null}
+				<small className="tot-n">{booked ? (paidAmount ? T.paidRest(restTxt) : T.bookedNote) : T.okNote(until ? T.until(until) : null)}</small>
 			</Card>
-			<div className="d-next"><b>{T.nextT}</b><ol><li>{T.next1}</li><li>{T.next2}</li><li>{T.next3}</li></ol></div>
+			<div className="d-next"><b>{T.nextT}</b><ol><li>{booked ? T.nextPaid1 : T.next1}</li><li>{T.next2}</li><li>{booked && paidAmount ? T.nextPaid3(restTxt) : T.next3}</li></ol></div>
 			<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backTo(site)}</a>
 		</section>
 	);

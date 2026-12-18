@@ -54,6 +54,30 @@ export interface Product {
 	freeCancellationHours: number | null;
 	pickup: { available: boolean; note: string | null };
 	imageUrl: string | null; // the product's main image (public). null: a tinted header with the name
+	/** Batch 11: the EFFECTIVE payment rule ("default" already resolved by the server). Left out = none. */
+	payment?: PaymentRule | null;
+}
+
+/** Batch 11 (design/batch-11-payments/api-contract.md): what the client may pay online now. */
+export interface PaymentRule {
+	depositType: 'none' | 'fixed' | 'percent';
+	depositValue: number | null;
+	allowFullPayment: boolean;
+}
+export type PayChoice = 'deposit' | 'full';
+/** The Stripe Checkout the server opened (201 of a request with `payment`). */
+export interface Checkout {
+	checkoutUrl: string;
+	amount: number;
+	currency: string;
+	choice: PayChoice;
+	expiresAt: string;
+}
+/** GET /api/public/payments/status */
+export interface PaymentState {
+	reference: string;
+	status: string; // AWAITING_PAYMENT | CONFIRMED | CANCELLED | …
+	paymentStatus: string;
 }
 
 /** Configuration › Form settings */
@@ -69,6 +93,8 @@ export interface FormSettings {
 	languages: string[]; // contact.languages (ISO codes); the first is the fallback
 	allowPasteConfirmEmail: boolean; // contact.allowPasteConfirmEmail
 	helpWhatsapp: string | null; // help.whatsappNumber (digits). null: no WhatsApp buttons
+	/** Batch 11: online payment (Stripe) on and set up on the server. Left out = "Send request", as before. */
+	payment?: { available: boolean; timeToPayMinutes: number } | null;
 }
 
 /** GET /api/public/form?product=…&brand=… */
@@ -125,9 +151,13 @@ export interface BookingRequest {
 	/** Anti-spam: a hidden field people never fill (bots do), and when the form was ready (ISO). */
 	website: string;
 	startedAt: string;
+	/** Batch 11: pay online now ("deposit" | "full"); left out / null = "Send request", as before. */
+	payment?: PayChoice | null;
 }
 export interface BookingResult {
 	reference: string;
+	/** Batch 11: set when the request asked to pay online; open `checkoutUrl` (Stripe). */
+	payment?: Checkout | null;
 }
 
 /** Why a send failed, mapped from the server answer (see lib/api.ts). */
@@ -136,6 +166,7 @@ export type SendError =
 	| { kind: 'rateLimited'; retryAfterSeconds: number | null } // 429
 	| { kind: 'inactive' } // the brand was turned off since the page loaded
 	| { kind: 'noProduct'; brand: Brand | null } // the product was turned off since the page loaded
+	| { kind: 'paymentUnavailable' } // 502: Stripe could not open the payment (the booking was cancelled)
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
 export type LoadResult =

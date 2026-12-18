@@ -92,6 +92,18 @@ export function unitPrice(product: Product, optionId: string, code: string, day:
 	return day?.prices?.[o.id]?.[code] ?? o.prices[code] ?? null;
 }
 /** An estimate only: the server sets the price. null when a price is missing. */
+/** Batch 11: what the client can pay online now, from the estimated total (the server sets the real amount).
+ *  null = no online payment (off on the server, no rule, or no total yet) → "Send request". */
+export function payNow(d: Draft, product: Product, day: DayAvailability | null, s: FormSettings): { deposit: number; full: number; fullOk: boolean } | null {
+	const r = product.payment;
+	if (!s.payment?.available || !r || r.depositType === 'none') return null;
+	const t = estimateTotal(d, product, day);
+	if (t === null || t <= 0) return null;
+	const deposit = r.depositType === 'fixed' ? Math.min(t, r.depositValue ?? 0) : Math.round(t * (r.depositValue ?? 0)) / 100;
+	if (!(deposit > 0)) return null;
+	return { deposit, full: t, fullOk: r.allowFullPayment && t > deposit };
+}
+
 export function estimateTotal(d: Draft, product: Product, day: DayAvailability | null): number | null {
 	let sum = 0;
 	for (const p of product.peopleTypes) {

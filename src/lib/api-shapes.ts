@@ -15,7 +15,10 @@ export interface ServerForm {
 		tickets?: { maxPerBooking?: number; infantsCountTowardMax?: boolean };
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
+		payment?: { available?: boolean; timeToPayMinutes?: number } | null;
 	};
+	/** Batch 11: the contract calls it `settings.payment`; read from either place. */
+	settings?: { payment?: { available?: boolean; timeToPayMinutes?: number } | null };
 	product?: {
 		ref?: string | null;
 		name?: string | null;
@@ -146,7 +149,12 @@ export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | n
 	if (!brand) return { status: 'error' };
 	const product = mapProduct(r.product, linkName, apiBase);
 	if (!product) return { status: 'noProduct', brand };
-	return { status: 'ok', config: { brand, product, settings: mapSettings(r.formSettings) } };
+	const settings = mapSettings(r.formSettings);
+	const sp = r.formSettings?.payment ?? r.settings?.payment;
+	settings.payment = sp && sp.available === true ? { available: true, timeToPayMinutes: num(sp.timeToPayMinutes, 30, 1, 1440) } : null;
+	const pr = (r.product as { payment?: { depositType?: string; depositValue?: number | null; allowFullPayment?: boolean } | null } | undefined)?.payment;
+	product.payment = pr && (pr.depositType === 'fixed' || pr.depositType === 'percent') ? { depositType: pr.depositType, depositValue: money(pr.depositValue), allowFullPayment: pr.allowFullPayment === true } : null;
+	return { status: 'ok', config: { brand, product, settings } };
 }
 
 /** GET /api/public/availability → 200. Unknown statuses count as closed. */

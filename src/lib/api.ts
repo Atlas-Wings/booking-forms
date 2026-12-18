@@ -5,8 +5,8 @@
 // Server answers are read by the mappers in src/lib/api-shapes.ts, so a change in the Backend's
 // shapes only touches that file. Errors: { error, message, ...extra }.
 import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
-import { mockGetAvailability, mockGetForm, mockSendRequest } from './mock-data';
-import type { BookingRequest, BookingResult, Brand, LoadResult, MonthAvailability, SendError } from './types';
+import { mockCancelPayment, mockGetAvailability, mockGetForm, mockPaymentStatus, mockSendRequest } from './mock-data';
+import type { BookingRequest, BookingResult, Brand, Checkout, LoadResult, MonthAvailability, PaymentState, SendError } from './types';
 
 /**
  * The real back office by default. Local dev can use the mock with PUBLIC_USE_MOCK=true
@@ -78,7 +78,8 @@ export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
 		// A spam send gets a fake reference too: the form cannot tell, and shows it the same way.
 		const reference = typeof b?.reference === 'string' ? b.reference : '';
 		if (!reference) throw { kind: 'failed' } satisfies SendError;
-		return { reference };
+		const p = b?.payment as Checkout | null | undefined;
+		return { reference, payment: p && typeof p.checkoutUrl === 'string' ? p : null };
 	}
 	const code = String(b?.error ?? '');
 	if (res.status === 429) {
@@ -86,6 +87,7 @@ export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
 		const extra = Number(b?.retryAfterSeconds);
 		throw { kind: 'rateLimited', retryAfterSeconds: extra > 0 ? extra : header > 0 ? header : null } satisfies SendError;
 	}
+	if (code === 'payment_unavailable') throw { kind: 'paymentUnavailable' } satisfies SendError;
 	if (code.startsWith('brand')) throw { kind: 'inactive' } satisfies SendError;
 	if (code.startsWith('product')) throw { kind: 'noProduct', brand: brandOf(b) } satisfies SendError;
 	if (res.status === 400) {
@@ -93,6 +95,26 @@ export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
 		if (Object.keys(fields).length) throw { kind: 'validation', fields } satisfies SendError;
 	}
 	throw { kind: 'failed' } satisfies SendError;
+}
+
+/** Batch 11: the booking's status, for the "Booked" page (waits for Stripe's webhook). Throws on any failure. */
+export async function getPaymentStatus(reference: string): Promise<PaymentState> {
+	if (USE_MOCK) return mockPaymentStatus(reference);
+	const res = await call(`/api/public/payments/status?reference=${encodeURIComponent(reference)}`);
+	const b = await body(res);
+	if (!res.ok || !b) throw new Error(`status ${res.status}`);
+	return b as unknown as PaymentState;
+}
+
+/** Batch 11: back from Stripe with "cancel": free the held booking now. True when it was cancelled. */
+export async function cancelPayment(reference: string, token: string): Promise<boolean> {
+	if (USE_MOCK) return mockCancelPayment(reference, token);
+	try {
+		const res = await call('/api/public/payments/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reference, token }) });
+		return res.ok;
+	} catch {
+		return false;
+	}
 }
 
 export const isSendError = (e: unknown): e is SendError => typeof e === 'object' && e !== null && 'kind' in e;
