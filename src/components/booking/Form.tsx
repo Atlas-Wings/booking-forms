@@ -6,10 +6,12 @@ import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Product } from '../../lib/types';
+import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic } from './Icon';
-import { addOnAmount, addOnsOf, chosenAddOns, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
+import { PickupMap } from './PickupMap';
+import { addOnAmount, addOnsOf, chosenAddOns, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
-import { Field, TextInput } from './ui';
+import { Field, TextInput, waLink } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
 
@@ -187,7 +189,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							return (
 								<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
 									<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
-										onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '' }); touch('option'); }} />
+										onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '', ...(o.id !== draft.optionId ? { pickup: null } : {}) }); touch('option'); }} />
 									{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
 									    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. */}
 									<span className="tk-in">
@@ -219,7 +221,94 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 					{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
 				</section>
 			)}
+
+			<PickupBlock draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 		</>
+	);
+}
+
+/** The pickup point of an option with pickup zones: a list of places, or an address search (Google key) and a
+ *  map with the center and the rings where the client drops or drags a pin. Shows the zone and its price live. */
+export function PickupBlock({ draft, up, touch, errors, product, settings, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'dis'>) {
+	const rule = pickupRule(draft, product);
+	const money = moneyFmt(product.currency);
+	const [q, setQ] = useState(draft.pickup?.address ?? '');
+	const [sugs, setSugs] = useState<Suggestion[]>([]);
+	const typed = useRef(false); // true while the client types (search); false after a pick or an outside change
+	// The address can change from outside (the receipt's Edit sheet, a restored draft): show it.
+	useEffect(() => { const a = draft.pickup?.address ?? ''; if (!typed.current && a !== q) setQ(a); }, [draft.pickup?.address]); // eslint-disable-line react-hooks/exhaustive-deps
+	useEffect(() => {
+		if (!HAS_GOOGLE || !rule?.center || q.trim().length < 2 || !typed.current) { setSugs([]); return; }
+		let live = true;
+		const t = setTimeout(() => {
+			const far = Math.max(...rule.rings.map((r) => r.radiusKm));
+			searchPlaces(q, { lat: rule.center!.lat, lng: rule.center!.lng, radiusKm: far }).then((s) => live && setSugs(s), () => live && setSugs([]));
+		}, 250);
+		return () => { live = false; clearTimeout(t); };
+	}, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+	if (!rule) return null;
+	const set = (p: Draft['pickup']) => { up({ pickup: p }); touch('pickup'); };
+	const z = pickupZone(rule, draft.pickup);
+	const wa = waLink(settings.helpWhatsapp, `${T.pickupOutT}: ${product.name}`);
+	const price = (n: number) => (n > 0 ? T.pickupPlus(money(n)) : T.pickupFree);
+	return (
+		<section className={`sec-b${errors.pickup ? ' has-err' : ''}`} id="s-pickup" data-field="pickup">
+			<h2>{T.pickupT}</h2>
+			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? T.pickupS : T.pickupSNoSearch}</p>
+			{rule.mode === 'places' ? (
+				<div className="pk-places" role="radiogroup" aria-label={T.pickupT}>
+					{rule.places.map((p) => {
+						const on = draft.pickup?.placeId === p.id;
+						return (
+							<label key={p.id} className={`pr${on ? ' on' : ''}`}>
+								<input type="radio" name="pickup" className="sr-only" checked={on} disabled={dis} onChange={() => set({ placeId: p.id })} />
+								<span className={`radio${on ? ' on' : ''}`} />
+								<span className="two grow"><b className="ell" title={p.name}>{p.name}</b></span>
+								<b className={`num pk-price${p.price > 0 ? '' : ' free'}`}>{price(p.price)}</b>
+							</label>
+						);
+					})}
+				</div>
+			) : (
+				<>
+					<div className="lbl pk-addr">
+						<label htmlFor="f-pickup">{T.pickupAddress}<small>{T.pickupAddressNote}</small></label>
+						<div className="in">
+							<Ic n="Location" size={18} />
+							<input id="f-pickup" value={q} maxLength={200} disabled={dis} placeholder={T.pickupAddressPh} autoComplete="off"
+								onChange={(e) => { typed.current = true; setQ(e.target.value); up({ pickup: { ...(draft.pickup ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
+						</div>
+						{sugs.length > 0 && (
+							<ul className="pk-sugs" role="listbox" aria-label={T.pickupAddress}>
+								{sugs.map((s) => (
+									<li key={s.id}><button type="button" onClick={async () => {
+										const r = await resolvePlace(s).catch(() => null);
+										setSugs([]);
+										typed.current = false;
+										if (!r) return;
+										const address = `${r.label}${r.sub ? `, ${r.sub}` : ''}`.slice(0, 200);
+										setQ(address);
+										set({ lat: r.lat, lng: r.lng, address });
+									}}><b>{s.name}</b><small>{s.sub}</small></button></li>
+								))}
+							</ul>
+						)}
+					</div>
+					<PickupMap rule={rule} label={T.pickupMap} point={draft.pickup?.lat !== undefined && draft.pickup?.lng !== undefined ? { lat: draft.pickup.lat, lng: draft.pickup.lng } : null}
+						onPick={(lat, lng) => set({ ...(draft.pickup ?? {}), lat, lng })} />
+					<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
+						{z === undefined && <><Ic n="Location" size={16} />{T.pickupNone}</>}
+						{z && <><Ic n="TickCircle" v="Bold" size={16} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
+						{z === null && (
+							<span className="two"><b><Ic n="Danger" size={16} />{T.pickupOutT}</b><small>{T.pickupOutP}</small>
+								{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={15} />{T.helpWa}</a>}</span>
+						)}
+					</div>
+				</>
+			)}
+			{rule.note && <small className="note"><Ic n="InfoCircle" size={14} />{rule.note}</small>}
+			{errors.pickup && z !== null && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.pickup}</span>}
+		</section>
 	);
 }
 
@@ -393,6 +482,8 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : money(u), sum: u === null ? null : money(u * n) };
 	});
 	if (lines.length) {
+		const z = pickupZone(pickupRule(draft, product), draft.pickup);
+		if (z) lines.push({ k: 'pickup', label: T.pickupPriceLine(z.place ?? T.pickupZoneKm(String(z.ringKm))), each: null, sum: z.price > 0 ? money(z.price) : T.free });
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? money(a.price) : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
@@ -413,6 +504,14 @@ export function Why({ brand, product, settings, helpWa, className = '' }: { bran
 	);
 }
 
+/** The pickup line of the receipt: the chosen place or address, "pin on the map", or the product's pickup note. */
+function pickupText(product: Product, draft: Draft): string {
+	const rule = pickupRule(draft, product);
+	const z = pickupZone(rule, draft.pickup);
+	if (rule && z) return z.place ?? (draft.pickup?.address?.trim() || T.pickupOnMap(String(z.ringKm)));
+	return product.pickup.note ?? T.pickupLine;
+}
+
 /** When lines: option, time · length, people, pickup. */
 function WhenLines({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
 	const option = optionOf(draft, product);
@@ -424,7 +523,7 @@ function WhenLines({ product, draft, short }: { product: Product; draft: Draft; 
 			{option && <li><Ic n="Map1" size={16} /><span className="ell" title={option.name}>{option.name}</span></li>}
 			<li><Ic n="Clock" size={16} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
 			<li><Ic n="People" size={16} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? T.ticketsN(n) : people) : T.noTickets}</span></li>
-			{!short && product.pickup.available && <li><Ic n="Location" size={16} /><span className="ell">{product.pickup.note ?? T.pickupLine}</span></li>}
+			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={16} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 		</ul>
 	);
 }

@@ -4,6 +4,7 @@
 //   POST /api/public/requests
 // Server answers are read by the mappers in src/lib/api-shapes.ts, so a change in the Backend's
 // shapes only touches that file. Errors: { error, message, ...extra }.
+import { T } from '../config/copy';
 import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
 import { mockCancelPayment, mockGetAvailability, mockGetForm, mockPaymentStatus, mockSendRequest } from './mock-data';
 import type { BookingRequest, BookingResult, Brand, Checkout, LoadResult, MonthAvailability, PaymentState, SendError } from './types';
@@ -88,11 +89,17 @@ export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
 		throw { kind: 'rateLimited', retryAfterSeconds: extra > 0 ? extra : header > 0 ? header : null } satisfies SendError;
 	}
 	if (code === 'payment_unavailable') throw { kind: 'paymentUnavailable' } satisfies SendError;
+	// The pin is outside every pickup zone (sent alone, when nothing else is wrong).
+	if (code === 'pickup_out_of_zone') throw { kind: 'validation', fields: { pickup: T.errPickupOut } } satisfies SendError;
 	if (code.startsWith('brand')) throw { kind: 'inactive' } satisfies SendError;
 	if (code.startsWith('product')) throw { kind: 'noProduct', brand: brandOf(b) } satisfies SendError;
 	if (res.status === 400) {
-		const fields = mapSendErrorFields(b);
+		const { fields, other } = mapSendErrorFields(b);
+		// A reason the form has no field for: say it in plain words (never a bare "Could not send").
+		if (other.length) throw { kind: 'reasons', text: [...Object.values(fields), ...other].join(' ') } satisfies SendError;
 		if (Object.keys(fields).length) throw { kind: 'validation', fields } satisfies SendError;
+		const msg = typeof b?.message === 'string' && b.message.trim() ? b.message.trim() : '';
+		if (msg) throw { kind: 'reasons', text: msg } satisfies SendError;
 	}
 	throw { kind: 'failed' } satisfies SendError;
 }

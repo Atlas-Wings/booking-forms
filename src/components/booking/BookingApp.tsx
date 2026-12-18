@@ -12,7 +12,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, STEP_FIELDS, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, STEP_FIELDS, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -20,7 +20,7 @@ type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
 /** Our own text for a server field error that comes without a message. */
 const FIELD_MSG: Record<FieldKey, string> = {
 	date: T.errDate, option: T.errOption, time: T.errTime, tickets: T.errTickets, fullName: T.errName, phone: T.errPhone, email: T.errEmail, email2: T.errEmail2,
-	language: T.errLanguage,
+	language: T.errLanguage, pickup: T.errPickup,
 };
 
 // Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size).
@@ -227,7 +227,7 @@ export default function BookingApp() {
 		if (stepNo === 1) return;
 		if (pushed.current > 0) history.back(); else goStep((stepNo - 1) as StepNo, false);
 	};
-	const progress = stepProgress(stepNo, allErrors);
+	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)));
 
 	// After Send with errors: scroll to the first wrong field and focus it.
 	useEffect(() => {
@@ -285,6 +285,9 @@ export default function BookingApp() {
 				if (err.fields.date || err.fields.tickets === T.errSeats) loadMonth(draft.date.slice(0, 7));
 			} else if (err.kind === 'rateLimited') {
 				setFailed({ t: T.rateT, p: T.rateP(err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : null) });
+			} else if (err.kind === 'reasons') {
+				// A reason with no field on the form: said in plain words (never a bare "Could not send").
+				setFailed({ t: T.checkT, p: err.text });
 			} else if (err.kind === 'paymentUnavailable') {
 				setFailed({ t: T.payUnavailableT, p: T.payUnavailableP });
 			} else if (err.kind === 'inactive') {
@@ -315,6 +318,10 @@ export default function BookingApp() {
 		if (m.includes('step3') || m.some((x) => x.startsWith('edit'))) setStepNo(3);
 		if (m.includes('editwhen')) setEditing('when');
 		if (m.includes('edittickets')) setEditing('tickets');
+		// The pickup pin (mock_ui=pinfree | pin10 | pinout): about 3, 8 and 20 km north of the option's center.
+		const c = pickupRule(draft, product)?.center;
+		const pin = m.includes('pinfree') ? 0.027 : m.includes('pin10') ? 0.072 : m.includes('pinout') ? 0.18 : null;
+		if (c && pin !== null) setDraft((d) => ({ ...d, pickup: { lat: c.lat + pin, lng: c.lng + 0.004, ...(m.includes('pin10') ? { address: 'Riad Dar Sara, route de Fes' } : {}) } }));
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc') });
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -476,3 +476,23 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.tk-check { left: auto; right: .625rem; top: .625rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ocard { transition: none; } }
+
+/* The pickup point (an option with pickup zones): places as rows, or an address + a map with the rings and a pin. */
+.pk-places { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.pk-price { font-size: .9375rem; color: var(--ink); } .pk-price.free { color: var(--good); }
+.pk-addr { position: relative; margin-bottom: .75rem; } .pk-addr label { font-size: 1rem; font-weight: 600; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; margin-bottom: .375rem; } .pk-addr label small { font-size: .8125rem; font-weight: 400; color: var(--muted); }
+.pk-addr .in > svg { color: var(--muted); flex: none; }
+.pk-sugs { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: .25rem 0 0; padding: .375rem; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: .75rem; box-shadow: var(--shadow-pop); }
+.pk-sugs button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; padding: .5rem .625rem; border-radius: .5rem; cursor: pointer; } .pk-sugs button:hover, .pk-sugs button:focus-visible { background: var(--line-2); }
+.pk-sugs b { font-size: .9375rem; color: var(--ink); } .pk-sugs small { font-size: .8125rem; color: var(--muted); }
+.pk-map { position: relative; height: 20rem; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--line-2); }
+.pk-map-el { position: absolute; inset: 0; cursor: crosshair; } .pk-map-el .leaflet-container { cursor: crosshair; }
+.aw-pin span { display: block; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--brand); border: .25rem solid #fff; box-shadow: 0 2px .375rem rgba(0, 0, 0, .3); cursor: grab; }
+.pk-zone { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; padding: .75rem .875rem; border-radius: .75rem; border: 1px solid var(--line); background: var(--line-2); font-size: .9375rem; color: var(--text); }
+.pk-zone.in { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-d); } .pk-zone.in svg { color: var(--brand); }
+.pk-zone.out { align-items: flex-start; border-color: #f3b4b4; background: var(--bad-soft); color: var(--bad); }
+.pk-zone.out .two { display: flex; flex-direction: column; gap: .25rem; } .pk-zone.out b { display: inline-flex; align-items: center; gap: .375rem; }
+.pk-zone.out small { color: var(--text); font-size: .875rem; } .pk-zone.out .lnk { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--ink); }
+.sec-b.has-err .pk-map { border-color: var(--bad); }
+#s-pickup .note { margin-top: .625rem; }
+@media (max-width: 767px) { .pk-map { height: 15rem; } }

@@ -28,10 +28,24 @@ export interface ProductOption {
 	notIncluded: string[];
 	/** Batch 12: the add-ons this option offers (server `perkIds`). Left out = every product add-on. */
 	addOnIds?: string[] | null;
+	/** The pickup zones of this option (null / left out = no pickup to choose). Server: options[].pickup. */
+	pickup?: PickupRule | null;
 	/** Batch 12: the option's image on its ticket card. TODO: map it from the server once Backend adds it to
 	 *  `product.options[]` (field name not decided yet, e.g. `imageUrl`); until then the card shows a placeholder. */
 	imageUrl?: string | null;
 }
+
+/** Pickup zones (server PickupZones): "places" = a list of places, each with its price; "radius" = rings around a
+ *  center, the first ring (smallest first) that reaches the point gives the price. Price = per booking, 0 = free. */
+export interface PickupRule {
+	mode: 'places' | 'radius';
+	note: string | null;
+	places: { id: string; name: string; lat: number | null; lng: number | null; price: number }[];
+	center: { lat: number; lng: number; label: string | null } | null;
+	rings: { id: string; radiusKm: number; price: number }[];
+}
+/** What the client chose: a place (places mode) or a pin + the address typed or found (radius mode). */
+export interface PickupChoice { placeId?: string; lat?: number; lng?: number; address?: string }
 
 /** Batch 12: an "Experience add-on" (server: the product's `extras`, called perks in the back office before).
  *  `required`: always added, the client can't remove it (never for "included", which is part of the trip). */
@@ -174,6 +188,8 @@ export interface BookingRequest {
 	payment?: PayChoice | null;
 	/** Batch 12: the chosen add-ons, required ones included (the server adds required ones anyway). */
 	extras?: { id: string; quantity: number }[];
+	/** The pickup point, when the option has pickup zones: {placeId} or {lat, lng, address?}. */
+	pickup?: PickupChoice;
 }
 export interface BookingResult {
 	reference: string;
@@ -188,6 +204,7 @@ export type SendError =
 	| { kind: 'inactive' } // the brand was turned off since the page loaded
 	| { kind: 'noProduct'; brand: Brand | null } // the product was turned off since the page loaded
 	| { kind: 'paymentUnavailable' } // 502: Stripe could not open the payment (the booking was cancelled)
+	| { kind: 'reasons'; text: string } // 400 with reasons the form has no field for: shown in plain words
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
 export type LoadResult =

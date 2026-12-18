@@ -3,7 +3,7 @@
 // to a safe default, so a small change on the server does not break the page.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -30,7 +30,9 @@ export interface ServerForm {
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
-			perkIds?: string[] | null }[];
+			perkIds?: string[] | null;
+			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
+				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -86,7 +88,27 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),
 		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
+		pickup: mapPickup(o.pickup),
 	};
+}
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** The option's pickup zones (server options[].pickup); null = no pickup to choose (mode none, or nothing usable). */
+function mapPickup(p: NonNullable<NonNullable<ServerForm['product']>['options']>[number]['pickup']): PickupRule | null {
+	if (!p || (p.mode !== 'places' && p.mode !== 'radius')) return null;
+	const note = str(p.note) || null;
+	if (p.mode === 'places') {
+		const places = (p.places ?? []).filter((x) => x && str(x.id) && str(x.name))
+			.map((x) => ({ id: str(x.id), name: str(x.name).slice(0, 120), lat: finite(x.lat) ? x.lat : null, lng: finite(x.lng) ? x.lng : null, price: money(x.price) ?? 0 }));
+		return places.length ? { mode: 'places', note, places, center: null, rings: [] } : null;
+	}
+	const c = p.center;
+	if (!c || !finite(c.lat) || !finite(c.lng)) return null;
+	// Smallest ring first, like the server (it checks the rings in this order).
+	const rings = (p.rings ?? []).filter((r) => r && finite(r.radiusKm) && r.radiusKm > 0)
+		.map((r) => ({ id: str(r.id) || String(r.radiusKm), radiusKm: r.radiusKm as number, price: money(r.price) ?? 0 }))
+		.sort((a, b) => a.radiusKm - b.radiusKm);
+	return rings.length ? { mode: 'radius', note, places: [], center: { lat: c.lat, lng: c.lng, label: str(c.label) || null }, rings } : null;
 }
 
 /** Batch 12: an add-on; a paid one needs a price. "Required" never applies to an included one (part of the trip). */
@@ -206,19 +228,29 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
+	pickup: { field: 'pickup', text: { required: T.errPickup, invalid: T.errPickupBad, out_of_zone: T.errPickupOut, too_long: T.errPickupLong } },
 };
 
-/** Field errors the form can show. `request`, `extras`, `pickupAddress` (the form sends neither) or any unknown key → {}: "Could not send". */
-export function mapSendErrorFields(raw: unknown): Record<string, string> {
+/** Field errors the form can show, and (owner, 18 Dec) every other 400 reason in plain words, so a reason the form
+ *  has no field for is never hidden behind "Could not send" again (e.g. {"pickup":"required"} before the picker). */
+export function mapSendErrorFields(raw: unknown): { fields: Record<string, string>; other: string[] } {
 	const reasons = ((raw ?? {}) as { reasons?: Record<string, unknown> }).reasons;
-	if (!reasons || typeof reasons !== 'object') return {};
-	if (!Object.keys(reasons).every((k) => REASONS[k])) return {};
-	const out: Record<string, string> = {};
+	const fields: Record<string, string> = {};
+	const other: string[] = [];
+	if (!reasons || typeof reasons !== 'object') return { fields, other };
 	for (const [key, code] of Object.entries(reasons)) {
-		const r = REASONS[key]!;
+		const r = REASONS[key];
+		if (!r) { other.push(plainReason(key, String(code))); continue; }
 		const m = r.text[String(code)] ?? Object.values(r.text)[0];
 		const field = typeof r.field === 'function' ? r.field(String(code)) : r.field;
-		if (!out[field]) out[field] = m;
+		if (!fields[field]) fields[field] = m;
 	}
-	return out;
+	return { fields, other };
+}
+
+/** "pickupAddress", "too_long" → "Pickup address: too long." */
+export function plainReason(key: string, code: string): string {
+	const name = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._]/g, ' ').toLowerCase().trim();
+	const what = ({ required: 'missing', invalid: 'not valid', too_long: 'too long', not_offered: 'not offered', not_available: 'not available' } as Record<string, string>)[code] ?? code.replace(/_/g, ' ');
+	return `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${what}.`;
 }

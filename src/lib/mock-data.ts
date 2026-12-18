@@ -17,7 +17,7 @@
 //   Stripe's page); the status turns CONFIRMED on the 3rd ask.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, Product, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, SendError } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -33,6 +33,20 @@ const PEOPLE: PeopleType[] = [
 
 /** The day trip's "photo": a drawn landscape (inline SVG). The real API gives /api/public/products/{id}/image?brand=…&v=…. */
 const MOCK_IMG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c78e"/><stop offset="1" stop-color="#e98d5a"/></linearGradient></defs><rect width="800" height="400" fill="url(#s)"/><circle cx="600" cy="120" r="46" fill="#fde7b5"/><path d="M0 260 L140 150 L260 230 L400 110 L560 240 L700 160 L800 220 V400 H0Z" fill="#9b5a3c"/><path d="M0 310 L180 230 L340 300 L520 220 L800 300 V400 H0Z" fill="#5d7f6a"/><path d="M0 360 C200 330 420 380 800 340 V400 H0Z" fill="#3f5c4b"/></svg>`)}`;
+/** Pickup zones like the live product: rings around Jemaa El-Fna (5 km free, 10 km +€10, 15 km +€15), or places. */
+const PICKUP_RINGS: PickupRule = {
+	mode: 'radius', note: 'Free pickup in the Medina and Gueliz (5 km). Further out, a small fee by zone.', places: [],
+	center: { lat: 31.6258, lng: -7.9891, label: 'Jemaa El-Fna' },
+	rings: [{ id: 'r5', radiusKm: 5, price: 0 }, { id: 'r10', radiusKm: 10, price: 10 }, { id: 'r15', radiusKm: 15, price: 15 }],
+};
+const PICKUP_PLACES: PickupRule = {
+	mode: 'places', note: 'Your private driver meets you at one of these points.', center: null, rings: [],
+	places: [
+		{ id: 'pl_medina', name: 'Medina, Bab Doukkala car park', lat: 31.6347, lng: -7.9983, price: 0 },
+		{ id: 'pl_gueliz', name: 'Gueliz, Place du 16 Novembre', lat: 31.6337, lng: -8.0101, price: 0 },
+		{ id: 'pl_palm', name: 'Palmeraie, your hotel', lat: 31.6738, lng: -7.9663, price: 8 },
+	],
+};
 const PRODUCTS: Record<string, Product> = {
 	prd_rak_airport: {
 		id: 'prd_rak_airport', name: 'Private airport transfer — Marrakech Menara Airport (RAK) to your hotel or riad in the Medina',
@@ -47,13 +61,13 @@ const PRODUCTS: Record<string, Product> = {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
 		currency: 'EUR', priceFrom: 20,
 		options: [
-			{ id: 'opt_group', name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
+			{ id: 'opt_group', pickup: PICKUP_RINGS, name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
 				startTimes: ['08:00', '09:30'], prices: { adult: 20, child: 12, infant: 0 },
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch', 'Tips'] },
-			{ id: 'opt_private', name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
+			{ id: 'opt_private', pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
 				startTimes: ['08:00', '09:00', '10:00'], prices: { adult: 45, child: 30, infant: 0 },
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
-			{ id: 'opt_half', name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
+			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 		],
@@ -121,6 +135,11 @@ export async function mockSendRequest(req: BookingRequest): Promise<BookingResul
 	if (s === 'ratelimited') throw { kind: 'rateLimited', retryAfterSeconds: 300 } satisfies SendError;
 	if (s === 'servererr') throw { kind: 'validation', fields: { phone: 'Enter a valid phone number.' } } satisfies SendError;
 	if (s === 'dayfull') throw { kind: 'validation', fields: { date: 'This day is now full. Please choose another day.' } } satisfies SendError;
+	// ?mock=unknownreason: a 400 reason the form has no field for (shown in plain words, not "Could not send").
+	if (s === 'unknownreason') throw { kind: 'reasons', text: 'Guide: not offered.' } satisfies SendError;
+	// Like the server: an option with pickup zones needs a pickup point.
+	const opt = Object.values(PRODUCTS).find((p) => p.id === req.productRef)?.options.find((o) => o.id === req.optionId);
+	if (opt?.pickup && !req.pickup) throw { kind: 'validation', fields: { pickup: 'Choose your pickup point' } } satisfies SendError;
 	// The server answers a filled honeypot or a send under 3 s with a fake 201 (nothing saved).
 	if (req.website || Date.now() - Date.parse(req.startedAt) < 3000) console.info('[mock] would be dropped as spam (fake 201)');
 	if (isDev) console.info('[mock] POST /api/public/requests', req);
