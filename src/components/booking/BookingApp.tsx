@@ -6,13 +6,13 @@ import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/bo
 import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
 import { captureArrival, type Arrival } from '../../lib/arrival';
-import { fromKey, nowInMorocco } from '../../lib/dates';
+import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi } from '../../lib/mock-data';
 import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
-import { Card, DateTile, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Summary, WhenLines, Why, type PayInfo, type SendNotice } from './Form';
+import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, validate, type Draft, type Errors, type FieldKey } from './model';
+import { buildRequest, clearDraft, dayLead, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, STEP_FIELDS, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -32,7 +32,7 @@ const LOADING_PRODUCT: Product = {
 		{ code: 'adult', label: 'Adult', minAge: 18, maxAge: 99, minCount: 1, maxCount: 16, countsInSeats: true },
 		{ code: 'child', label: 'Child', minAge: 4, maxAge: 17, minCount: 0, maxCount: 16, countsInSeats: true },
 	],
-	capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null,
+	capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 };
 const LOADING_SETTINGS: FormSettings = DEFAULT_SETTINGS;
 // The page is rendered once at build time, then hydrated in the visitor's browser. The first render must give
@@ -72,6 +72,9 @@ export default function BookingApp() {
 	const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
 	const [attempt, setAttempt] = useState(0); // bumps on each Send with errors, to scroll once
+	// Batch 12: one page per step (1 date & time, 2 tickets & add-ons, 3 details & pay), and the receipt's "Edit".
+	const [stepNo, setStepNo] = useState<StepNo>(1);
+	const [editing, setEditing] = useState<EditKind | null>(null);
 	const [sending, setSending] = useState(false);
 	const [failed, setFailed] = useState<SendNotice>(null);
 	const [serverErrors, setServerErrors] = useState<Errors>({}); // field errors sent back by the server
@@ -156,18 +159,23 @@ export default function BookingApp() {
 	const brand = cfg?.brand ?? stateBrand ?? DEFAULT_BRAND;
 
 	// The open, closed and full days, loaded one month at a time when the date picker shows it.
-	const loadMonth = useCallback(async (month: string) => {
+	const loadMonth = useCallback(async (month: string, quiet = false) => {
 		if (!cfg) return;
-		setMonths((m) => ({ ...m, [month]: 'loading' }));
+		// quiet (batch 12, after an "Edit"): keep the shown days while the fresh ones load.
+		if (!quiet) setMonths((m) => ({ ...m, [month]: 'loading' }));
 		try {
 			const a = await getAvailability(cfg.product.id, cfg.brand.id, month);
 			setMonths((m) => ({ ...m, [month]: a }));
 		} catch {
-			setMonths((m) => ({ ...m, [month]: 'error' }));
+			if (!quiet) setMonths((m) => ({ ...m, [month]: 'error' }));
 		}
 	}, [cfg]);
 	const monthOfDate = draft.date.slice(0, 7);
 	const dayState = months[monthOfDate];
+	const dayFor = useCallback((date: string): DayAvailability | null => {
+		const st = date ? months[date.slice(0, 7)] : undefined;
+		return date && typeof st === 'object' ? st.days[date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
+	}, [months]);
 	const day: DayAvailability | null = draft.date && typeof dayState === 'object' ? dayState.days[draft.date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
 	// A saved draft's date is checked too: load its month even if the picker shows another one.
 	useEffect(() => { if (load === 'ok' && monthOfDate && !months[monthOfDate]) loadMonth(monthOfDate); }, [load, monthOfDate, months, loadMonth]);
@@ -186,10 +194,45 @@ export default function BookingApp() {
 	const alertCount = submitted ? Object.keys(errors).length : 0;
 	const touch = useCallback((k: FieldKey) => setTouched((s) => (s.has(k) ? s : new Set(s).add(k))), []);
 
+	// Batch 12: the steps are pages. Each Next is a browser history entry, so the phone's Back goes to the previous step.
+	const pushed = useRef(0);
+	const goStep = useCallback((n: StepNo, push = true) => {
+		setStepNo(n);
+		setEditing(null);
+		if (push) { try { history.pushState({ ...(history.state ?? {}), awStep: n }, ''); pushed.current += 1; } catch { /* ignore */ } }
+		window.scrollTo({ top: 0 });
+	}, []);
+	useEffect(() => {
+		// Back from Stripe with "Payment cancelled": straight to step 3 (the draft is kept).
+		const n0: StepNo = back.current?.kind === 'cancelled' ? 3 : 1;
+		setStepNo(n0);
+		try { history.replaceState({ ...(history.state ?? {}), awStep: n0 }, ''); } catch { /* ignore */ }
+		const pop = (e: PopStateEvent) => {
+			pushed.current = Math.max(0, pushed.current - 1);
+			setStepNo(([1, 2, 3].includes(e.state?.awStep) ? e.state.awStep : 1) as StepNo);
+			setEditing(null);
+			window.scrollTo({ top: 0 });
+		};
+		window.addEventListener('popstate', pop);
+		return () => window.removeEventListener('popstate', pop);
+	}, []);
+	/** Next: check the fields of this step first (they show their errors), then the next page. */
+	const next = () => {
+		const f = STEP_FIELDS[stepNo];
+		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
+		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }
+		if (stepNo < 3) goStep((stepNo + 1) as StepNo);
+	};
+	const backStep = () => {
+		if (stepNo === 1) return;
+		if (pushed.current > 0) history.back(); else goStep((stepNo - 1) as StepNo, false);
+	};
+	const progress = stepProgress(stepNo, allErrors);
+
 	// After Send with errors: scroll to the first wrong field and focus it.
 	useEffect(() => {
 		if (!attempt) return;
-		const first = FIELD_ORDER.find((k) => allErrors[k]);
+		const first = FIELD_ORDER.find((k) => allErrors[k] && document.querySelector(`[data-field="${k}"]`));
 		const el = first && document.querySelector<HTMLElement>(`[data-field="${first}"]`);
 		if (!el) return;
 		el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -205,7 +248,12 @@ export default function BookingApp() {
 	const send = async () => {
 		if (!settings || !product || sending) return;
 		setSubmitted(true);
-		if (Object.keys(allErrors).length) { setAttempt((a) => a + 1); return; }
+		if (Object.keys(allErrors).length) {
+			const first = FIELD_ORDER.find((k) => allErrors[k]);
+			if (first && stepOfField(first) < 3) goStep(stepOfField(first));
+			setAttempt((a) => a + 1);
+			return;
+		}
 		setSending(true);
 		setFailed(null);
 		const started = startedAt.current ?? new Date();
@@ -230,6 +278,8 @@ export default function BookingApp() {
 				const fields = Object.fromEntries(Object.entries(err.fields).map(([k, m]) => [k, m || FIELD_MSG[k as FieldKey] || T.failedT]));
 				setServerErrors(fields as Errors);
 				lastDraft.current = draft;
+				const first = FIELD_ORDER.find((k) => fields[k]);
+				if (first && stepOfField(first) < 3) goStep(stepOfField(first));
 				setAttempt((a) => a + 1);
 				// The day became full or closed since the page loaded: load its days again, so the picker shows it.
 				if (err.fields.date || err.fields.tickets === T.errSeats) loadMonth(draft.date.slice(0, 7));
@@ -260,6 +310,11 @@ export default function BookingApp() {
 		if (m.includes('rate')) setFailed({ t: T.rateT, p: T.rateP(5) });
 		if (m.includes('sending')) setSending(true);
 		if (m.includes('success')) setDone({ reference: 'AW-7K3Q9', draft });
+		// Batch 12: open a step or the receipt's Edit sheet (mock_ui=step2 | step3 | editwhen | edittickets).
+		if (m.includes('step2')) setStepNo(2);
+		if (m.includes('step3') || m.some((x) => x.startsWith('edit'))) setStepNo(3);
+		if (m.includes('editwhen')) setEditing('when');
+		if (m.includes('edittickets')) setEditing('tickets');
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc') });
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -277,15 +332,7 @@ export default function BookingApp() {
 	const now = useMemo(() => (loading ? LOADER_NOW : nowInMorocco()), [loading]);
 	const { look, win } = useDayLookup(s, months, now, (d) => dayLead(p, draft.optionId, d));
 	// The date strip starts on the first bookable day; a chosen date further on moves it (the date sits 4th).
-	const stripStart = useMemo(() => {
-		if (!draft.date) return win.minDay;
-		const d = fromKey(draft.date);
-		const last = new Date(win.minDay.getFullYear(), win.minDay.getMonth(), win.minDay.getDate() + 6);
-		if (d <= last) return win.minDay;
-		const st = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 3);
-		return st < win.minDay ? win.minDay : st;
-	}, [draft.date, win.minDay]);
-	const step = useStep(!full && !loading);
+	const stripStart = useMemo(() => stripStartFor(draft.date, win.minDay), [draft.date, win.minDay]);
 
 	let body;
 	if (other) {
@@ -318,23 +365,14 @@ export default function BookingApp() {
 			<header className="top">
 				<div className="top-in">
 					{/* phone: back · title · help */}
-					<a className="tb-ic phone-only" href={topBrand.website} aria-label={T.backToSite}><Ic n="ArrowLeft" v="Linear" size={20} /></a>
+					{!full && stepNo > 1
+						? <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={20} /></button>
+						: <a className="tb-ic phone-only" href={topBrand.website} aria-label={T.backToSite}><Ic n="ArrowLeft" v="Linear" size={20} /></a>}
 					<b className="tb-t phone-only">{full ? topBrand.name : T.bookTrip}</b>
 					{/* desktop: brand · steps · secure + help */}
 					{loading ? <span className="brand desk-only" aria-hidden><Sk w={34} h={34} r={10} /><Sk w={150} h={12} /></span>
 						: <span className="brand desk-only"><Logo brand={topBrand} size={34} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
-					{!full && (
-						<nav className="steps desk-only" aria-label={T.stepsLabel}>
-							{T.steps.map((t, i) => (
-								<span key={t} className="st">
-									{i > 0 && <Ic n="ArrowRight2" size={12} />}
-									<a href={`#${['s-date', 's-tickets', 's-details'][i]}`} className={i === step ? 'on' : i < step ? 'past' : ''} aria-current={i === step ? 'step' : undefined}>
-										{i < step && <Ic n="TickCircle" v="Bold" size={13} />}{i + 1}. {t}
-									</a>
-								</span>
-							))}
-						</nav>
-					)}
+					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} /></div>}
 					<span className="top-r">
 						<span className="sec desk-only"><Ic n="Lock1" size={15} />{T.secure}</span>
 						{helpWa ? (
@@ -344,24 +382,37 @@ export default function BookingApp() {
 						) : <span className="tb-ic phone-only" aria-hidden />}
 					</span>
 				</div>
+				{!full && <div className="stp-ph phone-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} compact /></div>}
 			</header>
 			{full ? <main className="one">{body}</main> : (
 				<>
 					<PhoneHero product={p} draft={draft} loading={loading} />
 					<main className="wrap">
 						<div className="col">
-							<ProductHeader product={p} loading={loading} payOnline={!!(s?.payment?.available && p.payment && p.payment.depositType !== 'none')} />
+							{stepNo === 1 && <ProductHeader product={p} loading={loading} payOnline={!!(s?.payment?.available && p.payment && p.payment.depositType !== 'none')} />}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
-								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} />
+								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} />
 						</div>
 						<div className="side">
-							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay} />
+							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay}
+								stepNo={stepNo} onNext={next} onEdit={setEditing} />
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} stepNo={stepNo} onNext={next} onEdit={setEditing} />
+					{editing && product && settings && (
+						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
+							onClose={() => setEditing(null)}
+							onSave={(d) => {
+								// A new date or new tickets: ask the server for that month's days and prices again.
+								const again = d.date !== draft.date || JSON.stringify(d.tickets) !== JSON.stringify(draft.tickets);
+								setDraft(d);
+								setEditing(null);
+								if (again && d.date) loadMonth(d.date.slice(0, 7), true);
+							}} />
+					)}
 				</>
 			)}
 			<footer className="bf-foot muted">
@@ -369,26 +420,6 @@ export default function BookingApp() {
 			</footer>
 		</div>
 	);
-}
-
-/** The step in the top bar: the last section whose top has passed under the top bar. */
-function useStep(on: boolean) {
-	const [step, setStep] = useState(0);
-	useEffect(() => {
-		if (!on) return;
-		const ids = ['s-date', 's-tickets', 's-details'];
-		const f = () => {
-			let s = 0;
-			ids.forEach((id, i) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) s = i; });
-			if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) s = ids.length - 1;
-			setStep(s);
-		};
-		f();
-		window.addEventListener('scroll', f, { passive: true });
-		window.addEventListener('resize', f);
-		return () => { window.removeEventListener('scroll', f); window.removeEventListener('resize', f); };
-	}, [on]);
-	return step;
 }
 
 function Success({ reference, draft, product, brand, day, paid, onRetry }: { reference: string; draft: Draft; product: Product; brand: Brand; day: DayAvailability | null; paid: PaidState | null; onRetry: () => void }) {

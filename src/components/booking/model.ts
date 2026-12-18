@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { BookingRequest, Channel, DayAvailability, FormSettings, Product, Tickets } from '../../lib/types';
+import type { AddOn, BookingRequest, Channel, DayAvailability, FormSettings, Product, Tickets } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -16,11 +16,33 @@ export interface Draft {
 	email: string;
 	email2: string;
 	language: string;
+	/** Batch 12: the optional add-ons the client added (ids). Required ones are always in, not listed here. */
+	addOns: string[];
 }
 export type Errors = Partial<Record<FieldKey, string>>;
 export type FieldKey = 'date' | 'option' | 'time' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
 /** The order of the fields on the page (for "scroll to the first error"). */
-export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'fullName', 'phone', 'email', 'email2', 'language'];
+// No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
+export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'fullName', 'phone', 'email', 'email2'];
+
+/** Batch 12: the form is 3 pages. 1 = date, time (and option), 2 = tickets + add-ons, 3 = your details + pay/send. */
+export type StepNo = 1 | 2 | 3;
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time'], 2: ['tickets'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
+/** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date and the time. */
+export function stepProgress(n: StepNo, errors: Errors): number {
+	const f = n === 1 ? (['date', 'time'] as FieldKey[]) : STEP_FIELDS[n];
+	return f.filter((k) => !errors[k]).length / f.length;
+}
+/** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
+export function stripStartFor(date: string, minDay: Date): Date {
+	if (!date) return minDay;
+	const d = fromKey(date);
+	const last = new Date(minDay.getFullYear(), minDay.getMonth(), minDay.getDate() + 6);
+	if (d <= last) return minDay;
+	const st = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 3);
+	return st < minDay ? minDay : st;
+}
 
 /** The browser language if it is offered, else the first offered language. */
 export function browserLanguage(langs: string[] = DEFAULT_SETTINGS.languages): string {
@@ -44,6 +66,7 @@ export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product 
 	date: '', optionId: product?.options[0]?.id ?? '', time: '', tickets: startTickets(product), // the first option is picked (v3: option cards)
 	fullName: '', phoneCountry: detectCountry(), phone: '', email: '', email2: '',
 	language: browserLanguage(s.languages),
+	addOns: [],
 });
 
 export const optionOf = (d: Draft, product: Product) => product.options.find((o) => o.id === d.optionId) ?? null;
@@ -59,6 +82,7 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		optionId: option?.id ?? '',
 		time: option && d.time && option.startTimes.includes(d.time) ? d.time : '',
 		tickets: ticketTotal(kept) ? kept : startTickets(product),
+		addOns: (Array.isArray(d.addOns) ? d.addOns : []).filter((id) => product.addOns.some((a) => a.id === id && a.pricing !== 'included')),
 	};
 }
 
@@ -67,6 +91,7 @@ export function sampleDraft(s: FormSettings, product: Product): Draft {
 	const { minDay } = bookingWindow(s.minNoticeHours, s.bookAheadMonths);
 	const d = new Date(minDay);
 	d.setDate(d.getDate() + 10);
+	if (d.getDay() === 1) d.setDate(d.getDate() + 1); // the mock closes Mondays: keep the sample date open
 	const option = product.options[0];
 	const t = startTickets(product);
 	const codes = product.peopleTypes.map((p) => p.code);
@@ -104,8 +129,30 @@ export function payNow(d: Draft, product: Product, day: DayAvailability | null, 
 	return { deposit, full: t, fullOk: r.allowFullPayment && t > deposit };
 }
 
+/** Batch 12: the add-ons the chosen option offers (option `addOnIds`; left out = all). */
+export function addOnsOf(product: Product, optionId: string): AddOn[] {
+	const o = product.options.find((x) => x.id === optionId) ?? null;
+	const ids = o?.addOnIds;
+	return ids ? product.addOns.filter((a) => ids.includes(a.id)) : product.addOns;
+}
+/** The paid add-ons in this booking: the required ones, and the ones the client added. */
+export function chosenAddOns(d: Draft, product: Product): AddOn[] {
+	return addOnsOf(product, d.optionId).filter((a) => a.pricing !== 'included' && (a.required || d.addOns.includes(a.id)));
+}
+/** Like the server (BookingPricing.extras): per person = price x all the people (an old meal: the price of each
+ *  type x its people); per group = the price once (quantity 1). */
+export function addOnAmount(a: AddOn, d: Draft): number {
+	if (a.pricing === 'included') return 0;
+	let sum: number;
+	if (a.pricing === 'perGroup') sum = a.price ?? 0;
+	else if (a.peoplePrices) sum = Object.entries(d.tickets).reduce((n, [code, count]) => n + (a.peoplePrices?.[code] ?? 0) * (count || 0), 0);
+	else sum = (a.price ?? 0) * ticketTotal(d.tickets);
+	return Math.round(sum * 100) / 100;
+}
+
 export function estimateTotal(d: Draft, product: Product, day: DayAvailability | null): number | null {
 	let sum = 0;
+	for (const a of chosenAddOns(d, product)) sum += addOnAmount(a, d);
 	for (const p of product.peopleTypes) {
 		const n = d.tickets[p.code] ?? 0;
 		if (!n) continue;
@@ -146,7 +193,6 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	if (!EMAIL.test(d.email.trim())) e.email = T.errEmail;
 	if (!e.email && d.email2.trim().toLowerCase() !== d.email.trim().toLowerCase()) e.email2 = T.errEmail2;
 	else if (e.email && !d.email2.trim()) e.email2 = T.errEmail2;
-	if (!s.languages.includes(d.language)) e.language = T.errLanguage;
 	return e;
 }
 
@@ -169,6 +215,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		browser: { language: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
 		website: anti.website,
 		startedAt: anti.startedAt,
+		extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })),
 	};
 }
 
@@ -206,13 +253,14 @@ export function leadType(product: Product) {
 	return product.peopleTypes.find((p) => (o?.prices[p.code] ?? 0) > 0) ?? product.peopleTypes[0];
 }
 /** The lead price of a day for an option (the day price), and whether it is lower than the product price. */
-export function dayLead(product: Product, optionId: string, day: DayAvailability | null | undefined): { price: number | null; low: boolean } {
+export function dayLead(product: Product, optionId: string, day: DayAvailability | null | undefined): { price: number | null; low: boolean; high: boolean } {
 	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
 	const code = leadType(product)?.code;
-	if (!o || !code) return { price: day?.priceFrom ?? null, low: false };
+	if (!o || !code) return { price: day?.priceFrom ?? null, low: false, high: false };
 	const base = o.prices[code] ?? null;
 	const price = day ? (day.prices?.[o.id]?.[code] ?? day.priceFrom) : base;
-	return { price, low: price !== null && base !== null && price < base };
+	// The public availability sends the day price after calendar rules; the product price is the base (batch 12).
+	return { price, low: price !== null && base !== null && price < base, high: price !== null && base !== null && price > base };
 }
 /** "11 Dec, 08:00": the last moment to cancel for free (date + time - hours). null without a date or time. */
 export function freeUntil(d: Draft, product: Product): string | null {

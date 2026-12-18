@@ -19,12 +19,13 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 /** A day's state for the pickers: from the booking window and GET /api/public/availability. */
-export interface DayInfo { key: string; status: 'open' | 'closed' | 'full' | 'past' | null; price: number | null; low: boolean; reason?: string }
+/** `low` / `high`: the day price is under / over the product price (a calendar rule lowered or raised it). */
+export interface DayInfo { key: string; status: 'open' | 'closed' | 'full' | 'past' | null; price: number | null; low: boolean; high?: boolean; reason?: string }
 export type DayLookup = (d: Date) => DayInfo;
 
 /** Builds the day lookup used by the date strip and the calendar. `lead` gives the shown price of an open day. */
 export function useDayLookup(settings: FormSettings, months: Record<string, MonthState>, now: Date,
-	lead: (day: DayAvailability) => { price: number | null; low: boolean }): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
+	lead: (day: DayAvailability) => { price: number | null; low: boolean; high?: boolean }): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
 	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths, now), [settings, now]);
 	const look: DayLookup = (d) => {
 		const key = toKey(d);
@@ -36,9 +37,15 @@ export function useDayLookup(settings: FormSettings, months: Record<string, Mont
 		if (!day || day.status === 'closed') return { key, status: 'closed', price: null, low: false, reason: T.dayClosed };
 		if (day.status === 'full') return { key, status: 'full', price: null, low: false, reason: T.dayFull };
 		const l = lead(day);
-		return { key, status: 'open', price: l.price, low: l.low };
+		return { key, status: 'open', price: l.price, low: l.low, high: !!l.high };
 	};
 	return { look, win };
+}
+
+/** Batch 12: a day whose price a calendar rule changed: the back office's price tag (pointy left, round right, a
+ *  small hole; backoffice calendar.css `.awc-tg`). Lower = green, raised = the accent. */
+export function PriceTag({ price, low, sm }: { price: string; low: boolean; sm?: boolean }) {
+	return <span className={`ptag num${low ? ' low' : ' high'}${sm ? ' sm' : ''}`} title={low ? T.lowerPrice : T.higherPrice}>{price}</span>;
 }
 
 /** The date strip: 7 days in a row (4 on phone, CSS) from the first bookable day, and a "More dates" tile. */
@@ -60,7 +67,7 @@ export function DateStrip({ value, onChange, look, start, months, onMonth, money
 						disabled={disabled || off} aria-pressed={x.key === value} title={x.reason} aria-label={`${label}${x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
 						onClick={() => onChange(x.key)}>
 						<small>{WD.format(d)}</small><b>{MO.format(d)} {d.getDate()}</b>
-						{x.status === 'open' ? <span className={`dp num${x.low ? ' low' : ''}`}>{x.price !== null ? money(x.price) : '—'}</span>
+						{x.status === 'open' ? (x.price !== null && (x.low || x.high) ? <PriceTag price={money(x.price)} low={x.low} /> : <span className="dp num">{x.price !== null ? money(x.price) : '—'}</span>)
 							: <span className="dp off">{x.status === 'full' ? T.dayFull : x.status === null ? '…' : '—'}</span>}
 					</button>
 				);
@@ -132,9 +139,9 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 										return (
 											<button type="button" key={x.key} disabled={!open} onClick={() => onPick(x.key)} title={x.reason} aria-pressed={x.key === value}
 												aria-label={`${longDate(x.key)}${open && x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
-												className={`cmd ${x.status ?? 'wait'}${x.key === value ? ' on' : ''}${x.low ? ' low' : ''}`}>
+												className={`cmd ${x.status ?? 'wait'}${x.key === value ? ' on' : ''}${x.low ? ' low' : ''}${x.high ? ' high' : ''}`}>
 												<b className="num">{i + 1}</b>
-												{open ? <small className="num">{x.price !== null ? money(x.price) : ''}</small> : x.status === 'full' ? <small>{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
+												{open ? (x.price !== null && (x.low || x.high) ? <PriceTag price={money(x.price)} low={x.low} sm /> : <small className="num">{x.price !== null ? money(x.price) : ''}</small>) : x.status === 'full' ? <small>{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
 											</button>
 										);
 									})}
@@ -144,7 +151,7 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 						);
 					})}
 				</div>
-				<div className="calm-f"><span><i className="lg low" />{T.lowerPrice}</span><span><i className="lg full" />{T.dayFull}</span><span><i className="lg closed" />{T.dayClosed}</span><span className="muted">{note}</span></div>
+				<div className="calm-f"><span><i className="lg low" />{T.lowerPrice}</span><span><i className="lg high" />{T.higherPrice}</span><span><i className="lg full" />{T.dayFull}</span><span><i className="lg closed" />{T.dayClosed}</span><span className="muted">{note}</span></div>
 			</div>
 		</>
 	);

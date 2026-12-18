@@ -5,7 +5,7 @@
 
 :root {
 	/* one button colour for all brands (owner): Atlas Wings terracotta */
-	--brand: #b4461f; --brand-d: #9a3a18; --brand-soft: #fbefe9; --brand-line: #f0c9b8;
+	--brand: #008768; --brand-d: #006a52; --brand-soft: #e7f4f0; --brand-line: #a8d8ca; /* owner accent (batch 12): teal green; white text on it = 4.5:1 */
 	--ink: #1d1d1f; --text: #3d3d42; --muted: #6b6b73; --faint: #a1a1aa;
 	--line: #e4e4e7; --line-2: #f4f4f5; --bg: #ffffff; --field-line: #d9d9de;
 	--good: #15803d; --good-soft: #ecfdf3; --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
@@ -183,7 +183,7 @@ button.in { all: unset; box-sizing: border-box; position: relative; height: 56px
 .side { position: sticky; top: 92px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .sum { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: #fff; }
 /* the product's main image (product.imageUrl), else a tint */
-.sum-img { position: relative; height: 120px; display: flex; align-items: flex-end; padding: 14px 18px; background: linear-gradient(135deg, #d27a4b 0%, var(--brand) 55%, #7d2f12 100%); }
+.sum-img { position: relative; height: 120px; display: flex; align-items: flex-end; padding: 14px 18px; background: linear-gradient(135deg, #2fae8e 0%, var(--brand) 55%, #00503d 100%); }
 .p-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .sum-img.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(0, 0, 0, .55)); }
 .sum-n { position: relative; z-index: 1; color: #fff; font-size: 16px; line-height: 1.3; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -239,7 +239,7 @@ button.in { all: unset; box-sizing: border-box; position: relative; height: 56px
 .cmd.on { background: var(--brand); } .cmd.on b, .cmd.on small { color: #fff; background: none; }
 .cmd:focus-visible { outline-offset: -2px; }
 .calm-f { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text); } .calm-f span { display: inline-flex; align-items: center; gap: 6px; } .calm-f .muted { margin-left: auto; }
-.lg { width: 12px; height: 12px; border-radius: 4px; } .lg.low { background: var(--good-soft); border: 1px solid #a7e3bf; } .lg.full { background: var(--bad-soft); border: 1px solid #f3b4b4; } .lg.closed { background: repeating-linear-gradient(135deg, #fff 0 2px, #d4d4d8 2px 3px); border: 1px solid var(--line); }
+.lg { width: 12px; height: 12px; border-radius: 4px; } .lg.low { background: var(--good); clip-path: polygon(4px 0, 100% 0, 100% 100%, 4px 100%, 0 50%); border-radius: 0 3px 3px 0; } .lg.high { clip-path: polygon(4px 0, 100% 0, 100% 100%, 4px 100%, 0 50%); border-radius: 0 3px 3px 0; } .lg.full { background: var(--bad-soft); border: 1px solid #f3b4b4; } .lg.closed { background: repeating-linear-gradient(135deg, #fff 0 2px, #d4d4d8 2px 3px); border: 1px solid var(--line); }
 
 /* success + states */
 main.one { max-width: 640px; margin: 0 auto; padding: 0 24px; }
@@ -297,10 +297,10 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.why.phone-only { display: flex !important; }
 	.top-in { height: 56px; padding: 0 12px; gap: 8px; }
 	.tb-t { flex: 1; min-width: 0; text-align: center; font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.tb-ic { width: 40px; height: 40px; display: grid !important; place-items: center; color: var(--ink); flex: none; }
+	.tb-ic { all: unset; box-sizing: border-box; cursor: pointer; width: 40px; height: 40px; display: grid !important; place-items: center; color: var(--ink); flex: none; }
 	.top-r { margin-left: 0; gap: 0; } .help { width: 40px; height: 40px; padding: 0; border: 0; justify-content: center; } .help svg { width: 22px; height: 22px; }
 	.ph-hero { display: block; position: relative; padding: 18px 16px 4px; }
-	.ph-tint { position: absolute; left: 0; right: 0; top: 0; height: 150px; overflow: hidden; background: linear-gradient(135deg, #d27a4b 0%, var(--brand) 55%, #7d2f12 100%); }
+	.ph-tint { position: absolute; left: 0; right: 0; top: 0; height: 150px; overflow: hidden; background: linear-gradient(135deg, #2fae8e 0%, var(--brand) 55%, #00503d 100%); }
 	.ph-sumcard { position: relative; margin-top: 40px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: 0 6px 24px -8px rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: 12px; }
 	.ph-sumcard > b { font-size: 16px; color: var(--ink); line-height: 1.3; } .ph-sumcard .dtile { width: 50px; } .ph-sumcard .ilines { font-size: 13.5px; gap: 5px; }
 	.loadf.ph-hero .ph-tint { background: var(--sk); }
@@ -342,3 +342,133 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.bf-foot { padding-bottom: 110px; }
 	main.one + .bf-foot { padding-bottom: 32px; }
 }
+
+/* Batch 12 (design/batch-12/PLAN.md §2-3): "Experience add-ons". Owner 17 Dec: plain rows (no card), a dashed line
+   between rows, a switch on the right after the price. A required one: switched on and locked, with a "Required" tag. */
+.adds { display: flex; flex-direction: column; }
+.add { display: flex; align-items: center; gap: 16px; padding: 14px 0; cursor: pointer; }
+.add + .add { border-top: 1px dashed var(--line); }
+.add b { font-size: 16px; color: var(--ink); font-weight: 600; display: block; } .add small { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.add-p { font-size: 16px; font-weight: 600; color: var(--ink); flex: none; } .add:not(.on) .add-p { color: var(--muted); font-weight: 500; }
+/* The switch: the back office's switch (backoffice-frontend/components/ui/switch.tsx) in plain CSS. Track 36 x 18,
+   knob 14 x 14 sitting 2px inside on every side, knob corner = track corner - 2px (same squircle). */
+.sw { --sw-r: 6px; --sw-i: 2px; position: relative; flex: none; width: 36px; height: 18px; border-radius: var(--sw-r);
+	background: oklch(0.922 0 0); box-shadow: 0 0 0 1px oklch(0.87 0 0); transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
+.sw > span { position: absolute; top: var(--sw-i); left: var(--sw-i); width: 14px; height: 14px; border-radius: calc(var(--sw-r) - var(--sw-i));
+	background: #fff; box-shadow: 0 0 1px .5px oklch(0 0 0 / .12), 0 1px 2px oklch(0 0 0 / .08); transition: left 150ms ease-out, background-color 150ms ease-out; }
+@supports (corner-shape: squircle) { .sw { --sw-r: 10px; corner-shape: squircle; } .sw > span { corner-shape: squircle; } }
+.sw.on { background: var(--brand); box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 85%, black); } .sw.on > span { left: 20px; }
+.add input:focus-visible + .sw { box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 85%, black), 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
+.add input:disabled + .sw { opacity: .5; cursor: not-allowed; } .add.req { cursor: not-allowed; }
+.req-n { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--brand-soft); border: 1px solid var(--brand-line); color: var(--brand-d); font-size: 12px; font-weight: 600; }
+@media (max-width: 767px) { .add { gap: 12px; } .add b { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .sw, .sw > span { transition: none; } }
+
+/* Batch 12: the stepper (centred in the top bar): numbered dots joined by a line. The line after the current step
+   fills as its fields are filled; a done step shows a check and opens again on click. */
+.stp-wrap { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.stp { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
+.stp-i { display: flex; align-items: center; }
+.stp-b { all: unset; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.stp-b:not(:disabled) { cursor: pointer; } .stp-b:not(:disabled):hover .stp-l { text-decoration: underline; text-underline-offset: 3px; }
+.stp-b:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 8px; }
+.stp-d { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #d4d4da; background: #fff; font-size: 13px; font-weight: 700; color: var(--muted); transition: background-color .2s, border-color .2s, color .2s; }
+.stp-i.is-on .stp-d { border-color: var(--brand); background: var(--brand); color: #fff; box-shadow: 0 0 0 4px var(--brand-soft); }
+.stp-i.is-on .stp-l { color: var(--ink); font-weight: 650; }
+.stp-i.is-done .stp-d { border: 0; background: none; color: var(--brand); } .stp-i.is-done .stp-l { color: var(--ink); }
+.stp-bar { position: relative; width: 72px; height: 3px; margin: 0 12px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.stp-bar > i { position: absolute; inset: 0; background: var(--brand); transform-origin: left center; transform: scaleX(0); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.stp-ph { padding: 0 16px 10px; }
+.stp.compact { justify-content: space-between; } .stp.compact .stp-i { flex: 1; } .stp.compact .stp-i:last-child { flex: none; }
+.stp.compact .stp-b { flex-direction: column; gap: 4px; font-size: 11.5px; } .stp.compact .stp-d { width: 24px; height: 24px; font-size: 12px; }
+.stp.compact .stp-bar { flex: 1; width: auto; margin: 0 6px 18px; }
+@media (prefers-reduced-motion: reduce) { .stp-bar > i, .stp-d { transition: none; } }
+
+/* Batch 12: Next / Back under each step page. */
+.stepnav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 28px; margin-top: 8px; border-top: 1px solid var(--line); }
+.stepnav .btn-main { min-width: 260px; }
+.lnk.back { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--muted); text-decoration: none; } .lnk.back:hover { color: var(--ink); }
+
+/* Batch 12: step 3 ends like Headout's checkout: price details, trust lines, one big button. */
+.pdet { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-card); font-size: 14.5px; color: var(--ink); margin-bottom: 14px; }
+.pdet .ln.good { color: var(--good); font-weight: 600; } .pdet .ln.good span { display: inline-flex; align-items: center; gap: 6px; }
+.pdet .tot { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.pdet .ln.now { font-weight: 700; color: var(--brand-d); font-size: 15.5px; }
+.tot s { margin-right: 8px; font-size: .7em; font-weight: 500; color: var(--muted); }
+.trustl { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--text); }
+.trustl li { display: inline-flex; align-items: center; gap: 6px; } .trustl svg { color: var(--muted); } .trustl .ok { color: var(--good); }
+.btn-main.big { height: 58px; font-size: 17.5px; }
+#s-send .btn-main.w { width: 100%; align-self: stretch; }
+.paym { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: -8px 0 14px; }
+.paym-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); } .paym-l svg { color: var(--good); }
+.paym-c { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.paym-c i { font-style: normal; font-size: 11.5px; font-weight: 700; letter-spacing: .01em; color: var(--ink); padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+
+/* Batch 12: "Edit" in the receipt (step 3) and its sheet: a dialog on desktop, a bottom sheet on phone. */
+.sum-when { position: relative; }
+.sum-edit { all: unset; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; font-size: 13px; font-weight: 600; color: var(--brand-d); cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+.sum-edit:hover { text-decoration: underline; text-underline-offset: 3px; } .sum-edit:focus-visible { outline: 2px solid var(--brand); }
+.lines-h { display: flex; justify-content: space-between; align-items: center; font-size: 13px; } .lines-h b { color: var(--muted); font-weight: 600; }
+.edit-sheet { position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; padding: 20px 24px 0; border-radius: 20px; background: #fff; box-shadow: var(--shadow-pop); }
+.edit-sheet:focus { outline: none; } .edit-sheet h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+.edit-b { overflow: auto; padding: 4px 2px 8px; } .edit-b .sec-b { padding: 14px 0; }
+.edit-f { display: flex; align-items: center; gap: 12px; padding: 14px 0 18px; border-top: 1px solid var(--line); } .edit-f .two { flex: 1; } .edit-f .two b { font-size: 20px; color: var(--ink); } .edit-f .two small { font-size: 12.5px; color: var(--muted); }
+.edit-f .btn-main { height: 48px; min-width: 140px; }
+
+/* Batch 12: a day price changed by a calendar rule = the back office's price tag (calendar.css .awc-tg): pointy
+   left, rounded right, a small hole. Lower = green, raised = the accent. */
+.ptag { position: relative; display: inline-flex; align-items: center; height: 20px; padding: 0 6px 0 13px; border-radius: 0 5px 5px 0; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff;
+	clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); }
+.ptag::before { content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #fff; }
+.ptag.low { background: var(--good); } .ptag.high { background: #d3ece5; color: var(--brand-d); }
+.ptag.sm { height: 17px; font-size: 11px; padding: 0 5px 0 12px; }
+.cmd.on .ptag { box-shadow: 0 0 0 1px #fff; }
+.calm-f .lg.high { background: #d3ece5; }
+
+@media (max-width: 767px) {
+	.stepnav { display: none; }
+	.edit-sheet { top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto; max-height: 90vh; padding: 8px 16px 0; border-radius: 20px 20px 0 0; }
+	.edit-f { padding-bottom: calc(14px + env(safe-area-inset-bottom)); } .edit-f .btn-main { min-width: 0; flex: 1; } .edit-f .btn-ghost2 { height: 48px; }
+	.edit-sheet .grab { display: block; }
+	.pdet { padding: 14px; }
+}
+
+/* Batch 12 (owner, 17 Dec): each option card is a cinema ticket. Same family as the receipt (no zigzag edges):
+   an image stub on the left, two punched holes on the top and bottom edges at the stub line (a CSS mask, so they
+   are real holes), joined by a dashed perforation. The edge is a second masked layer 1px (2px selected) bigger, so
+   the border follows the holes. */
+.ocard { --stub: 132px; --nr: 10px; --bw: 1px; --edge: var(--line); position: relative; display: block; padding: var(--bw); border: 0 !important; border-radius: var(--r-card); background: var(--edge); box-shadow: none !important; overflow: visible;
+	-webkit-mask: radial-gradient(circle at calc(var(--stub) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--stub) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+	-webkit-mask-composite: source-in;
+	mask: radial-gradient(circle at calc(var(--stub) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--stub) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+	mask-composite: intersect; transition: background-color .15s; }
+.tk-in { display: grid; grid-template-columns: var(--stub) minmax(0, 1fr) 300px; border-radius: calc(var(--r-card) - var(--bw)); background: #fff; overflow: hidden;
+	-webkit-mask: radial-gradient(circle at var(--stub) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--stub) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+	-webkit-mask-composite: source-in;
+	mask: radial-gradient(circle at var(--stub) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--stub) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+	mask-composite: intersect; }
+.ocard.one .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr); }
+.ocard:hover:not(.on) { --edge: #c9c9cf; }
+.ocard.on { --bw: 2px; --edge: var(--brand); }
+.ocard:has(input:focus-visible) { outline: 0; --bw: 2px; --edge: var(--brand-d); }
+.sec-b.has-err .ocard { --edge: var(--bad); }
+.oc-img { position: relative; display: grid; place-items: center; min-height: 100%; background: linear-gradient(160deg, #e7f4f0, #cfe9e1); color: var(--brand); overflow: hidden; }
+.oc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ocard.on .oc-img { background: linear-gradient(160deg, #d9efe8, #bfe2d7); }
+.tk-perf { position: absolute; left: calc(var(--stub) + var(--bw) - 1px); top: calc(var(--nr) + 5px); bottom: calc(var(--nr) + 5px); border-left: 2px dashed #d4d4da; pointer-events: none; }
+.ocard.on .tk-perf { border-left-color: var(--brand-line); }
+.tk-check { position: absolute; left: 10px; top: 10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+@media (max-width: 1080px) {
+	.ocard .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr); } .ocard .oc-img { grid-row: 1 / span 2; } .ocard .oc-inc { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 767px) {
+	.ocard { --stub: 78px; --nr: 8px; } .tk-check { left: 6px; top: 6px; width: 22px; height: 22px; } .tk-check svg { width: 18px; height: 18px; }
+	/* Phone (owner, 17 Dec): no ticket shape. A plain rounded card row: no holes, no mask, no perforation; the
+	   edge layer stays as the border (accent + check when selected) and the small image stub stays. */
+	.ocard, .ocard .tk-in { -webkit-mask: none; mask: none; }
+	.tk-perf { display: none; }
+	/* No image stub on phone either (owner, 17 Dec): text only; the check sits top-right. */
+	.ocard .oc-img { display: none; } .ocard .tk-in, .ocard.one .tk-in { grid-template-columns: minmax(0, 1fr); } .ocard .oc-inc { grid-column: 1; }
+	.tk-check { left: auto; right: 10px; top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .ocard { transition: none; } }

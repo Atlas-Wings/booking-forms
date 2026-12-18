@@ -38,7 +38,7 @@ export const DEFAULT_BRAND: Brand = {
 	name: 'Atlas Wings',
 	logoUrl: null,
 	initials: 'AW',
-	color: '#b4461f', // one button colour for all brands (owner): Atlas Wings terracotta
+	color: '#008768', // one button colour for all brands (owner): the teal-green accent (batch 12)
 	active: true,
 	website: 'https://atlaswings.ma',
 };

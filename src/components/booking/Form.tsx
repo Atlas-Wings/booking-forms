@@ -1,15 +1,15 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header with trust lines, the sections (date strip, time, option, tickets, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BOOKING_CONFIG } from '../../config/booking';
-import { LANGUAGE_FLAGS, LANGUAGE_NAMES, T } from '../../config/copy';
+import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Product } from '../../lib/types';
 import { Ic } from './Icon';
-import { countedTickets, estimateTotal, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
-import { CalendarModal, CountrySelect, DateStrip, ListSelect, TimeChips, type DayLookup, type MonthState } from './Pickers';
-import { Field, Flag, TextInput } from './ui';
+import { addOnAmount, addOnsOf, chosenAddOns, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
+import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
+import { Field, TextInput } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
 
@@ -108,8 +108,12 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 			{cancelled && (
 				<p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>
 			)}
-			<h2>{T.payT}</h2>
-			<small className="note pay-s"><Ic n="Lock1" size={14} />{T.payS}</small>
+			<h2>{T.payHowT}</h2>
+			{/* Batch 12, like Headout's "Select your payment method": the ways to pay (all on Stripe's page) and the lock line. */}
+			<div className="paym">
+				<span className="paym-l"><Ic n="Lock1" size={14} />{T.payS}</span>
+				<span className="paym-c" aria-label={T.payMethodsT}>{['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay'].map((m) => <i key={m}>{m}</i>)}</span>
+			</div>
 			{pay.fullOk ? (
 				<div className="paybox" role="radiogroup" aria-label={T.payT}>
 					{(['deposit', 'full'] as const).map((k) => {
@@ -142,25 +146,123 @@ export interface ColumnProps {
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
+	/** Batch 12: the page shown (1 date & time, 2 tickets & add-ons, 3 details & pay) and the Next / Back buttons. */
+	stepNo: StepNo; onNext: () => void; onBack: () => void;
 }
 
-/** The form: all sections in one column. */
-export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled } = props;
-	const dis = locked || loading;
-	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
-	const t = draft.tickets;
+/** The fields of step 1 (date, time, option): on the page, and in the receipt's "Edit" sheet. */
+export interface StepFieldProps {
+	draft: Draft; up: (p: Partial<Draft>) => void; touch: (k: FieldKey) => void; errors: Errors; product: Product; settings: FormSettings;
+	day: DayAvailability | null; months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup;
+	win: { min: Date; minDay: Date; max: Date }; stripStart: Date; dis: boolean; onMore: () => void;
+}
+
+export function WhenFields({ draft, up, touch, errors, product, settings, day, months, onMonth, look, win, stripStart, dis, onMore }: StepFieldProps) {
 	const money = moneyFmt(product.currency);
+	const option = optionOf(draft, product);
+	const lead = leadType(product);
+	const pickDate = (v: string) => { up({ date: v }); touch('date'); };
+	return (
+		<>
+			<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
+				<h2>{T.selectDate}</h2>
+				<DateStrip value={draft.date} onChange={pickDate} look={look} start={stripStart} months={months} onMonth={onMonth} money={money} disabled={dis} onMore={onMore} />
+				{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.date}</span>}
+			</section>
+
+			<section className={`sec-b${errors.time ? ' has-err' : ''}`} id="s-time" data-field="time">
+				<h2>{T.selectTime}</h2>
+				<TimeChips value={draft.time} times={option?.startTimes ?? []} date={draft.date} win={win} settings={settings} disabled={dis} onChange={(v) => { up({ time: v }); touch('time'); }} />
+				{errors.time && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
+			</section>
+
+			{product.options.length > 1 && (
+				<section className={`sec-b${errors.option ? ' has-err' : ''}`} id="s-option" data-field="option">
+					<h2>{T.chooseOption}</h2>
+					<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
+						{product.options.map((o) => {
+							const on = o.id === draft.optionId;
+							const from = dayLead(product, o.id, day).price ?? o.prices[lead?.code ?? ''] ?? null;
+							const list = o.included.length + o.notIncluded.length > 0;
+							return (
+								<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
+									<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
+										onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '' }); touch('option'); }} />
+									{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
+									    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. */}
+									<span className="tk-in">
+									<span className="oc-img" aria-hidden>
+										{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={28} />}
+									</span>
+									<span className="oc-l">
+										<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
+										{o.description && <span className="oc-d">{o.description}</span>}
+										<span className="oc-m">
+											{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
+											{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+										</span>
+										{from !== null && lead && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(lead.label)}</small></span>}
+									</span>
+									{list && (
+										<ul className="oc-inc" aria-label={T.included}>
+											{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
+											{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
+										</ul>
+									)}
+									</span>
+									<span className="tk-perf" aria-hidden />
+									{on && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={22} /></span>}
+								</label>
+							);
+						})}
+					</div>
+					{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
+				</section>
+			)}
+		</>
+	);
+}
+
+/** The fields of step 2 (tickets, then the Experience add-ons): on the page, and in the receipt's "Edit" sheet. */
+export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+	const money = moneyFmt(product.currency);
+	const t = draft.tickets;
 	const max = maxSeats(product, settings);
+	const option = optionOf(draft, product);
 	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
-	const option = optionOf(draft, product);
+	return (
+		<>
+			<section className="sec-b" id="s-tickets" data-field="tickets">
+				<h2>{T.selectTickets}</h2>
+				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
+					{product.peopleTypes.map((p) => {
+						const u = unitPrice(product, draft.optionId, p.code, day);
+						const base = option?.prices[p.code] ?? null;
+						return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
+							old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
+					})}
+				</div>
+				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
+					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
+			</section>
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+		</>
+	);
+}
+
+/** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
+ *  details, trust lines and one big button. */
+export function FormColumn(props: ColumnProps) {
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack } = props;
+	const dis = !!(locked || loading);
+	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
+	const money = moneyFmt(product.currency);
 	const lead = leadType(product);
 	const [cal, setCal] = useState(false);
 	useEffect(() => { if (ui?.cal) setCal(true); }, [ui?.cal]);
-	const est = loading ? null : estimateTotal(draft, product, day);
 	const emailsMatch = !errors.email && !errors.email2 && draft.email2.trim() !== '' && draft.email2.trim().toLowerCase() === draft.email.trim().toLowerCase() && /@.+\./.test(draft.email);
-	const pickDate = (v: string) => { up({ date: v }); touch('date'); };
+	const fp = { draft, up, touch, errors, product, settings, day, months, onMonth, look, win, stripStart, dis, onMore: () => setCal(true) };
 
 	return (
 		<div className={`form${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
@@ -172,128 +274,128 @@ export function FormColumn(props: ColumnProps) {
 					<input id="f-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
 				</div>
 
-				<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
-					<h2>{T.selectDate}</h2>
-					<DateStrip value={draft.date} onChange={pickDate} look={look} start={stripStart} months={months} onMonth={onMonth} money={money} disabled={dis} onMore={() => setCal(true)} />
-					{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.date}</span>}
-				</section>
+				{stepNo === 1 && <WhenFields {...fp} />}
+				{stepNo === 2 && <TicketFields {...fp} />}
 
-				<section className={`sec-b${errors.time ? ' has-err' : ''}`} id="s-time" data-field="time">
-					<h2>{T.selectTime}</h2>
-					<TimeChips value={draft.time} times={option?.startTimes ?? []} date={draft.date} win={win} settings={settings} disabled={dis} onChange={(v) => { up({ time: v }); touch('time'); }} />
-					{errors.time && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
-				</section>
-
-				{product.options.length > 1 && (
-					<section className={`sec-b${errors.option ? ' has-err' : ''}`} id="s-option" data-field="option">
-						<h2>{T.chooseOption}</h2>
-						<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
-							{product.options.map((o) => {
-								const on = o.id === draft.optionId;
-								const from = dayLead(product, o.id, day).price ?? o.prices[lead?.code ?? ''] ?? null;
-								const list = o.included.length + o.notIncluded.length > 0;
-								return (
-									<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
-										<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
-											onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '' }); touch('option'); }} />
-										<span className="oc-l">
-											<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
-											{o.description && <span className="oc-d">{o.description}</span>}
-											<span className="oc-m">
-												{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
-												{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
-											</span>
-											{from !== null && lead && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(lead.label)}</small></span>}
-										</span>
-										{list && (
-											<ul className="oc-inc" aria-label={T.included}>
-												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
-												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
-											</ul>
-										)}
-									</label>
-								);
-							})}
-						</div>
-						{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
-					</section>
-				)}
-
-				<section className="sec-b" id="s-tickets" data-field="tickets">
-					<h2>{T.selectTickets}</h2>
-					<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
-						{product.peopleTypes.map((p) => {
-							const u = unitPrice(product, draft.optionId, p.code, day);
-							const base = option?.prices[p.code] ?? null;
-							return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
-								old={u !== null && base !== null && u !== base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
-						})}
-					</div>
-					{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
-						: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
-				</section>
-
-				<section className="sec-b" id="s-details">
-					<h2>{T.secDetails}</h2>
-					<p className="sub">{T.detailsSub}</p>
-					<div className="grid">
-						<Field id="f-name" label={T.fullName} name="fullName" note={T.fullNameNote} err={errors.fullName}>
-							<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
-								err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
-						</Field>
-						<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={T.phoneNote} className="has-drop">
-							<div className={`in pre${errors.phone ? ' err' : ''}`}>
-								<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => up({ phoneCountry: iso })} />
-								<input id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(e) => up({ phone: e.target.value })} onBlur={() => touch('phone')}
-									placeholder={T.phonePh} aria-invalid={!!errors.phone || undefined} autoComplete="tel-national" maxLength={20} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-note'} />
+				{stepNo === 3 && (
+					<>
+						<section className="sec-b" id="s-details">
+							<h2>{T.secDetails}</h2>
+							<p className="sub">{T.detailsSub}</p>
+							<div className="grid">
+								<Field id="f-name" label={T.fullName} name="fullName" note={T.fullNameNote} err={errors.fullName}>
+									<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
+										err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
+								</Field>
+								<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={T.phoneNote} className="has-drop">
+									<div className={`in pre${errors.phone ? ' err' : ''}`}>
+										<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => up({ phoneCountry: iso })} />
+										<input id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(e) => up({ phone: e.target.value })} onBlur={() => touch('phone')}
+											placeholder={T.phonePh} aria-invalid={!!errors.phone || undefined} autoComplete="tel-national" maxLength={20} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-note'} />
+									</div>
+								</Field>
+								<Field id="f-email" label={T.email} name="email" note={T.emailNote} err={errors.email}>
+									<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
+										placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} describedBy={errors.email ? 'f-email-err' : 'f-email-note'} />
+								</Field>
+								<Field id="f-email2" label={T.email2} name="email2" note={T.email2Note} err={errors.email2}>
+									<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
+										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
+										describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
+										right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={18} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
+								</Field>
 							</div>
-						</Field>
-						<Field id="f-email" label={T.email} name="email" note={T.emailNote} err={errors.email}>
-							<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
-								placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} describedBy={errors.email ? 'f-email-err' : 'f-email-note'} />
-						</Field>
-						<Field id="f-email2" label={T.email2} name="email2" note={T.email2Note} err={errors.email2}>
-							<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
-								err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
-								describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
-								right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={18} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
-						</Field>
-						<Field id="f-lang" label={T.language} name="language" note={T.languageNote} err={errors.language}>
-							<ListSelect id="f-lang" value={draft.language} heading={T.language} placeholder={T.language} disabled={dis} err={!!errors.language}
-								options={settings.languages.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] ?? l, left: LANGUAGE_FLAGS[l] ? <Flag iso={LANGUAGE_FLAGS[l]} /> : undefined }))}
-								onChange={(v) => up({ language: v })} describedBy="f-lang-note" />
-						</Field>
-					</div>
-				</section>
+						</section>
 
-				{pay && onPayChoice && <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />}
-				{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
-				{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
-				{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (
-					<section className="sec-b" id="s-pay">
-						<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={12} />{T.soon}</span></h2>
-						<div className="paybox" role="radiogroup" aria-label={T.secPayment}>
-							<span className="pr on" role="radio" aria-checked="true"><span className="radio on" /><span className="two"><b>{T.payDriver}</b><small>{T.payDriverS}</small></span><Ic n="Moneys" size={22} /></span>
-							<span className="pr dis" role="radio" aria-checked="false" aria-disabled="true"><span className="radio" /><span className="two"><b>{T.cardOnline}</b><small>{T.soon}</small></span><Ic n="Card" size={22} /></span>
-						</div>
-						<small className="note"><Ic n="InfoCircle" size={14} />{T.payNoteV3}</small>
-					</section>
+						{pay && onPayChoice && <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />}
+						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
+						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
+						{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (
+							<section className="sec-b" id="s-pay">
+								<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={12} />{T.soon}</span></h2>
+								<div className="paybox" role="radiogroup" aria-label={T.secPayment}>
+									<span className="pr on" role="radio" aria-checked="true"><span className="radio on" /><span className="two"><b>{T.payDriver}</b><small>{T.payDriverS}</small></span><Ic n="Moneys" size={22} /></span>
+									<span className="pr dis" role="radio" aria-checked="false" aria-disabled="true"><span className="radio" /><span className="two"><b>{T.cardOnline}</b><small>{T.soon}</small></span><Ic n="Card" size={22} /></span>
+								</div>
+								<small className="note"><Ic n="InfoCircle" size={14} />{T.payNoteV3}</small>
+							</section>
+						)}
+
+						<section className="sec-b end" id="s-send">
+							<h2>{T.priceDetails}</h2>
+							<PriceDetails product={product} draft={draft} day={day} pay={pay ?? null} />
+							<TrustLines product={product} draft={draft} pay={!!pay} />
+							<Legal brand={brand} request={!pay} />
+							{failed && <Notice n={failed} />}
+							<SendButton sending={sending} disabled={loading} onSend={onSend} className="w big desk-only" pay={pay} />
+							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={15} />{T.backTo2}</button>
+						</section>
+					</>
 				)}
 
-				<section className="sec-b end" id="s-send">
-					<div className="tot big"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
-					<Legal brand={brand} request={!pay} />
-					{failed && <Notice n={failed} />}
-					<SendButton sending={sending} disabled={loading} onSend={onSend} className="w desk-only" pay={pay} />
-				</section>
+				{stepNo < 3 && !loading && (
+					<div className="stepnav desk-only">
+						{stepNo > 1 ? <button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={16} />{T.back}</button> : <span />}
+						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={16} /></button>
+					</div>
+				)}
 			</fieldset>
 			<Why brand={brand} product={product} settings={settings} helpWa={helpWa} className="phone-only" />
 			{cal && !loading && (
 				<CalendarModal value={draft.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
-					onPick={(v) => { pickDate(v); setCal(false); }} note={T.calNote(lead?.label ?? T.adult, product.currency)} />
+					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(lead?.label ?? T.adult, product.currency)} />
 			)}
 		</div>
 	);
+}
+
+/** Batch 12: the price breakdown of step 3 (Headout's side card, in the page): people, add-ons, a lower day price,
+ *  the total, and what is paid now / on the day. */
+function PriceDetails({ product, draft, day, pay }: { product: Product; draft: Draft; day: DayAvailability | null; pay: PayInfo | null }) {
+	const money = moneyFmt(product.currency);
+	const est = estimateTotal(draft, product, day);
+	const base = estimateTotal(draft, product, null);
+	const lines = priceLines(product, draft, day);
+	const off = est !== null && base !== null && base > est ? Math.round((base - est) * 100) / 100 : 0;
+	return (
+		<div className="pdet">
+			{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>× {l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{off > 0 && <div className="ln good"><span><Ic n="Verify" size={15} />{T.dayDiscount}</span><span className="num">−{money(off)}</span></div>}
+			<div className="tot big"><span>{pay ? T.totalPrice : T.estTotal}</span><b className="num">{off > 0 && base !== null && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
+			{pay && (
+				<>
+					<div className="ln now"><span>{T.payNowLine}</span><b className="num">{money(pay.now)}</b></div>
+					{pay.full - pay.now > 0 && <div className="ln"><span>{T.payDayLine}</span><span className="num">{money(Math.round((pay.full - pay.now) * 100) / 100)}</span></div>}
+				</>
+			)}
+		</div>
+	);
+}
+
+/** Batch 12: Headout-style trust lines above the big button. */
+function TrustLines({ product, draft, pay }: { product: Product; draft: Draft; pay: boolean }) {
+	const until = freeUntil(draft, product);
+	return (
+		<ul className="trustl">
+			{until && <li><Ic n="ShieldTick" v="Bold" size={16} className="ok" />{T.freeUntil(until)}</li>}
+			{pay ? <li><Ic n="Lock1" size={16} />{T.trustSecure}</li> : <li><Ic n="Wallet2" size={16} />{T.trustPayLater}</li>}
+			<li><Ic n="Messages3" size={16} />{pay ? T.trustInstant : T.trustReply}</li>
+		</ul>
+	);
+}
+
+/** The price lines (people, then the paid add-ons): the receipt and the price details of step 3. */
+function priceLines(product: Product, draft: Draft, day: DayAvailability | null) {
+	const money = moneyFmt(product.currency);
+	const lines = product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
+		const n = draft.tickets[p.code];
+		const u = unitPrice(product, draft.optionId, p.code, day);
+		return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : money(u), sum: u === null ? null : money(u * n) };
+	});
+	if (lines.length) {
+		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? money(a.price) : null, sum: money(addOnAmount(a, draft)) });
+	}
+	return lines;
 }
 
 export function Why({ brand, product, settings, helpWa, className = '' }: { brand: Brand; product: Product; settings: FormSettings; helpWa: string | null; className?: string }) {
@@ -334,38 +436,152 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	return <span className="free"><Ic n="ShieldTick" v="Bold" size={16} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
 }
 
+/** Batch 12 (design/batch-12/PLAN.md §2-3): "Experience add-ons" of the chosen option. A paid one is a plain row
+ *  with a switch on the right (owner, 17 Dec); a required one is switched on and locked, with a small "Required" tag. Included ones are part of the
+ *  trip (the option card lists them), so they are not shown here. */
+function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product: Product; disabled: boolean; onToggle: (id: string, on: boolean) => void }) {
+	const list = addOnsOf(product, draft.optionId).filter((a) => a.pricing !== 'included');
+	if (!list.length) return null;
+	const money = moneyFmt(product.currency);
+	return (
+		<section className="sec-b" id="s-addons">
+			<h2>{T.addOnsTitle}</h2>
+			<p className="sub">{T.addOnsS}</p>
+			<div className="adds" role="group" aria-label={T.addOnsT}>
+				{list.map((a) => {
+					const on = a.required || draft.addOns.includes(a.id);
+					const each = a.peoplePrices ? T.addOnByType : a.price === null ? '' : a.pricing === 'perPerson' ? T.addOnPerPerson(money(a.price)) : T.addOnPerGroup(money(a.price));
+					return (
+						<label key={a.id} className={`add${on ? ' on' : ''}${a.required ? ' req' : ''}`}>
+							<span className="two grow">
+								<b className="ell" title={a.name}>{a.name}</b>
+								<small>{each}{a.required && <span className="req-n" id={`req-${a.id}`}><Ic n="Lock1" size={12} />{T.addOnRequired}</span>}</small>
+							</span>
+							<span className="num add-p">{money(addOnAmount(a, draft))}</span>
+							<input type="checkbox" role="switch" className="sr-only" checked={on} disabled={disabled || a.required} aria-describedby={a.required ? `req-${a.id}` : undefined}
+								onChange={(e) => onToggle(a.id, e.target.checked)} />
+							<span className={`sw${on ? ' on' : ''}`} aria-hidden><span /></span>
+						</label>
+					);
+				})}
+			</div>
+		</section>
+	);
+}
+
 /** The summary card: the original card, with the receipt SHAPE (torn top and bottom, 2 notches; owner 9 Dec 2026).
- *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay }: {
+ *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
+ *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
+ *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
+	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
-	const lines = product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
-		const n = draft.tickets[p.code];
-		const u = unitPrice(product, draft.optionId, p.code, day);
-		return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : money(u), sum: u === null ? null : money(u * n) };
-	});
+	const base = loading ? null : estimateTotal(draft, product, null);
+	const lines = loading ? [] : priceLines(product, draft, day);
+	const edit = stepNo === 3 && onEdit && !loading;
 	return (
 		<div className={`rshape${inSheet ? ' in-sheet' : ''}${loading ? ' loadf' : ''}`}>
 			<aside className="sum" aria-label={T.summary}>
 				{!inSheet && <div className={`sum-img${product.imageUrl ? ' photo' : ''}`}><Photo product={product} /><b className="sum-n" title={product.name}>{product.name}</b></div>}
 				<div className="sum-b">
-					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} /></div>
+					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} />
+						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={14} />{T.edit}</button>}
+					</div>
 					<FreeLine product={product} draft={draft} />
 					{lines.length > 0 && (
 						<div className="lines">
+							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={14} />{T.edit}</button></div>}
 							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>× {l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 						</div>
 					)}
-					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null ? money(est) : '—'}</b></div>
+					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
 					<small className="tot-n">{pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
-					{!inSheet && failed && <Notice n={failed} />}
-					{!inSheet && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
+					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
+					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={16} /></button>}
+					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>
 		</div>
+	);
+}
+
+/** Batch 12: what the receipt's "Edit" opens. */
+export type EditKind = 'when' | 'tickets';
+
+/** Batch 12: "Edit" from the receipt (step 3): the step-1 or step-2 fields in a sheet (bottom sheet on phone,
+ *  a dialog on desktop), on a copy of the draft; "Save" keeps it (the price and total follow), "Cancel" drops it. */
+export function EditSheet({ kind, draft, onSave, onClose, product, settings, months, onMonth, look, win, dayFor }: {
+	kind: EditKind; draft: Draft; onSave: (d: Draft) => void; onClose: () => void; product: Product; settings: FormSettings;
+	months: Record<string, MonthState>; onMonth: (m: string) => void; look: DayLookup; win: { min: Date; minDay: Date; max: Date };
+	dayFor: (date: string) => DayAvailability | null;
+}) {
+	const [tmp, setTmp] = useState(draft);
+	const [tried, setTried] = useState(false);
+	const [cal, setCal] = useState(false);
+	const day = dayFor(tmp.date);
+	const all = validate(tmp, settings, product, day);
+	const mine = Object.fromEntries(Object.entries(all).filter(([k]) => STEP_FIELDS[kind === 'when' ? 1 : 2].includes(k as FieldKey))) as Errors;
+	const errors = tried ? mine : {};
+	const money = moneyFmt(product.currency);
+	const est = estimateTotal(tmp, product, day);
+	const box = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const back = document.activeElement as HTMLElement | null;
+		box.current?.focus();
+		const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !cal) onClose(); };
+		document.addEventListener('keydown', k);
+		const html = document.documentElement, was = html.style.overflow;
+		html.style.overflow = 'hidden';
+		return () => { document.removeEventListener('keydown', k); html.style.overflow = was; back?.focus?.(); };
+	}, [cal]); // eslint-disable-line react-hooks/exhaustive-deps
+	const up = (p: Partial<Draft>) => setTmp((d) => ({ ...d, ...p }));
+	const save = () => { setTried(true); if (Object.keys(mine).length) return; onSave(tmp); };
+	const fp = { draft: tmp, up, touch: () => {}, errors, product, settings, day, months, onMonth, look, win, stripStart: stripStartFor(tmp.date, win.minDay), dis: false, onMore: () => setCal(true) };
+	return (
+		<>
+			<div className="scrim" onClick={onClose} />
+			<div className="sheet edit-sheet" role="dialog" aria-modal="true" aria-label={kind === 'when' ? T.editWhen : T.editTickets} ref={box} tabIndex={-1}>
+				<span className="grab" aria-hidden />
+				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={22} /></button></div>
+				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <TicketFields {...fp} />}</div>
+				<div className="edit-f">
+					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? money(est) : '—'}</b></span>
+					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
+					<button type="button" className="btn-main" onClick={save}>{T.save}</button>
+				</div>
+			</div>
+			{cal && (
+				<CalendarModal value={tmp.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
+					onPick={(v) => { up({ date: v }); setCal(false); }} note={T.calNote(leadType(product)?.label ?? T.adult, product.currency)} />
+			)}
+		</>
+	);
+}
+
+/** Batch 12: the stepper at the top (centred): numbered dots joined by a line. The line after the current step
+ *  fills as its required fields are filled; a done step shows a check and can be opened again. */
+export function Stepper({ step, progress, onGo, compact }: { step: StepNo; progress: number; onGo: (n: StepNo) => void; compact?: boolean }) {
+	return (
+		<ol className={`stp${compact ? ' compact' : ''}`} aria-label={T.stepsLabel}>
+			{T.steps.map((label, i) => {
+				const n = (i + 1) as StepNo;
+				const done = n < step, on = n === step;
+				const fill = done ? 1 : on ? progress : 0;
+				return (
+					<li key={label} className={`stp-i${done ? ' is-done' : ''}${on ? ' is-on' : ''}`}>
+						<button type="button" className="stp-b" disabled={!done} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined}>
+							<span className="stp-d" aria-hidden>{done ? <Ic n="TickCircle" v="Bold" size={22} /> : n}</span>
+							<span className="stp-l">{label}<span className="sr-only">{done ? `, ${T.stepDone}` : on ? `, ${T.stepNow(Math.round(progress * 100))}` : ''}</span></span>
+						</button>
+						{n < 3 && <span className="stp-bar" aria-hidden><i style={{ transform: `scaleX(${fill})` }} /></span>}
+					</li>
+				);
+			})}
+		</ol>
 	);
 }
 
@@ -384,8 +600,9 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, stepNo = 3, onNext, onEdit }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null;
+	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 }) {
 	const [sheet, setSheet] = useState(false);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -402,7 +619,8 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={13} /></button>
 				</span>
-				<SendButton sending={sending} disabled={loading} onSend={onSend} short pay={pay} />
+				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={16} /></button>
+					: <SendButton sending={sending} disabled={loading} onSend={onSend} short pay={pay} />}
 			</div>
 			{sheet && (
 				<>
@@ -410,7 +628,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={22} /></button></div>
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} />
 					</div>
 				</>
 			)}

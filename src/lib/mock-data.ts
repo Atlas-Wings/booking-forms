@@ -11,7 +11,7 @@
 //   ?mock_ui=err|sending|failed|rate|success|cal|cc   ?mock_img=0 (no product photo: the tinted header)
 //   aw_brand=brand_old (or unknown): "This booking page is not available"
 //   aw_product=prd_old (or unknown, or none): "This product is not available"
-//   aw_product=prd_ourika: a product with 2 options
+//   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required)
 //   Batch 11 payments: prd_ourika = 30 % deposit (full allowed), prd_rak_airport = €10 deposit (no full).
 //   ?mock_pay=off (online payment off), ?mock_pay=none (rule none). "Pay" goes straight to ?paid=REF (a stand-in for
 //   Stripe's page); the status turns CONFIRMED on the 3rd ask.
@@ -41,7 +41,7 @@ const PRODUCTS: Record<string, Product> = {
 		options: [{ id: 'opt_private', name: 'Private car', description: null, durationMinutes: 45,
 			startTimes: ['08:00', '09:30', '10:30', '12:00', '14:00', '16:00', '18:00', '20:00'], prices: { adult: 25, child: 15, infant: 0 },
 			included: ['Meet and greet at arrivals', 'Private car with air conditioning', 'Help with your bags'], notIncluded: ['Tips'] }],
-		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null,
+		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
 	prd_ourika: {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
@@ -53,8 +53,18 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_private', name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
 				startTimes: ['08:00', '09:00', '10:00'], prices: { adult: 45, child: 30, infant: 0 },
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
+			{ id: 'opt_half', name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
+				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
+				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 		],
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: MOCK_IMG,
+		// Batch 12: "Experience add-ons"; the park ticket is required (already added, locked).
+		addOns: [
+			{ id: 'ext_park', name: 'Nature park entry ticket', pricing: 'perPerson', price: 4, required: true },
+			{ id: 'ext_camel', name: 'Camel ride by the river', pricing: 'perPerson', price: 10, required: false },
+			{ id: 'ext_photo', name: 'Private photographer for your group', pricing: 'perGroup', price: 40, required: false },
+			{ id: 'ext_water', name: 'Bottled water', pricing: 'included', price: null, required: false },
+		],
 	},
 };
 

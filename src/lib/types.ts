@@ -26,6 +26,23 @@ export interface ProductOption {
 	prices: Record<string, number>; // people type code → product price (the day price comes from availability)
 	included: string[]; // "What is included" lines (may be empty)
 	notIncluded: string[];
+	/** Batch 12: the add-ons this option offers (server `perkIds`). Left out = every product add-on. */
+	addOnIds?: string[] | null;
+	/** Batch 12: the option's image on its ticket card. TODO: map it from the server once Backend adds it to
+	 *  `product.options[]` (field name not decided yet, e.g. `imageUrl`); until then the card shows a placeholder. */
+	imageUrl?: string | null;
+}
+
+/** Batch 12: an "Experience add-on" (server: the product's `extras`, called perks in the back office before).
+ *  `required`: always added, the client can't remove it (never for "included", which is part of the trip). */
+export interface AddOn {
+	id: string;
+	name: string;
+	pricing: 'included' | 'perPerson' | 'perGroup';
+	price: number | null; // null when included
+	/** Old meals only: a price per people type (per person); like the server, it wins over `price`. */
+	peoplePrices?: Record<string, number> | null;
+	required: boolean;
 }
 
 /** A people type (adult, child, infant…). Only enabled ones are sent. */
@@ -54,6 +71,8 @@ export interface Product {
 	freeCancellationHours: number | null;
 	pickup: { available: boolean; note: string | null };
 	imageUrl: string | null; // the product's main image (public). null: a tinted header with the name
+	/** Batch 12: the product's add-ons (may be empty). */
+	addOns: AddOn[];
 	/** Batch 11: the EFFECTIVE payment rule ("default" already resolved by the server). Left out = none. */
 	payment?: PaymentRule | null;
 }
@@ -153,6 +172,8 @@ export interface BookingRequest {
 	startedAt: string;
 	/** Batch 11: pay online now ("deposit" | "full"); left out / null = "Send request", as before. */
 	payment?: PayChoice | null;
+	/** Batch 12: the chosen add-ons, required ones included (the server adds required ones anyway). */
+	extras?: { id: string; quantity: number }[];
 }
 export interface BookingResult {
 	reference: string;

@@ -3,7 +3,7 @@
 // to a safe default, so a small change on the server does not break the page.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { Brand, DayAvailability, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
+import type { AddOn, Brand, DayAvailability, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -29,7 +29,11 @@ export interface ServerForm {
 		priceFrom?: number | null;
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
 			included?: string[]; notIncluded?: string[];
-			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[] }[];
+			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
+			perkIds?: string[] | null }[];
+		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
+		extras?: { id?: string; name?: string; pricing?: string; price?: number | null; required?: boolean;
+			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
 		peopleTypes?: { code?: string; label?: string; minAge?: number | null; maxAge?: number | null; minCount?: number; maxCount?: number; countsInSeats?: boolean }[];
 		capacity?: { minPeople?: number; maxPeople?: number };
 		freeCancellationHours?: number | null;
@@ -81,7 +85,20 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		prices,
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),
+		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
 	};
+}
+
+/** Batch 12: an add-on; a paid one needs a price. "Required" never applies to an included one (part of the trip). */
+function mapAddOn(e: NonNullable<NonNullable<ServerForm['product']>['extras']>[number]): AddOn | null {
+	const pricing = e?.pricing === 'perPerson' || e?.pricing === 'perGroup' || e?.pricing === 'included' ? e.pricing : null;
+	if (!e || !str(e.id) || !str(e.name) || !pricing) return null;
+	const price = pricing === 'included' ? null : money(e.price);
+	const peoplePrices: Record<string, number> = {};
+	if (pricing === 'perPerson') for (const p of e.peopleTypePrices ?? []) { const v = money(p?.price); if (str(p?.peopleType) && v !== null) peoplePrices[str(p.peopleType)] = v; }
+	const byType = Object.keys(peoplePrices).length > 0;
+	if (pricing !== 'included' && price === null && !byType) return null;
+	return { id: str(e.id), name: str(e.name).slice(0, 120), pricing, price: price ?? (byType ? 0 : null), peoplePrices: byType ? peoplePrices : null, required: pricing !== 'included' && e.required === true };
 }
 
 function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleTypes']>[number]): PeopleType | null {
@@ -119,6 +136,7 @@ export function mapProduct(p: ServerForm['product'], linkName: string | null = n
 		pickup: { available: p.pickup?.available === true, note: str(p.pickup?.note) || null },
 		// a same-site /api/… path is put on the API base, like the brand logo
 		imageUrl: safeUrl(p.imageUrl, apiBase),
+		addOns: (p.extras ?? []).map(mapAddOn).filter((x): x is AddOn => !!x).slice(0, 20),
 	};
 }
 
@@ -187,7 +205,6 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
-	language: { field: 'language', text: { invalid: T.errLanguage, not_offered: T.errLanguage } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
 };
 
