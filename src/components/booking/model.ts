@@ -407,12 +407,14 @@ export function vehicleTotal(rule: VehicleRule, v: VehicleCard, n: number, optio
 	const lines = vehicleLines(rule, v, n, optionId, day);
 	return lines ? round2(lines.reduce((s, l) => s + l.amount, 0)) : null;
 }
-/** The card with the lowest total for N that fits (the server's pick when no vehicle is sent); ties: the list order. */
+/** The card with the lowest total for N that fits, at the day prices (the form always sends it, so the server books
+ *  it). Two cards with the same total: the one with fewer seats (the bigger one stays free). */
 export function bestVehicle(rule: VehicleRule, n: number, optionId: string, day: DayAvailability | null): VehicleCard | null {
 	let best: VehicleCard | null = null, bestTotal = Infinity;
 	for (const v of rule.vehicles) {
 		const t = vehicleTotal(rule, v, n, optionId, day);
-		if (t !== null && t < bestTotal) { best = v; bestTotal = t; }
+		if (t === null) continue;
+		if (t < bestTotal || (t === bestTotal && best && seatsOf(rule, v) < seatsOf(rule, best))) { best = v; bestTotal = t; }
 	}
 	return best;
 }

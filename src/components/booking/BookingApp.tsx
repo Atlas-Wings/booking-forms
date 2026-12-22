@@ -307,11 +307,12 @@ export default function BookingApp() {
 	useEffect(() => {
 		if (load !== 'ok' || !product) return;
 		const m = mockUi();
-		// ?mock_opt=<n> (the option, from 0) and ?mock_seats=<n> (a vehicle option's seats), for checks and screenshots.
+		// ?mock_opt=<n> (the option, from 0), ?mock_seats=<n> (a vehicle option's seats), ?mock_date=YYYY-MM-DD: for checks and screenshots.
 		const opt = mockValue('mock_opt') ? product.options[Number(mockValue('mock_opt'))] : undefined;
 		const seats = Number(mockValue('mock_seats'));
 		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: startTickets(product, opt.id) }));
 		if (seats > 0) setDraft((d) => ({ ...d, tickets: { [TRAVELER]: seats } }));
+		if (/^\d{4}-\d{2}-\d{2}$/.test(mockValue('mock_date'))) setDraft((d) => ({ ...d, date: mockValue('mock_date') }));
 		if (!m.length) return;
 		if (m.includes('err')) { setDraft({ ...emptyDraft(settings, product), tickets: {}, email: 'emma.johansson@gmail', email2: 'emma.johanson@gmail.com', phoneCountry: 'GB', phone: '7911 123456', fullName: '' }); setSubmitted(true); }
 		if (m.includes('failed')) setFailed({ t: T.failedT, p: T.failedP });
