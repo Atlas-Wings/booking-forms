@@ -14,6 +14,8 @@
 //   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required)
 //   aw_product=prd_shuttle (batch 13): vehicle options; "Seats: N" + a vehicle card. Option 1 bySeat ALL_SEATS,
 //     option 2 bySeat STEPPED, option 3 byVehicle (whole vehicle). Car 4 seats, Van 8, Minibus 16.
+//   Batch 13 drop-off by radius: every shuttle option, and prd_ourika's group tour (after its pickup).
+//   ?mock_ui=dropfree | drop10 | dropout: a drop-off pin about 3, 8 and 20 km north of the center.
 //   Batch 11 payments: prd_ourika = 30 % deposit (full allowed), prd_rak_airport = €10 deposit (no full).
 //   ?mock_pay=off (online payment off), ?mock_pay=none (rule none). "Pay" goes straight to ?paid=REF (a stand-in for
 //   Stripe's page); the status turns CONFIRMED on the 3rd ask.
@@ -41,6 +43,12 @@ const PICKUP_RINGS: PickupRule = {
 	mode: 'radius', note: 'Free pickup in the Medina and Gueliz (5 km). Further out, a small fee by zone.', places: [],
 	center: { lat: 31.6258, lng: -7.9891, label: 'Jemaa El-Fna' },
 	rings: [{ id: 'r5', radiusKm: 5, price: 0 }, { id: 'r10', radiusKm: 10, price: 10 }, { id: 'r15', radiusKm: 15, price: 15 }],
+};
+/** Batch 13: drop-off zones by radius (the pickup shape): free up to 5 km, €8 up to 10 km. */
+const DROPOFF_RINGS: PickupRule = {
+	mode: 'radius', note: 'Free drop-off in the Medina and Gueliz (5 km), €8 up to 10 km.', places: [],
+	center: { lat: 31.6258, lng: -7.9891, label: 'Jemaa El-Fna' },
+	rings: [{ id: 'd5', radiusKm: 5, price: 0 }, { id: 'd10', radiusKm: 10, price: 8 }],
 };
 const PICKUP_PLACES: PickupRule = {
 	mode: 'places', note: 'Your private driver meets you at one of these points.', center: null, rings: [],
@@ -76,14 +84,14 @@ const PRODUCTS: Record<string, Product> = {
 					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40 },
 					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80 },
 					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
-		].map((o) => ({ ...o, prices: Object.fromEntries((o.vehicles?.vehicles ?? []).map((v) => [v.id, v.price])) })),
+		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: Object.fromEntries((o.vehicles?.vehicles ?? []).map((v) => [v.id, v.price])) })),
 		peopleTypes: [], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
 	prd_ourika: {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
 		currency: 'EUR', priceFrom: 20,
 		options: [
-			{ id: 'opt_group', pickup: PICKUP_RINGS, name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
+			{ id: 'opt_group', pickup: PICKUP_RINGS, dropoff: DROPOFF_RINGS, name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
 				startTimes: ['08:00', '09:30'], prices: { adult: 20, child: 12, infant: 0 },
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch', 'Tips'] },
 			{ id: 'opt_private', pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,

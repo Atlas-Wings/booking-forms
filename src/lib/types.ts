@@ -30,6 +30,9 @@ export interface ProductOption {
 	addOnIds?: string[] | null;
 	/** The pickup zones of this option (null / left out = no pickup to choose). Server: options[].pickup. */
 	pickup?: PickupRule | null;
+	/** Batch 13: the drop-off zones (server options[].dropoff with mode "radius": a center and rings, priced per
+	 *  booking like pickup). null = no drop-off to choose (modes none, samePickup, other). */
+	dropoff?: PickupRule | null;
 	/** Batch 12: the option's image on its ticket card. TODO: map it from the server once Backend adds it to
 	 *  `product.options[]` (field name not decided yet, e.g. `imageUrl`); until then the card shows a placeholder. */
 	imageUrl?: string | null;
@@ -211,6 +214,8 @@ export interface BookingRequest {
 	pickup?: PickupChoice;
 	/** byVehicle / bySeat options: the chosen vehicle card (left out = the server picks the cheapest that fits). */
 	vehicleClassId?: string;
+	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
+	dropoff?: PickupChoice;
 }
 export interface BookingResult {
 	reference: string;

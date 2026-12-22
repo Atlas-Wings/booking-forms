@@ -12,7 +12,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -20,7 +20,7 @@ type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
 /** Our own text for a server field error that comes without a message. */
 const FIELD_MSG: Record<FieldKey, string> = {
 	date: T.errDate, option: T.errOption, time: T.errTime, tickets: T.errTickets, fullName: T.errName, phone: T.errPhone, email: T.errEmail, email2: T.errEmail2,
-	language: T.errLanguage, pickup: T.errPickup,
+	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff,
 };
 
 // Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size).
@@ -227,7 +227,7 @@ export default function BookingApp() {
 		if (stepNo === 1) return;
 		if (pushed.current > 0) history.back(); else goStep((stepNo - 1) as StepNo, false);
 	};
-	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)));
+	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)), !!(product && dropoffRule(draft, product)));
 
 	// After Send with errors: scroll to the first wrong field and focus it.
 	useEffect(() => {
@@ -328,6 +328,10 @@ export default function BookingApp() {
 		const c = pickupRule(draft, product)?.center;
 		const pin = m.includes('pinfree') ? 0.027 : m.includes('pin10') ? 0.072 : m.includes('pinout') ? 0.18 : null;
 		if (c && pin !== null) setDraft((d) => ({ ...d, pickup: { lat: c.lat + pin, lng: c.lng + 0.004, ...(m.includes('pin10') ? { address: 'Riad Dar Sara, route de Fes' } : {}) } }));
+		// The drop-off pin (mock_ui=dropfree | drop10 | dropout), the same way.
+		const dc = dropoffRule(draft, product)?.center;
+		const dpin = m.includes('dropfree') ? 0.027 : m.includes('drop10') ? 0.072 : m.includes('dropout') ? 0.18 : null;
+		if (dc && dpin !== null) setDraft((d) => ({ ...d, dropoff: { lat: dc.lat + dpin, lng: dc.lng - 0.004, ...(m.includes('drop10') ? { address: 'Hotel Les Jardins de la Palmeraie' } : {}) } }));
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc') });
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 

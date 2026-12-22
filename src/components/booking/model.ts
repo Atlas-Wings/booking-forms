@@ -20,23 +20,25 @@ export interface Draft {
 	addOns: string[];
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
+	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
+	dropoff: PickupChoice | null;
 	/** byVehicle / bySeat options: the vehicle card the client picked ('' = the cheapest that fits). */
 	vehicleId: string;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
+export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'pickup', 'tickets', 'fullName', 'phone', 'email', 'email2'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'pickup', 'dropoff', 'tickets', 'fullName', 'phone', 'email', 'email2'];
 
 /** Batch 12: the form is 3 pages. 1 = date, time (and option), 2 = tickets + add-ons, 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'pickup'], 2: ['tickets'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'pickup', 'dropoff'], 2: ['tickets'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
 /** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date and the time,
  *  and the pickup point when the option has pickup zones. */
-export function stepProgress(n: StepNo, errors: Errors, withPickup = false): number {
-	const f = n === 1 ? (['date', 'time', ...(withPickup ? ['pickup'] : [])] as FieldKey[]) : STEP_FIELDS[n];
+export function stepProgress(n: StepNo, errors: Errors, withPickup = false, withDropoff = false): number {
+	const f = n === 1 ? (['date', 'time', ...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
 	return f.filter((k) => !errors[k]).length / f.length;
 }
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
@@ -76,6 +78,7 @@ export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product 
 	language: browserLanguage(s.languages),
 	addOns: [],
 	pickup: null,
+	dropoff: null,
 });
 
 export const optionOf = (d: Draft, product: Product) => product.options.find((o) => o.id === d.optionId) ?? null;
@@ -96,11 +99,14 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		addOns: (Array.isArray(d.addOns) ? d.addOns : []).filter((id) => product.addOns.some((a) => a.id === id && a.pricing !== 'included')),
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
+		dropoff: option && d.optionId === option.id && option.dropoff && d.dropoff ? d.dropoff : null,
 	};
 }
 
 /** The pickup zones of the chosen option (null = no pickup to choose). */
 export const pickupRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.pickup ?? null;
+/** Batch 13: the drop-off zones by radius of the chosen option (null = no drop-off to choose). */
+export const dropoffRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.dropoff ?? null;
 
 /** The distance in km, like the server (haversine, mean Earth radius 6371.0088 km). */
 export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -198,6 +204,9 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	// The pickup zone price is per booking, added once to the total (server BookingService: total + zone price).
 	const z = pickupZone(pickupRule(d, product), d.pickup);
 	if (z) sum += z.price;
+	// The drop-off ring price, per booking too (the server adds it like the pickup zone).
+	const dz = pickupZone(dropoffRule(d, product), d.dropoff);
+	if (dz) sum += dz.price;
 	for (const a of chosenAddOns(d, product)) sum += addOnAmount(a, d);
 	const rule = vehicleRule(d, product);
 	if (rule) {
@@ -239,6 +248,13 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		if (z === undefined) e.pickup = T.errPickup;
 		else if (z === null) e.pickup = T.errPickupOut;
 		else if ((d.pickup?.address ?? '').trim().length > 200) e.pickup = T.errPickupLong;
+	}
+	const drop = option?.dropoff ?? null;
+	if (drop) {
+		const z = pickupZone(drop, d.dropoff);
+		if (z === undefined) e.dropoff = T.errDropoff;
+		else if (z === null) e.dropoff = T.errDropoffOut;
+		else if ((d.dropoff?.address ?? '').trim().length > 200) e.dropoff = T.errPickupLong;
 	}
 	const vr = option?.vehicles ?? null;
 	if (vr) {
@@ -287,6 +303,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		startedAt: anti.startedAt,
 		extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
+		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
 	};
 }
 
@@ -295,9 +312,13 @@ function pickupFor(d: Draft, product: Product): PickupChoice | null {
 	const rule = pickupRule(d, product);
 	if (!rule || !d.pickup) return null;
 	if (rule.mode === 'places') return d.pickup.placeId ? { placeId: d.pickup.placeId } : null;
-	if (d.pickup.lat === undefined || d.pickup.lng === undefined) return null;
-	const address = (d.pickup.address ?? '').trim().slice(0, 200);
-	return { lat: Math.round(d.pickup.lat * 1e6) / 1e6, lng: Math.round(d.pickup.lng * 1e6) / 1e6, ...(address ? { address } : {}) };
+	return zonePoint(rule, d.pickup);
+}
+/** A point in a radius zone, as sent (pickup radius and drop-off): {lat, lng, address?}; null without a pin. */
+function zonePoint(rule: PickupRule | null, c: PickupChoice | null): PickupChoice | null {
+	if (!rule || rule.mode !== 'radius' || !c || c.lat === undefined || c.lng === undefined) return null;
+	const address = (c.address ?? '').trim().slice(0, 200);
+	return { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6, ...(address ? { address } : {}) };
 }
 
 /** "2 adults" from the label "Adult" (A1 English plurals). */

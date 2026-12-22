@@ -33,7 +33,10 @@ export interface ServerForm {
 			perkIds?: string[] | null;
 			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
 				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
-				people?: ServerPeople | null }[];
+				people?: ServerPeople | null;
+				/** Batch 13: drop-off; only mode "radius" (center + rings, the pickup shape) is read. */
+				dropoff?: { mode?: string; note?: string | null; center?: { lat?: number; lng?: number; label?: string | null } | null;
+					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -95,6 +98,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		notIncluded: lines(o.notIncluded),
 		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
 		pickup: mapPickup(o.pickup),
+		// The same rules and shape as a pickup by radius; the other drop-off modes have nothing to choose.
+		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people),
 	};
 }
@@ -266,6 +271,7 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
 	pickup: { field: 'pickup', text: { required: T.errPickup, invalid: T.errPickupBad, out_of_zone: T.errPickupOut, too_long: T.errPickupLong } },
+	dropoff: { field: 'dropoff', text: { required: T.errDropoff, invalid: T.errDropoffBad, out_of_zone: T.errDropoffOut, too_long: T.errPickupLong } },
 };
 
 /** Field errors the form can show, and (owner, 18 Dec) every other 400 reason in plain words, so a reason the form
