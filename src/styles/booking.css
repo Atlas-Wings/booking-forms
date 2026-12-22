@@ -94,7 +94,7 @@ html { font-size: 90%; scroll-behavior: smooth; }
 .dchip.dis { cursor: not-allowed; background: var(--line-2); } .dchip.dis b, .dchip.dis small { color: var(--faint); }
 .dchip.wait { cursor: progress; } .dchip.wait .dp { color: var(--faint); }
 .dchip.more { flex: 0 0 6rem; gap: .375rem; } .dchip.more svg { color: var(--ink); } .dchip.more b { font-size: .8125rem; }
-.sec-b.has-err .dchip:not(.dis):not(.more), .sec-b.has-err .tchip:not(:disabled), .sec-b.has-err .ocard { border-color: var(--bad); }
+.sec-b.has-err .dchip:not(.dis):not(.more) { border-color: var(--bad); }
 
 /* times */
 .times { display: flex; gap: .625rem; flex-wrap: wrap; }
@@ -479,6 +479,51 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.tk-check { left: auto; right: .625rem; top: .625rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ocard { transition: none; } }
+
+/* Owner, 22 Dec: the times are part of the option ticket. The label (radio, image stub, text, included list) is
+   display: contents, so its parts sit in the ticket's grid; the times are a second stub on the right, behind a
+   second pair of punched holes and a perforation. The included list goes under the text (no room for 4 columns). */
+.oc-main { display: contents; cursor: pointer; }
+.ocard.has-t { --tw: 10.5rem;
+	-webkit-mask: radial-gradient(circle at calc(var(--stub) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--stub) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+		radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+	-webkit-mask-composite: source-in;
+	mask: radial-gradient(circle at calc(var(--stub) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--stub) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+		radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+	mask-composite: intersect; }
+.ocard.has-t .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr) var(--tw);
+	-webkit-mask: radial-gradient(circle at var(--stub) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--stub) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+		radial-gradient(circle at calc(100% - var(--tw)) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% - var(--tw)) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+	-webkit-mask-composite: source-in;
+	mask: radial-gradient(circle at var(--stub) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--stub) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+		radial-gradient(circle at calc(100% - var(--tw)) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% - var(--tw)) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+	mask-composite: intersect; }
+.ocard.has-t .oc-img { grid-row: 1 / span 2; }
+.ocard.has-t .oc-inc { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); background: #fff; }
+.oc-t { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: .625rem; padding: 1rem .875rem; background: #fcfcfc; cursor: default; }
+.ocard.on .oc-t { background: #f6fbf9; }
+.oc-t-h { display: inline-flex; align-items: center; gap: .3125rem; font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.oc-t .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; }
+.oc-t .tchip { min-width: 0; height: 2.375rem; padding: 0; justify-content: center; border-radius: .5rem; text-align: center; }
+.oc-t .tchip b { font-size: .9375rem; }
+.tk-perf.r { left: auto; right: calc(var(--tw) + var(--bw) - 1px); }
+.sec-b.t-err .ocard.on, .sec-b.has-err .ocard.on { --edge: var(--bad); } .sec-b.has-err .ocard:not(.on) { --edge: var(--line); } .sec-b.t-err .ocard.on .tchip:not(:disabled) { border-color: var(--bad); }
+/* An option closed or sold out on the chosen day: greyed, can't be picked. */
+.ocard.shut { cursor: not-allowed; } .ocard.shut .oc-main { cursor: not-allowed; }
+.ocard.shut .tk-in { background: var(--line-2); } .ocard.shut .oc-t { background: var(--line-2); }
+.ocard.shut .oc-img { filter: grayscale(1); opacity: .55; } .ocard.shut .oc-h b, .ocard.shut .oc-d, .ocard.shut .oc-m, .ocard.shut .oc-inc { color: var(--faint); }
+.ocard.shut .oc-inc { background: var(--line-2); } .ocard.shut .radio { background: var(--line-2); border-color: var(--line); }
+.ocard.shut:hover { --edge: var(--line); }
+.oc-x { display: inline-flex; align-items: center; gap: .375rem; margin-top: 2px; font-size: .875rem; font-weight: 600; color: var(--bad); }
+@media (max-width: 767px) {
+	/* Phone: no ticket shape; the times go under the option's text, as a row of chips. */
+	.ocard.has-t, .ocard.has-t .tk-in { -webkit-mask: none; mask: none; }
+	.ocard.has-t .tk-in { grid-template-columns: minmax(0, 1fr); }
+	.ocard.has-t .oc-inc { grid-column: 1; order: 2; }
+	.oc-t { grid-column: 1; grid-row: auto; order: 1; padding: .875rem 1rem 1rem; border-top: 1px solid var(--line); background: #fff; }
+	.oc-l { order: 0; }
+	.oc-t .times { display: flex; flex-wrap: wrap; } .oc-t .tchip { flex: 0 0 auto; min-width: 4.5rem; padding: 0 .75rem; }
+}
 
 /* The pickup point (an option with pickup zones): places as rows, or an address + a map with the rings and a pin. */
 .pk-places { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }

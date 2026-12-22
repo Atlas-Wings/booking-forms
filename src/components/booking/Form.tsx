@@ -1,5 +1,5 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
-// product header with trust lines, the sections (date strip, time, option, tickets, your details, payment, send),
+// product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BOOKING_CONFIG } from '../../config/booking';
@@ -153,7 +153,7 @@ export interface ColumnProps {
 	stepNo: StepNo; onNext: () => void; onBack: () => void;
 }
 
-/** The fields of step 1 (date, time, option): on the page, and in the receipt's "Edit" sheet. */
+/** The fields of step 1 (date, option and time): on the page, and in the receipt's "Edit" sheet. */
 export interface StepFieldProps {
 	draft: Draft; up: (p: Partial<Draft>) => void; touch: (k: FieldKey) => void; errors: Errors; product: Product; settings: FormSettings;
 	day: DayAvailability | null; months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup;
@@ -172,65 +172,76 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 				{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.date}</span>}
 			</section>
 
-			<section className={`sec-b${errors.time ? ' has-err' : ''}`} id="s-time" data-field="time">
-				<h2>{T.selectTime}</h2>
-				<TimeChips value={draft.time} times={option?.startTimes ?? []} date={draft.date} win={win} settings={settings} disabled={dis} onChange={(v) => { up({ time: v }); touch('time'); }} />
-				{errors.time && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
-			</section>
-
-			{product.options.length > 1 && (
-				<section className={`sec-b${errors.option ? ' has-err' : ''}`} id="s-option" data-field="option">
-					<h2>{T.chooseOption}</h2>
-					<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
-						{product.options.map((o) => {
-							const on = o.id === draft.optionId;
-							const from = dayLead(product, o.id, day).price;
-							const unit = leadLabel(product, o.id);
-							const list = o.included.length + o.notIncluded.length > 0;
-							return (
-								<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
-									<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
-										onChange={() => {
-											// A vehicle option counts seats ({"traveler": N}), the others count by people type: switching between them starts the count again.
-											const kind = !!o.vehicles !== !!option?.vehicles;
-											up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '', ...(o.id !== draft.optionId ? { pickup: null, dropoff: null, vehicleId: '' } : {}), ...(kind ? { tickets: startTickets(product, o.id) } : {}) });
-											touch('option');
-										}} />
-									{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
-									    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. */}
-									<span className="tk-in">
-									<span className="oc-img" aria-hidden>
-										{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={28} />}
-									</span>
-									<span className="oc-l">
-										<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
-										{o.description && <span className="oc-d">{o.description}</span>}
-										<span className="oc-m">
-											{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
-											{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+			{/* Owner, 22 Dec: no "Select a time" section. Each option ticket has its start times on the right (under the
+			    option on phone); a time of another option picks that option too. An option closed or sold out on the
+			    chosen day is greyed and can't be picked. Shown for one option too (its times are here). */}
+			<section className={`sec-b${errors.option ? ' has-err' : errors.time ? ' t-err' : ''}`} id="s-option" data-field="option">
+				<h2>{product.options.length > 1 ? T.chooseOptionTime : T.selectTime}</h2>
+				<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
+					{product.options.map((o) => {
+						const on = o.id === draft.optionId;
+						const st = optionDay(o.id, day);
+						const shut = st !== 'open';
+						const from = shut ? null : dayLead(product, o.id, day).price;
+						const unit = leadLabel(product, o.id);
+						const list = o.included.length + o.notIncluded.length > 0;
+						const pick = (time?: string) => {
+							if (o.id === draft.optionId) { if (time !== undefined) { up({ time }); touch('time'); } return; }
+							// A vehicle option counts seats ({"traveler": N}), the others count by people type: switching between them starts the count again.
+							const kind = !!o.vehicles !== !!option?.vehicles;
+							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', ...(kind ? { tickets: startTickets(product, o.id) } : {}) });
+							touch('option');
+							if (time !== undefined) touch('time');
+						};
+						const rid = `opt-${o.id}`;
+						const times = o.startTimes.length > 0;
+						return (
+							<div key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}${shut ? ' shut' : ''}${times ? ' has-t' : ''}`}>
+								{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
+								    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. The times part on
+								    the right is the second stub, behind a second perforation. */}
+								<div className="tk-in">
+									<label className="oc-main" htmlFor={rid}>
+										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
+											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
+										<span className="oc-img" aria-hidden>
+											{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={28} />}
 										</span>
-										{from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
-									</span>
-									{list && (
-										<ul className="oc-inc" aria-label={T.included}>
-											{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
-											{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
-										</ul>
+										<span className="oc-l">
+											<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
+											{o.description && <span className="oc-d">{o.description}</span>}
+											<span className="oc-m">
+												{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
+												{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+											</span>
+											{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={15} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
+												: from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
+										</span>
+										{list && (
+											<ul className="oc-inc" aria-label={T.included}>
+												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
+												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
+											</ul>
+										)}
+									</label>
+									{times && (
+										<div className="oc-t" data-field={on ? 'time' : undefined}>
+											<small className="oc-t-h"><Ic n="Clock" size={13} />{T.optionTimes}</small>
+											<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
+												label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
+										</div>
 									)}
-									</span>
-									<span className="tk-perf" aria-hidden />
-									{on && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={22} /></span>}
-								</label>
-							);
-						})}
-					</div>
-					{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
-				</section>
-			)}
-
-			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
-			{/* Batch 13: the drop-off point (by radius), right after the pickup point, with the same picker. */}
-			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+								</div>
+								<span className="tk-perf" aria-hidden />
+								{times && <span className="tk-perf r" aria-hidden />}
+								{on && !shut && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={22} /></span>}
+							</div>
+						);
+					})}
+				</div>
+				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
+				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
+			</section>
 		</>
 	);
 }
@@ -330,7 +341,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	);
 }
 
-/** The fields of step 2 (tickets, then the Experience add-ons): on the page, and in the receipt's "Edit" sheet. */
+/** The fields of step 2 (tickets, the pickup / drop-off point, then the Experience add-ons): on the page, and in the receipt's "Edit" sheet. */
 export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
 	const money = moneyFmt(product.currency);
 	const t = draft.tickets;
@@ -338,7 +349,15 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 	const option = optionOf(draft, product);
 	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
-	if (option?.vehicles) return <SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />;
+	// Owner, 22 Dec: the pickup point and the drop-off point are on this step (after the tickets), then the add-ons.
+	const after = (
+		<>
+			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+		</>
+	);
+	if (option?.vehicles) return <><SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />{after}</>;
 	return (
 		<>
 			<section className="sec-b" id="s-tickets" data-field="tickets">
@@ -354,7 +373,7 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
 					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
 			</section>
-			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+			{after}
 		</>
 	);
 }
@@ -421,7 +440,6 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
 					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, most)}</small>}
 			</section>
-			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
 		</>
 	);
 }

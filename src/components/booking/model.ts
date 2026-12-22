@@ -29,16 +29,17 @@ export type Errors = Partial<Record<FieldKey, string>>;
 export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'pickup', 'dropoff', 'tickets', 'fullName', 'phone', 'email', 'email2'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2'];
 
-/** Batch 12: the form is 3 pages. 1 = date, time (and option), 2 = tickets + add-ons, 3 = your details + pay/send. */
+/** Batch 12: the form is 3 pages. 1 = date, option and its time, 2 = tickets, pickup / drop-off (owner, 22 Dec) and
+ *  add-ons, 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'pickup', 'dropoff'], 2: ['tickets'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time'], 2: ['tickets', 'pickup', 'dropoff'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
-/** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date and the time,
- *  and the pickup point when the option has pickup zones. */
+/** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date and the time;
+ *  step 2 the tickets, and the pickup / drop-off point when the option has such zones. */
 export function stepProgress(n: StepNo, errors: Errors, withPickup = false, withDropoff = false): number {
-	const f = n === 1 ? (['date', 'time', ...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
+	const f = n === 1 ? (['date', 'time'] as FieldKey[]) : n === 2 ? (['tickets', ...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
 	return f.filter((k) => !errors[k]).length / f.length;
 }
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */

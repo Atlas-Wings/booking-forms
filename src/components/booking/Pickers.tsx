@@ -157,12 +157,12 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 }
 
 /** The start times of the chosen option, as chips. On the first bookable day, times under the minimum notice are off. */
-export function TimeChips({ value, onChange, times, date, win, settings, disabled }: {
-	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean;
+export function TimeChips({ value, onChange, times, date, win, settings, disabled, label = T.time }: {
+	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean; label?: string;
 }) {
 	const minTime = date && date === toKey(win.minDay) ? `${pad(win.min.getHours())}:${pad(win.min.getMinutes())}` : '';
 	return (
-		<div className="times" role="group" aria-label={T.time}>
+		<div className="times" role="group" aria-label={label}>
 			{times.map((t) => {
 				const off = !!minTime && t < minTime;
 				return (
