@@ -7,12 +7,12 @@ import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
-import { mockScenario, mockUi } from '../../lib/mock-data';
+import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
 import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, STEP_FIELDS, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -258,7 +258,7 @@ export default function BookingApp() {
 		setFailed(null);
 		const started = startedAt.current ?? new Date();
 		try {
-			const req = buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName);
+			const req = buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day);
 			const res = await sendRequest({ ...req, payment: pay ? pay.choice : null });
 			if (res.payment?.checkoutUrl) {
 				// Keep the draft (sessionStorage) for the way back, then go to Stripe's payment page.
@@ -307,6 +307,11 @@ export default function BookingApp() {
 	useEffect(() => {
 		if (load !== 'ok' || !product) return;
 		const m = mockUi();
+		// ?mock_opt=<n> (the option, from 0) and ?mock_seats=<n> (a vehicle option's seats), for checks and screenshots.
+		const opt = mockValue('mock_opt') ? product.options[Number(mockValue('mock_opt'))] : undefined;
+		const seats = Number(mockValue('mock_seats'));
+		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: startTickets(product, opt.id) }));
+		if (seats > 0) setDraft((d) => ({ ...d, tickets: { [TRAVELER]: seats } }));
 		if (!m.length) return;
 		if (m.includes('err')) { setDraft({ ...emptyDraft(settings, product), tickets: {}, email: 'emma.johansson@gmail', email2: 'emma.johanson@gmail.com', phoneCountry: 'GB', phone: '7911 123456', fullName: '' }); setSubmitted(true); }
 		if (m.includes('failed')) setFailed({ t: T.failedT, p: T.failedP });
@@ -466,7 +471,7 @@ function Success({ reference, draft, product, brand, day, paid, onRetry }: { ref
 			</div>
 			<Card>
 				<div className="sum-when"><DateTile date={draft.date} />
-					<div className="two grow"><b className="ell2 d-pn" title={product.name}>{product.name}</b><WhenLines product={product} draft={draft} /></div>
+					<div className="two grow"><b className="ell2 d-pn" title={product.name}>{product.name}</b><WhenLines product={product} draft={draft} day={day} /></div>
 				</div>
 				{est !== null && <div className="tot"><span>{T.estTotal}</span><b className="num">{moneyFmt(product.currency)(est)}</b></div>}
 				{booked && paidAmount ? <small className="tot-n paid"><Ic n="TickCircle" v="Bold" size={14} />{T.paidLine(moneyFmt(product.currency)(paidAmount))}</small> : null}

@@ -33,7 +33,26 @@ export interface ProductOption {
 	/** Batch 12: the option's image on its ticket card. TODO: map it from the server once Backend adds it to
 	 *  `product.options[]` (field name not decided yet, e.g. `imageUrl`); until then the card shows a placeholder. */
 	imageUrl?: string | null;
+	/** Batch 6/13: the option is booked by vehicle (server options[].people mode byVehicle / bySeat): the client
+	 *  asks "Seats: N" (tickets {"traveler": N}) and picks one vehicle card that holds N. null = by people type. */
+	vehicles?: VehicleRule | null;
 }
+
+/** byVehicle: one price for the whole vehicle. bySeat (batch 13): seat prices by ranges of seats;
+ *  ALL_SEATS = the range of N gives one price for every seat, STEPPED = seat by seat through the ranges. */
+export interface VehicleRule {
+	mode: 'byVehicle' | 'bySeat';
+	seatRule: 'ALL_SEATS' | 'STEPPED' | null; // bySeat only
+	vehicles: VehicleCard[]; // cheapest first
+}
+export interface VehicleCard {
+	id: string; // vehicleClassId
+	name: string;
+	maxPeople: number; // the vehicle class capacity
+	price: number; // byVehicle: the whole vehicle; bySeat: the card's cheapest seat price
+	ranges: SeatRange[]; // bySeat only: from 1, no gaps, sorted
+}
+export interface SeatRange { from: number; to: number; price: number; oldPrice: number | null }
 
 /** Pickup zones (server PickupZones): "places" = a list of places, each with its price; "radius" = rings around a
  *  center, the first ring (smallest first) that reaches the point gives the price. Price = per booking, 0 = free. */
@@ -190,6 +209,8 @@ export interface BookingRequest {
 	extras?: { id: string; quantity: number }[];
 	/** The pickup point, when the option has pickup zones: {placeId} or {lat, lng, address?}. */
 	pickup?: PickupChoice;
+	/** byVehicle / bySeat options: the chosen vehicle card (left out = the server picks the cheapest that fits). */
+	vehicleClassId?: string;
 }
 export interface BookingResult {
 	reference: string;

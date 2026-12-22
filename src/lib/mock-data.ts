@@ -12,10 +12,13 @@
 //   aw_brand=brand_old (or unknown): "This booking page is not available"
 //   aw_product=prd_old (or unknown, or none): "This product is not available"
 //   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required)
+//   aw_product=prd_shuttle (batch 13): vehicle options; "Seats: N" + a vehicle card. Option 1 bySeat ALL_SEATS,
+//     option 2 bySeat STEPPED, option 3 byVehicle (whole vehicle). Car 4 seats, Van 8, Minibus 16.
 //   Batch 11 payments: prd_ourika = 30 % deposit (full allowed), prd_rak_airport = €10 deposit (no full).
 //   ?mock_pay=off (online payment off), ?mock_pay=none (rule none). "Pay" goes straight to ?paid=REF (a stand-in for
 //   Stripe's page); the status turns CONFIRMED on the 3rd ask.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
+import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
 import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, SendError } from './types';
 
@@ -57,6 +60,25 @@ const PRODUCTS: Record<string, Product> = {
 			included: ['Meet and greet at arrivals', 'Private car with air conditioning', 'Help with your bags'], notIncluded: ['Tips'] }],
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
+	prd_shuttle: {
+		id: 'prd_shuttle', name: 'Shared airport shuttle — Marrakech Menara Airport (RAK) to the Medina', category: { id: 'transport', name: 'Transport' },
+		subCategory: { id: 'airport', name: 'Airport transfer' }, verified: true, currency: 'EUR', priceFrom: 10,
+		options: [
+			{ id: 'opt_allseats', name: 'Shared shuttle — one price per seat', description: 'The more seats you book, the lower the price for every seat.',
+				durationMinutes: 40, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Bags included'], notIncluded: ['Tips'],
+				vehicles: mapVehicles(SHUTTLE('ALL_SEATS')) },
+			{ id: 'opt_stepped', name: 'Shared shuttle — seat by seat', description: 'The first seats cost more; each seat after them costs less.',
+				durationMinutes: 40, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Bags included'], notIncluded: ['Tips'],
+				vehicles: mapVehicles(SHUTTLE('STEPPED')) },
+			{ id: 'opt_whole', name: 'Private vehicle', description: 'The whole vehicle for your group, one price.',
+				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
+				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [
+					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40 },
+					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80 },
+					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
+		].map((o) => ({ ...o, prices: Object.fromEntries((o.vehicles?.vehicles ?? []).map((v) => [v.id, v.price])) })),
+		peopleTypes: [], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
+	},
 	prd_ourika: {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
 		currency: 'EUR', priceFrom: 20,
@@ -82,10 +104,19 @@ const PRODUCTS: Record<string, Product> = {
 	},
 };
 
+/** The shuttle's vehicle cards (server shape, mapped like the real API). Van 1–4 €15, 5–8 €12; Minibus 1–8 €14, 9–16 €10; Car 1–4 €18. */
+function SHUTTLE(seatRule: 'ALL_SEATS' | 'STEPPED') {
+	return { mode: 'bySeat', seatRule, vehicles: [
+		{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, seatRanges: [{ from: 1, to: 4, price: 18 }] },
+		{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, seatRanges: [{ from: 1, to: 4, price: 15 }, { from: 5, to: 8, price: 12, oldPrice: 14 }] },
+		{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, seatRanges: [{ from: 1, to: 8, price: 14 }, { from: 9, to: 16, price: 10 }] }] };
+}
+
 const isDev = import.meta.env.DEV;
 const sp = () => (typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search));
 /** Dev-only switches. Always empty in a production build. */
 export const mockScenario = (): string => (isDev ? sp().get('mock') ?? '' : '');
+export const mockValue = (k: string): string => (isDev ? sp().get(k) ?? '' : '');
 export const mockUi = (): string[] => (isDev ? (sp().get('mock_ui') ?? '').split(',').filter(Boolean) : []);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -121,8 +152,14 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		if (d < minDay || d > max || d.getDay() === 1 || !product) { days[k] = { status: 'closed', priceFrom: null, prices: null }; continue; }
 		if (d.getDate() === 21) { days[k] = { status: 'full', priceFrom: null, prices: null }; continue; }
 		const up = d.getDay() === 0 || d.getDay() === 6 ? 1.2 : d.getDay() === 2 || d.getDay() === 3 ? 0.85 : 1;
-		const prices = Object.fromEntries(product.options.map((o) => [o.id, Object.fromEntries(Object.entries(o.prices).map(([c, v]) => [c, Math.round(v * up * 100) / 100]))]));
-		days[k] = { status: 'open', priceFrom: Math.min(...Object.values(prices).map((p) => p.adult ?? Infinity)), prices };
+		const r2 = (v: number) => Math.round(v * up * 100) / 100;
+		// Vehicle options, like the server (batch 13): "<vehicleClassId>" = the card's cheapest price that day, and for
+		// bySeat "<vehicleClassId>:<from>" = each range's seat price that day.
+		const prices = Object.fromEntries(product.options.map((o) => [o.id, o.vehicles
+			? Object.fromEntries(o.vehicles.vehicles.flatMap((v) => [[v.id, r2(v.price)], ...v.ranges.map((r) => [`${v.id}:${r.from}`, r2(r.price)])]))
+			: Object.fromEntries(Object.entries(o.prices).map(([c, v]) => [c, r2(v)]))]));
+		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? Infinity));
+		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices };
 	}
 	return { month, currency: product?.currency ?? 'EUR', days };
 }

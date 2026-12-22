@@ -3,7 +3,7 @@
 // to a safe default, so a small change on the server does not break the page.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -32,7 +32,8 @@ export interface ServerForm {
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
 			perkIds?: string[] | null;
 			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
-				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null }[];
+				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
+				people?: ServerPeople | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -43,6 +44,11 @@ export interface ServerForm {
 		imageUrl?: string | null;
 	} | null;
 }
+
+/** options[].people (V42, batch 6, batch 13): only the vehicle modes are read here. */
+type ServerPeople = { mode?: string; seatRule?: string | null;
+	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
+		seatRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
 
 const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim() : d);
 const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
@@ -89,7 +95,35 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		notIncluded: lines(o.notIncluded),
 		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
 		pickup: mapPickup(o.pickup),
+		vehicles: mapVehicles(o.people),
 	};
+}
+
+const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+/** byVehicle / bySeat → the vehicle cards; null = booked by people type (travelers, byType). A card the form can't
+ *  price (no capacity; bySeat ranges that don't start at 1 or have gaps) is left out; none left = null. */
+export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | null {
+	if (!p || (p.mode !== 'byVehicle' && p.mode !== 'bySeat')) return null;
+	const seat = p.mode === 'bySeat';
+	const seatRule = seat ? (p.seatRule === 'STEPPED' ? 'STEPPED' : 'ALL_SEATS') : null;
+	const vehicles: VehicleCard[] = [];
+	for (const v of p.vehicles ?? []) {
+		if (!v || !str(v.vehicleClassId) || vehicles.some((x) => x.id === str(v.vehicleClassId))) continue;
+		let ranges: SeatRange[] = [];
+		if (seat) {
+			ranges = (v.seatRanges ?? []).filter((r) => r && whole(r.from) && whole(r.to) && money(r.price) !== null && r.to! >= r.from!)
+				.map((r) => ({ from: r.from!, to: r.to!, price: money(r.price)!, oldPrice: money(r.oldPrice) }))
+				.sort((a, b) => a.from - b.from);
+			if (!ranges.length || ranges[0].from !== 1 || ranges.some((r, i) => i > 0 && r.from !== ranges[i - 1].to + 1)) continue;
+		}
+		const cap = seat ? ranges[ranges.length - 1].to : whole(v.maxPeople) && v.maxPeople > 0 ? v.maxPeople : 0;
+		const price = seat ? Math.min(...ranges.map((r) => r.price)) : money(v.price);
+		if (!cap || price === null) continue;
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: seat && whole(v.maxPeople) ? v.maxPeople : cap, price, ranges });
+	}
+	if (!vehicles.length) return null;
+	vehicles.sort((a, b) => a.price - b.price);
+	return { mode: seat ? 'bySeat' : 'byVehicle', seatRule, vehicles };
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -141,7 +175,8 @@ export function mapProduct(p: ServerForm['product'], linkName: string | null = n
 	if (!p || !str(p.ref)) return null;
 	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && o.startTimes.length > 0);
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
-	if (!options.length || !peopleTypes.length) return null; // nothing to book: "This product is not available"
+	// Nothing to book: "This product is not available". A vehicle option needs no people types (it asks "Seats: N").
+	if (!options.length || (!peopleTypes.length && options.some((o) => !o.vehicles))) return null;
 	const minPeople = num(p.capacity?.minPeople, 1, 1, 500);
 	return {
 		id: str(p.ref),
@@ -223,7 +258,9 @@ type Msg = string;
 const REASONS: Record<string, { field: string | ((code: string) => string); text: Record<string, Msg> }> = {
 	date: { field: 'date', text: { required: T.errDate, invalid: T.errDate, too_soon: T.errDateSoon, too_far: T.errDateFar, closed: T.errDayClosed, full: T.errDayFull } },
 	time: { field: 'time', text: { required: T.errTime, invalid: T.errTime, not_offered: T.errTimeList } },
-	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats } },
+	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle } },
+	// byVehicle / bySeat: the chosen vehicle card (shown under the seats and vehicles, like tickets).
+	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },

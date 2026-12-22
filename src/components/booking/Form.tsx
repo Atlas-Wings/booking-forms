@@ -9,7 +9,8 @@ import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Produ
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic } from './Icon';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadType, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey } from './model';
+import { addOnAmount, addOnsOf, chosenAddOns, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+	cardFrom, chosenVehicle, fits, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -24,7 +25,14 @@ export const moneyFmt = (currency: string) => {
 };
 
 const cap = (s: string) => s.replace(/^(\d+ )(\p{L})/u, (_, n: string, c: string) => n + c.toUpperCase());
-const peopleLine = (d: Draft, product: Product) => product.peopleTypes.filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
+const peopleLine = (d: Draft, product: Product, day: DayAvailability | null = null) => {
+	const rule = vehicleRule(d, product);
+	if (rule) {
+		const n = seatCount(d), v = chosenVehicle(d, product, day);
+		return `${rule.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)}${v ? ` · ${v.name}` : ''}`;
+	}
+	return product.peopleTypes.filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
+};
 const duration = (product: Product, d: Draft) => { const m = optionOf(d, product)?.durationMinutes; return m ? T.hours(m) : null; };
 
 export function ProductHeader({ product, loading, payOnline }: { product: Product; loading?: boolean; payOnline?: boolean }) {
@@ -162,7 +170,6 @@ export interface StepFieldProps {
 export function WhenFields({ draft, up, touch, errors, product, settings, day, months, onMonth, look, win, stripStart, dis, onMore }: StepFieldProps) {
 	const money = moneyFmt(product.currency);
 	const option = optionOf(draft, product);
-	const lead = leadType(product);
 	const pickDate = (v: string) => { up({ date: v }); touch('date'); };
 	return (
 		<>
@@ -184,12 +191,18 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 					<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
 						{product.options.map((o) => {
 							const on = o.id === draft.optionId;
-							const from = dayLead(product, o.id, day).price ?? o.prices[lead?.code ?? ''] ?? null;
+							const from = dayLead(product, o.id, day).price;
+							const unit = leadLabel(product, o.id);
 							const list = o.included.length + o.notIncluded.length > 0;
 							return (
 								<label key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}`}>
 									<input type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis}
-										onChange={() => { up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '', ...(o.id !== draft.optionId ? { pickup: null } : {}) }); touch('option'); }} />
+										onChange={() => {
+											// A vehicle option counts seats ({"traveler": N}), the others count by people type: switching between them starts the count again.
+											const kind = !!o.vehicles !== !!option?.vehicles;
+											up({ optionId: o.id, time: o.startTimes.includes(draft.time) ? draft.time : '', ...(o.id !== draft.optionId ? { pickup: null, vehicleId: '' } : {}), ...(kind ? { tickets: startTickets(product, o.id) } : {}) });
+											touch('option');
+										}} />
 									{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
 									    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. */}
 									<span className="tk-in">
@@ -203,7 +216,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
 											{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
 										</span>
-										{from !== null && lead && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(lead.label)}</small></span>}
+										{from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
 									</span>
 									{list && (
 										<ul className="oc-inc" aria-label={T.included}>
@@ -320,6 +333,7 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 	const option = optionOf(draft, product);
 	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
+	if (option?.vehicles) return <SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />;
 	return (
 		<>
 			<section className="sec-b" id="s-tickets" data-field="tickets">
@@ -340,6 +354,73 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 	);
 }
 
+/** byVehicle / bySeat (batch 13): "Seats: N" (a stepper, like the tickets), then the vehicle cards, cheapest first.
+ *  A card that can't hold N is disabled with the reason; the cheapest that fits is shown as chosen until the client
+ *  picks another. Prices are the day prices: "from €12 / seat" (bySeat) or "€80 / vehicle", and the total for N. */
+function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+	const rule = optionOf(draft, product)!.vehicles!;
+	const money = moneyFmt(product.currency);
+	const n = seatCount(draft);
+	const seat = rule.mode === 'bySeat';
+	const most = Math.min(maxSeats(product, settings), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))));
+	const least = Math.max(1, product.capacity.minPeople);
+	const chosen = chosenVehicle(draft, product, day);
+	const label = seat ? T.seatsLabel : T.travelersLabel;
+	const count = (x: number) => (seat ? T.seatsN(x) : T.travelersN(x));
+	const setN = (x: number) => {
+		const picked = rule.vehicles.find((v) => v.id === draft.vehicleId);
+		// A picked card too small for the new count: back to "the cheapest that fits".
+		up({ tickets: { [TRAVELER]: Math.max(0, x) }, ...(picked && !fits(rule, picked, x) ? { vehicleId: '' } : {}) });
+		touch('tickets');
+	};
+	const total = chosen ? vehicleTotal(rule, chosen, n, draft.optionId, day) : null;
+	return (
+		<>
+			<section className="sec-b" id="s-tickets" data-field="tickets">
+				<h2>{seat ? T.seatsT : T.travelersT}</h2>
+				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={label}>
+					<div className="tkr" data-k={TRAVELER}>
+						<span className="two"><b>{label}</b><small>{T.seatsSub}</small></span>
+						<span className="cnt">
+							<button type="button" className="cb" disabled={dis || n <= least} aria-label={T.fewerSeats} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={16} /></button>
+							<b className="num" aria-live="polite">{n}</b>
+							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.moreSeats} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={16} /></button>
+						</span>
+						<span className="tkp num">{total !== null ? money(total) : '—'}</span>
+					</div>
+				</div>
+				<h3 className="veh-h">{T.chooseVehicle}</h3>
+				<div className="vehs" role="radiogroup" aria-label={T.chooseVehicle}>
+					{rule.vehicles.map((v) => {
+						const ok = fits(rule, v, n);
+						const on = chosen?.id === v.id;
+						const t = vehicleTotal(rule, v, n, draft.optionId, day);
+						const from = cardFrom(rule, v, draft.optionId, day);
+						return (
+							<label key={v.id} className={`vcard${on ? ' on' : ''}${ok ? '' : ' dis'}`} title={ok ? undefined : T.vehicleTooSmall(n)}>
+								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || !ok}
+									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
+								<span className={`radio${on ? ' on' : ''}`} />
+								<span className="two grow">
+									<b className="ell" title={v.name}>{v.name}</b>
+									<small><Ic n="People" size={13} />{T.upToSeats(seatsOf(rule, v))}</small>
+								</span>
+								<span className="vc-p">
+									<span className="num">{seat && <small>{T.from} </small>}<b>{money(from)}</b> <small>{seat ? T.perSeat : T.perVehicle}</small></span>
+									<small id={`veh-${v.id}`} className={ok ? 'vc-t num' : 'vc-x'}>{ok && t !== null ? T.vehicleFor(money(t), count(n)) : T.vehicleTooSmall(n)}</small>
+								</span>
+							</label>
+						);
+					})}
+				</div>
+				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
+					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, most)}</small>}
+			</section>
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+		</>
+	);
+}
+
 /** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
  *  details, trust lines and one big button. */
 export function FormColumn(props: ColumnProps) {
@@ -347,7 +428,6 @@ export function FormColumn(props: ColumnProps) {
 	const dis = !!(locked || loading);
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const money = moneyFmt(product.currency);
-	const lead = leadType(product);
 	const [cal, setCal] = useState(false);
 	useEffect(() => { if (ui?.cal) setCal(true); }, [ui?.cal]);
 	const emailsMatch = !errors.email && !errors.email2 && draft.email2.trim() !== '' && draft.email2.trim().toLowerCase() === draft.email.trim().toLowerCase() && /@.+\./.test(draft.email);
@@ -432,7 +512,7 @@ export function FormColumn(props: ColumnProps) {
 			<Why brand={brand} product={product} settings={settings} helpWa={helpWa} className="phone-only" />
 			{cal && !loading && (
 				<CalendarModal value={draft.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
-					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(lead?.label ?? T.adult, product.currency)} />
+					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(leadLabel(product, draft.optionId), product.currency)} />
 			)}
 		</div>
 	);
@@ -448,7 +528,7 @@ function PriceDetails({ product, draft, day, pay }: { product: Product; draft: D
 	const off = est !== null && base !== null && base > est ? Math.round((base - est) * 100) / 100 : 0;
 	return (
 		<div className="pdet">
-			{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>× {l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 			{off > 0 && <div className="ln good"><span><Ic n="Verify" size={15} />{T.dayDiscount}</span><span className="num">−{money(off)}</span></div>}
 			<div className="tot big"><span>{pay ? T.totalPrice : T.estTotal}</span><b className="num">{off > 0 && base !== null && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
 			{pay && (
@@ -476,15 +556,21 @@ function TrustLines({ product, draft, pay }: { product: Product; draft: Draft; p
 /** The price lines (people, then the paid add-ons): the receipt and the price details of step 3. */
 function priceLines(product: Product, draft: Draft, day: DayAvailability | null) {
 	const money = moneyFmt(product.currency);
-	const lines = product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
-		const n = draft.tickets[p.code];
-		const u = unitPrice(product, draft.optionId, p.code, day);
-		return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : money(u), sum: u === null ? null : money(u * n) };
-	});
+	const rule = vehicleRule(draft, product);
+	const v = rule ? chosenVehicle(draft, product, day) : null;
+	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, one per range for STEPPED, "Travelers (Van)").
+	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
+		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
+			k: l.key, label: l.label, each: l.perVehicle ? T.travelersN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
+		: product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
+			const n = draft.tickets[p.code];
+			const u = unitPrice(product, draft.optionId, p.code, day);
+			return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : `× ${money(u)}`, sum: u === null ? null : money(u * n) };
+		});
 	if (lines.length) {
 		const z = pickupZone(pickupRule(draft, product), draft.pickup);
 		if (z) lines.push({ k: 'pickup', label: T.pickupPriceLine(z.place ?? T.pickupZoneKm(String(z.ringKm))), each: null, sum: z.price > 0 ? money(z.price) : T.free });
-		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? money(a.price) : null, sum: money(addOnAmount(a, draft)) });
+		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
 }
@@ -513,16 +599,16 @@ function pickupText(product: Product, draft: Draft): string {
 }
 
 /** When lines: option, time · length, people, pickup. */
-function WhenLines({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
+function WhenLines({ product, draft, short, day = null }: { product: Product; draft: Draft; short?: boolean; day?: DayAvailability | null }) {
 	const option = optionOf(draft, product);
 	const dur = duration(product, draft);
-	const people = peopleLine(draft, product);
+	const people = peopleLine(draft, product, day);
 	const n = ticketTotal(draft.tickets);
 	return (
 		<ul className="ilines">
 			{option && <li><Ic n="Map1" size={16} /><span className="ell" title={option.name}>{option.name}</span></li>}
 			<li><Ic n="Clock" size={16} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
-			<li><Ic n="People" size={16} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? T.ticketsN(n) : people) : T.noTickets}</span></li>
+			<li><Ic n="People" size={16} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={16} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 		</ul>
 	);
@@ -586,14 +672,14 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 			<aside className="sum" aria-label={T.summary}>
 				{!inSheet && <div className={`sum-img${product.imageUrl ? ' photo' : ''}`}><Photo product={product} /><b className="sum-n" title={product.name}>{product.name}</b></div>}
 				<div className="sum-b">
-					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} />
+					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} day={day} />
 						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={14} />{T.edit}</button>}
 					</div>
 					<FreeLine product={product} draft={draft} />
 					{lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={14} />{T.edit}</button></div>}
-							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>× {l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 						</div>
 					)}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
@@ -655,7 +741,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 			</div>
 			{cal && (
 				<CalendarModal value={tmp.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
-					onPick={(v) => { up({ date: v }); setCal(false); }} note={T.calNote(leadType(product)?.label ?? T.adult, product.currency)} />
+					onPick={(v) => { up({ date: v }); setCal(false); }} note={T.calNote(leadLabel(product, tmp.optionId), product.currency)} />
 			)}
 		</>
 	);

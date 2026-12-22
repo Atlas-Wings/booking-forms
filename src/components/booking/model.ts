@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { AddOn, BookingRequest, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets } from '../../lib/types';
+import type { AddOn, BookingRequest, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -20,6 +20,8 @@ export interface Draft {
 	addOns: string[];
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
+	/** byVehicle / bySeat options: the vehicle card the client picked ('' = the cheapest that fits). */
+	vehicleId: string;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
 export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
@@ -57,16 +59,19 @@ export function browserLanguage(langs: string[] = DEFAULT_SETTINGS.languages): s
 	return langs[0];
 }
 
-/** The starting tickets: each people type at its minimum; if that is 0 people, 1 of the first type. */
-export function startTickets(product: Product | null): Tickets {
+/** The starting tickets: each people type at its minimum; if that is 0 people, 1 of the first type.
+ *  A vehicle option (byVehicle / bySeat) starts at {"traveler": the product's minimum people, at least 1}. */
+export function startTickets(product: Product | null, optionId?: string): Tickets {
 	if (!product) return {};
+	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
+	if (o?.vehicles) return { [TRAVELER]: Math.max(1, product.capacity.minPeople) };
 	const t: Tickets = Object.fromEntries(product.peopleTypes.map((p) => [p.code, p.minCount]));
 	if (ticketTotal(t) === 0 && product.peopleTypes[0]) t[product.peopleTypes[0].code] = 1;
 	return t;
 }
 
 export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product | null = null): Draft => ({
-	date: '', optionId: product?.options[0]?.id ?? '', time: '', tickets: startTickets(product), // the first option is picked (v3: option cards)
+	date: '', optionId: product?.options[0]?.id ?? '', time: '', tickets: startTickets(product), vehicleId: '', // the first option is picked (v3: option cards)
 	fullName: '', phoneCountry: detectCountry(), phone: '', email: '', email2: '',
 	language: browserLanguage(s.languages),
 	addOns: [],
@@ -78,14 +83,16 @@ export const optionOf = (d: Draft, product: Product) => product.options.find((o)
 /** A saved draft may hold an app, a language, an option, a time or a people type that is no longer offered: reset those. */
 export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 	const option = product.options.find((o) => o.id === d.optionId) ?? product.options[0] ?? null;
-	const codes = product.peopleTypes.map((p) => p.code);
+	const codes = option?.vehicles ? [TRAVELER] : product.peopleTypes.map((p) => p.code);
 	const kept = Object.fromEntries(codes.map((c) => [c, Math.max(0, Math.floor(Number(d.tickets?.[c]) || 0))]));
+	const sameOption = !!option && d.optionId === option.id;
 	return {
 		...d,
 		language: s.languages.includes(d.language) ? d.language : browserLanguage(s.languages),
 		optionId: option?.id ?? '',
 		time: option && d.time && option.startTimes.includes(d.time) ? d.time : '',
-		tickets: ticketTotal(kept) ? kept : startTickets(product),
+		tickets: ticketTotal(kept) ? kept : startTickets(product, option?.id),
+		vehicleId: sameOption && option?.vehicles?.vehicles.some((v) => v.id === d.vehicleId) ? d.vehicleId : '',
 		addOns: (Array.isArray(d.addOns) ? d.addOns : []).filter((id) => product.addOns.some((a) => a.id === id && a.pricing !== 'included')),
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
@@ -126,10 +133,13 @@ export function sampleDraft(s: FormSettings, product: Product): Draft {
 	d.setDate(d.getDate() + 10);
 	if (d.getDay() === 1) d.setDate(d.getDate() + 1); // the mock closes Mondays: keep the sample date open
 	const option = product.options[0];
-	const t = startTickets(product);
+	const t = startTickets(product, option.id);
 	const codes = product.peopleTypes.map((p) => p.code);
-	if (codes.includes('adult')) t.adult = 2;
-	if (codes.includes('child')) t.child = 1;
+	if (option.vehicles) t[TRAVELER] = 6;
+	else {
+		if (codes.includes('adult')) t.adult = 2;
+		if (codes.includes('child')) t.child = 1;
+	}
 	return {
 		...emptyDraft(s, product), date: toKey(d), optionId: option.id, time: option.startTimes[Math.min(1, option.startTimes.length - 1)], tickets: t,
 		fullName: 'Emma Johansson-Whitfield', phoneCountry: 'GB', phone: '7911 123456',
@@ -189,7 +199,13 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	const z = pickupZone(pickupRule(d, product), d.pickup);
 	if (z) sum += z.price;
 	for (const a of chosenAddOns(d, product)) sum += addOnAmount(a, d);
-	for (const p of product.peopleTypes) {
+	const rule = vehicleRule(d, product);
+	if (rule) {
+		const v = chosenVehicle(d, product, day);
+		const t = v ? vehicleTotal(rule, v, seatCount(d), d.optionId, day) : null;
+		if (t === null) return null;
+		sum += t;
+	} else for (const p of product.peopleTypes) {
 		const n = d.tickets[p.code] ?? 0;
 		if (!n) continue;
 		const u = unitPrice(product, d.optionId, p.code, day);
@@ -224,7 +240,14 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (z === null) e.pickup = T.errPickupOut;
 		else if ((d.pickup?.address ?? '').trim().length > 200) e.pickup = T.errPickupLong;
 	}
-	if (ticketTotal(d.tickets) < 1) e.tickets = T.errTickets;
+	const vr = option?.vehicles ?? null;
+	if (vr) {
+		const n = seatCount(d);
+		if (n < 1) e.tickets = T.errTickets;
+		else if (n < product.capacity.minPeople) e.tickets = T.errPeopleMin(product.capacity.minPeople);
+		else if (n > maxSeats(product, s)) e.tickets = T.errTicketsMax;
+		else if (!vr.vehicles.some((v) => fits(vr, v, n))) e.tickets = T.errNoVehicle;
+	} else if (ticketTotal(d.tickets) < 1) e.tickets = T.errTickets;
 	else if (under) e.tickets = T.errTypeMin(under.minCount, under.label);
 	else if (over) e.tickets = T.errTypeMax(over.maxCount, over.label);
 	else if (seats < product.capacity.minPeople) e.tickets = T.errPeopleMin(product.capacity.minPeople);
@@ -240,8 +263,10 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 }
 
 /** The POST body. It never carries a price: the server calculates it. */
-export function buildRequest(d: Draft, product: Product, brandId: string, channel: Channel, anti: { website: string; startedAt: string }, productName: string | null): BookingRequest {
+export function buildRequest(d: Draft, product: Product, brandId: string, channel: Channel, anti: { website: string; startedAt: string }, productName: string | null,
+	day: DayAvailability | null = null): BookingRequest {
 	const e164 = toE164(d.phoneCountry, d.phone) ?? '';
+	const vehicle = vehicleRule(d, product) ? chosenVehicle(d, product, day) : null;
 	return {
 		productRef: product.id,
 		...(productName ? { productName } : {}),
@@ -250,7 +275,9 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		channel,
 		date: d.date,
 		time: d.time,
-		tickets: Object.fromEntries(product.peopleTypes.map((p) => [p.code, d.tickets[p.code] ?? 0])),
+		// A vehicle option: {"traveler": N} and the vehicle card shown as chosen (the cheapest that fits, or the client's pick).
+		tickets: vehicleRule(d, product) ? { [TRAVELER]: seatCount(d) } : Object.fromEntries(product.peopleTypes.map((p) => [p.code, d.tickets[p.code] ?? 0])),
+		...(vehicle ? { vehicleClassId: vehicle.id } : {}),
 		fullName: d.fullName.trim(),
 		phone: { country: d.phoneCountry, e164 },
 		email: d.email.trim(),
@@ -309,6 +336,13 @@ export function leadType(product: Product) {
 /** The lead price of a day for an option (the day price), and whether it is lower than the product price. */
 export function dayLead(product: Product, optionId: string, day: DayAvailability | null | undefined): { price: number | null; low: boolean; high: boolean } {
 	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
+	if (o?.vehicles) {
+		// The cheapest card that day: for bySeat the day map's "<vehicleClassId>" = its cheapest seat price that day.
+		const vs = o.vehicles.vehicles;
+		const base = Math.min(...vs.map((v) => v.price));
+		const price = day ? Math.min(...vs.map((v) => day.prices?.[o.id]?.[v.id] ?? v.price)) : base;
+		return { price, low: price < base, high: price > base };
+	}
 	const code = leadType(product)?.code;
 	if (!o || !code) return { price: day?.priceFrom ?? null, low: false, high: false };
 	const base = o.prices[code] ?? null;
@@ -325,4 +359,74 @@ export function freeUntil(d: Draft, product: Product): string | null {
 	at.setTime(at.getTime() - h * 3600_000);
 	const mon = new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(at);
 	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+// ---------------------------------------------------------------- byVehicle / bySeat (batch 13)
+
+/** The people code of a vehicle option: tickets {"traveler": N}. */
+export const TRAVELER = 'traveler';
+export const vehicleRule = (d: Draft, product: Product): VehicleRule | null => optionOf(d, product)?.vehicles ?? null;
+export const seatCount = (d: Draft) => Math.max(0, Math.floor(Number(d.tickets[TRAVELER]) || 0));
+/** The seats a card holds: bySeat = its last range's end, byVehicle = the class capacity. */
+export const seatsOf = (rule: VehicleRule, v: VehicleCard) => (rule.mode === 'bySeat' ? v.ranges[v.ranges.length - 1]?.to ?? 0 : v.maxPeople);
+export const fits = (rule: VehicleRule, v: VehicleCard, n: number) => n >= 1 && n <= seatsOf(rule, v);
+/** The price unit shown on option cards and the calendar: "Seat", "Vehicle", else the lead people type ("Adult"). */
+export const leadLabel = (product: Product, optionId: string) => {
+	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
+	return o?.vehicles ? (o.vehicles.mode === 'bySeat' ? T.seatPrice : T.vehiclePrice) : leadType(product)?.label ?? T.adult;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+/** One price line, like the server's price.people[] (code "traveler"). */
+export interface VehicleLine { key: string; label: string; count: number; unit: number; amount: number; perVehicle: boolean }
+
+/** The price lines of N seats in a card, like the server (BookingPricing), with the day prices of availability
+ *  (bySeat: "<vehicleClassId>:<from>" per range; byVehicle: "<vehicleClassId>"), else the product prices.
+ *  ALL_SEATS: one line "Seats (Van)", N × the price of the range holding N. STEPPED: one line per range used,
+ *  "Seats 1–4 (Van)" 4 × €15 + "Seats 5–6 (Van)" 2 × €12. byVehicle: "Travelers (Van)", the vehicle price once.
+ *  null = the card can't hold N. */
+export function vehicleLines(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): VehicleLine[] | null {
+	if (!fits(rule, v, n)) return null;
+	const dayMap = day?.prices?.[optionId];
+	if (rule.mode === 'byVehicle') {
+		const unit = round2(dayMap?.[v.id] ?? v.price);
+		return [{ key: v.id, label: T.lineTravelers(v.name), count: n, unit, amount: unit, perVehicle: true }];
+	}
+	const unitOf = (from: number, base: number) => round2(dayMap?.[`${v.id}:${from}`] ?? base);
+	if (rule.seatRule === 'STEPPED') {
+		return v.ranges.filter((r) => r.from <= n).map((r) => {
+			const count = Math.min(n, r.to) - r.from + 1, unit = unitOf(r.from, r.price);
+			return { key: `${v.id}:${r.from}`, label: T.lineSeatsRange(r.from, Math.min(n, r.to), v.name), count, unit, amount: round2(unit * count), perVehicle: false };
+		});
+	}
+	const r = v.ranges.find((x) => n >= x.from && n <= x.to)!;
+	const unit = unitOf(r.from, r.price);
+	return [{ key: `${v.id}:${r.from}`, label: T.lineSeats(v.name), count: n, unit, amount: round2(unit * n), perVehicle: false }];
+}
+export function vehicleTotal(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): number | null {
+	const lines = vehicleLines(rule, v, n, optionId, day);
+	return lines ? round2(lines.reduce((s, l) => s + l.amount, 0)) : null;
+}
+/** The card with the lowest total for N that fits (the server's pick when no vehicle is sent); ties: the list order. */
+export function bestVehicle(rule: VehicleRule, n: number, optionId: string, day: DayAvailability | null): VehicleCard | null {
+	let best: VehicleCard | null = null, bestTotal = Infinity;
+	for (const v of rule.vehicles) {
+		const t = vehicleTotal(rule, v, n, optionId, day);
+		if (t !== null && t < bestTotal) { best = v; bestTotal = t; }
+	}
+	return best;
+}
+/** The card shown as chosen: the client's pick if it still holds N, else the cheapest that fits. */
+export function chosenVehicle(d: Draft, product: Product, day: DayAvailability | null): VehicleCard | null {
+	const rule = vehicleRule(d, product);
+	if (!rule) return null;
+	const n = seatCount(d);
+	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
+	return picked && fits(rule, picked, n) ? picked : bestVehicle(rule, n, d.optionId, day);
+}
+/** A card's "from" price that day: its cheapest seat price (bySeat) or its vehicle price (byVehicle). */
+export function cardFrom(rule: VehicleRule, v: VehicleCard, optionId: string, day: DayAvailability | null): number {
+	const dayMap = day?.prices?.[optionId];
+	if (rule.mode === 'byVehicle') return dayMap?.[v.id] ?? v.price;
+	return Math.min(...v.ranges.map((r) => dayMap?.[`${v.id}:${r.from}`] ?? r.price));
 }

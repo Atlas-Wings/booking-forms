@@ -496,3 +496,23 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .sec-b.has-err .pk-map { border-color: var(--bad); }
 #s-pickup .note { margin-top: .625rem; }
 @media (max-width: 767px) { .pk-map { height: 15rem; } }
+
+/* byVehicle / bySeat (batch 13): "Seats: N", then the vehicle cards (cheapest first; too small = disabled) */
+.veh-h { margin: 1.5rem 0 .75rem; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+.vehs { display: flex; flex-direction: column; gap: .625rem; }
+.vcard { display: flex; align-items: center; gap: .875rem; padding: .875rem 1.125rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; cursor: pointer; }
+.vcard:hover:not(.dis):not(.on) { border-color: #c9c9cf; }
+.vcard.on { border: 1.5px solid var(--brand); background: var(--brand-soft); }
+.vcard:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.vcard b { font-size: 1rem; color: var(--ink); font-weight: 600; }
+.vcard .two small { display: inline-flex; align-items: center; gap: .3125rem; font-size: .8125rem; color: var(--muted); }
+.vc-p { display: flex; flex-direction: column; align-items: flex-end; gap: .125rem; text-align: right; flex: none; }
+.vc-p small { font-size: .8125rem; color: var(--muted); } .vc-p b { font-size: 1.0625rem; }
+.vc-t { color: var(--ink) !important; font-weight: 600; }
+.vc-x { color: var(--bad) !important; }
+.vcard.dis { cursor: not-allowed; background: var(--line-2); } .vcard.dis b { color: var(--faint); } .vcard.dis .radio { background: var(--line-2); }
+.loadf .vcard { background: var(--sk) !important; border-color: transparent !important; }
+@media (max-width: 767px) {
+	.vcard { padding: .75rem .875rem; gap: .625rem; }
+	.vc-p b { font-size: 1rem; }
+}
