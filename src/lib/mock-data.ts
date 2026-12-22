@@ -23,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, SendError } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -149,7 +149,7 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	const product = productId ? PRODUCTS[productId.toLowerCase()] : undefined;
 	if (!product) return { status: 'noProduct', brand }; // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
-	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, publishableKey: null, mode: 'test' } };
+	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
 	const payment: PaymentRule | null = pay === 'none' ? null : product.id === 'prd_ourika' ? { depositType: 'percent', depositValue: 30, allowFullPayment: true } : { depositType: 'fixed', depositValue: 10, allowFullPayment: false };
 	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl, payment }, settings } };
@@ -256,3 +256,30 @@ export async function mockCancelPayment(_reference: string, _token: string): Pro
 	return true;
 }
 
+
+// ---- Batch 16: spot holds (the server keeps them; here in memory). Dev switches:
+//   ?mock_hold=short (2:10 left), =ending (3 s left: "Your time ran out"), =notenough (2 left), =full, =toomany.
+const mockHolds = new Map<string, { expiresAt: number; released: boolean }>();
+export async function mockCreateHold(body: HoldBody): Promise<Hold> {
+	await wait(450);
+	const m = mockValue('mock_hold');
+	if (m === 'notenough') throw { kind: 'notEnough', seatsLeft: 2 } satisfies HoldError;
+	if (m === 'full') throw { kind: 'full' } satisfies HoldError;
+	if (m === 'toomany') throw { kind: 'tooMany' } satisfies HoldError;
+	if (body.replaceToken) mockReleaseHold(body.replaceToken);
+	const mins = 15;
+	const left = m === 'short' && !body.replaceToken ? 130_000 : m === 'ending' && !body.replaceToken ? 3_000 : mins * 60_000;
+	const token = `hold_${Math.random().toString(36).slice(2, 12)}`;
+	mockHolds.set(token, { expiresAt: Date.now() + left, released: false });
+	return { token, expiresAt: new Date(Date.now() + left).toISOString(), serverNow: new Date().toISOString(), holdMinutes: mins, seatsLeft: 6 };
+}
+export async function mockGetHold(token: string): Promise<{ status: string; expiresAt: string; serverNow: string }> {
+	await wait(250);
+	const h = mockHolds.get(token);
+	const status = !h ? 'EXPIRED' : h.released ? 'RELEASED' : h.expiresAt <= Date.now() ? 'EXPIRED' : 'ACTIVE';
+	return { status, expiresAt: new Date(h?.expiresAt ?? Date.now()).toISOString(), serverNow: new Date().toISOString() };
+}
+export function mockReleaseHold(token: string): void {
+	const h = mockHolds.get(token);
+	if (h) h.released = true;
+}

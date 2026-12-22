@@ -703,3 +703,29 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 :is(.calm, .sheet, .edit-sheet, .edit-b, .pop-t, .ccl-list, .pk-sugs)::-webkit-scrollbar-track { margin-block: 5.5px; }
 @supports not (-moz-appearance: none) { * { scrollbar-width: auto !important; scrollbar-color: auto !important; } }
 @supports (-moz-appearance: none) { * { scrollbar-width: thin; scrollbar-color: var(--aw-scroll-thumb) transparent; } }
+
+/* Batch 16: the spot hold. A pink bar above the receipt (desktop) or at the top of the last step (phone):
+   ⏱ "Holding your spot for 15:00 minutes" and an (i) with "How the hold works" (a small dark popover like the back
+   office's calendar legend). A new hold (after a change) flashes once; time ran out / not enough spots turn it red. */
+.hold { position: relative; display: flex; align-items: center; gap: 9px; padding: 9px 7px 9px 12.5px; border: 1px solid #f6c3d5; border-radius: 11px; background: #fdebf2; color: #8f1747; font-size: 13px; line-height: 1.35; }
+.hold-i { flex: none; display: grid; place-items: center; color: #c2185b; }
+.hold-t { min-width: 0; } .hold-t b { font-weight: 700; color: #7a0f3a; } .hold-t b.num { font-size: 14px; }
+.hold-low .hold-t b.num { color: var(--bad); }
+.hold-new { animation: hold-flash 1.1s ease-out 1; }
+@keyframes hold-flash { 0% { background: #f9b8d0; border-color: #e8789f; box-shadow: 0 0 0 3.5px rgb(232 120 159 / .35); } 100% { background: #fdebf2; border-color: #f6c3d5; box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .hold-new { animation: none; border-color: #e8789f; } }
+.hold-x { align-items: flex-start; padding: 11px 11px 11px 12.5px; border-color: #f3b4b4; background: var(--bad-soft); color: var(--text); }
+.hold-x .hold-i { color: var(--bad); margin-top: 1px; } .hold-x b { color: var(--bad); font-size: 13.5px; } .hold-x small { font-size: 12px; color: var(--text); }
+.hold-again { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5.5px; height: 34px; padding: 0 12.5px; border: 1px solid var(--bad); border-radius: 9px; background: #fff; color: var(--bad); font-size: 13px; font-weight: 700; cursor: pointer; }
+.hold-again:hover { background: var(--bad); color: #fff; }
+.hold-info { position: relative; flex: none; }
+.hold-btn { display: grid; place-items: center; width: 31px; height: 31px; border: 0; border-radius: 7px; background: none; color: #c2185b; cursor: pointer; }
+.hold-btn:hover, .hold-btn[aria-expanded="true"] { background: #f9d3e1; }
+.hold-pop { position: absolute; z-index: 45; top: calc(100% + 7px); right: -6px; width: 270px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 9px; padding: 12.5px 14.5px 14.5px; border-radius: 11px; background: #1d1d1f; color: #f4f4f5; box-shadow: 0 14.5px 36px -11px rgba(0, 0, 0, .55); }
+.hold-pop-h { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 2px; }
+.hold-row { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; line-height: 1.4; }
+.hold-row i { flex: none; display: grid; place-items: center; width: 22px; height: 17px; color: #f7a1c2; font-style: normal; }
+.side > .hold { margin-bottom: -3.5px; }
+.hold-ph { margin-top: 14.5px; }
+/* phone-only sets display: revert (block): the bar stays a row */
+@media (max-width: 767px) { .hold { font-size: 12.5px; } .hold.phone-only { display: flex !important; } .hold-pop { right: -4px; } }

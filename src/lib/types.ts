@@ -173,7 +173,9 @@ export interface FormSettings {
 	/** Batch 11: online payment (Stripe) on and set up on the server. Left out = "Send request", as before. */
 	/** Batch 14 (design/batch-14/onpage-payment-contract.md): `publishableKey` (pk_…) to pay on the page with Stripe's
 	 *  Payment Element, and Stripe's `mode`. No key: the old way (Stripe's own page). */
-	payment?: { available: boolean; timeToPayMinutes: number; publishableKey?: string | null; mode?: 'test' | 'live' | null } | null;
+	/** Batch 16: holdMinutes = the spot hold on the last step (5..60, default 15); on the booking form it is the time
+	 *  to pay (timeToPayMinutes stays for the transfer form). */
+	payment?: { available: boolean; timeToPayMinutes: number; holdMinutes?: number; publishableKey?: string | null; mode?: 'test' | 'live' | null } | null;
 }
 
 /** GET /api/public/form?product=…&brand=… */
@@ -243,6 +245,8 @@ export interface BookingRequest {
 	vehicleClassId?: string;
 	/** Sync with the back office (22 Dec): true = add the option's guide (its price per booking). */
 	guide?: boolean;
+	/** Batch 16: the spot hold this booking turns into (POST /api/public/holds). */
+	holdToken?: string;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
 	dropoff?: PickupChoice;
 }
@@ -268,3 +272,10 @@ export type LoadResult =
 	| { status: 'inactive' } // unknown or inactive brand
 	| { status: 'noProduct'; brand: Brand } // missing, unknown or inactive product
 	| { status: 'error' };
+
+/** Batch 16 (design/batch-16/spot-hold-contract.md): a spot hold on the last step. */
+export interface HoldBody { productId: string; optionId: string; date: string; time?: string; tickets: Record<string, number>; replaceToken?: string }
+/** 201 of POST /api/public/holds. `serverNow` gives the clock offset (the countdown never trusts the device clock). */
+export interface Hold { token: string; expiresAt: string; serverNow: string; holdMinutes: number; seatsLeft: number | null }
+/** Why a hold was not made: 409 not_enough (seatsLeft) / full, 429 too_many_holds, or no answer. */
+export type HoldError = { kind: 'notEnough'; seatsLeft: number } | { kind: 'full' } | { kind: 'tooMany' } | { kind: 'failed' };

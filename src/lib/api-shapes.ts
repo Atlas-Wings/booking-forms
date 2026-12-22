@@ -15,10 +15,10 @@ export interface ServerForm {
 		tickets?: { maxPerBooking?: number; infantsCountTowardMax?: boolean };
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
-		payment?: { available?: boolean; timeToPayMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
+		payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
 	};
 	/** Batch 11: the contract calls it `settings.payment`; read from either place. */
-	settings?: { payment?: { available?: boolean; timeToPayMinutes?: number; publishableKey?: string | null; mode?: string | null } | null };
+	settings?: { payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null };
 	product?: {
 		ref?: string | null;
 		name?: string | null;
@@ -277,7 +277,7 @@ export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | n
 	// Batch 14: a Stripe publishable key (only pk_…: never anything else) means "pay on this page".
 	const pk = /^pk_(test|live)_[A-Za-z0-9]{10,}$/.test(str(sp?.publishableKey)) ? str(sp?.publishableKey) : null;
 	settings.payment = sp && sp.available === true
-		? { available: true, timeToPayMinutes: num(sp.timeToPayMinutes, 30, 1, 1440), publishableKey: pk, mode: sp.mode === 'test' || sp.mode === 'live' ? sp.mode : pk?.startsWith('pk_test_') ? 'test' : pk ? 'live' : null }
+		? { available: true, timeToPayMinutes: num(sp.timeToPayMinutes, 30, 1, 1440), holdMinutes: Math.round(num(sp.holdMinutes, 15, 5, 60)), publishableKey: pk, mode: sp.mode === 'test' || sp.mode === 'live' ? sp.mode : pk?.startsWith('pk_test_') ? 'test' : pk ? 'live' : null }
 		: null;
 	const pr = (r.product as { payment?: { depositType?: string; depositValue?: number | null; allowFullPayment?: boolean } | null } | undefined)?.payment;
 	product.payment = pr && (pr.depositType === 'fixed' || pr.depositType === 'percent') ? { depositType: pr.depositType, depositValue: money(pr.depositValue), allowFullPayment: pr.allowFullPayment === true } : null;

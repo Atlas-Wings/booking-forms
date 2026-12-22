@@ -6,8 +6,8 @@
 // shapes only touches that file. Errors: { error, message, ...extra }.
 import { T } from '../config/copy';
 import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
-import { mockCancelPayment, mockGetAvailability, mockGetForm, mockPaymentStatus, mockSendRequest } from './mock-data';
-import type { BookingRequest, BookingResult, Brand, Checkout, LoadResult, MonthAvailability, PaymentState, SendError } from './types';
+import { mockCancelPayment, mockCreateHold, mockGetAvailability, mockGetForm, mockGetHold, mockPaymentStatus, mockReleaseHold, mockSendRequest } from './mock-data';
+import type { BookingRequest, BookingResult, Brand, Checkout, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentState, SendError } from './types';
 
 /**
  * The real back office by default. Local dev can use the mock with PUBLIC_USE_MOCK=true
@@ -122,6 +122,49 @@ export async function sendRequest(req: BookingRequest, idempotencyKey: string): 
 	}
 	throw { kind: 'failed' } satisfies SendError;
 }
+
+/** Batch 16: hold the spots on the last step (POST /api/public/holds?brand=…). `replaceToken` = the old hold, freed in
+ *  the same go. Resolves with the hold, or throws a HoldError. */
+export async function createHold(brandId: string, body: HoldBody): Promise<Hold> {
+	if (USE_MOCK) return mockCreateHold(body);
+	let res: Response;
+	try {
+		res = await call(`/api/public/holds?brand=${encodeURIComponent(brandId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	} catch {
+		throw { kind: 'failed' } satisfies HoldError;
+	}
+	const b = await body0(res);
+	if (res.status === 201 || res.ok) {
+		const token = typeof b?.token === 'string' ? b.token : '';
+		const exp = typeof b?.expiresAt === 'string' ? b.expiresAt : '';
+		if (!token || !Number.isFinite(Date.parse(exp))) throw { kind: 'failed' } satisfies HoldError;
+		const now = typeof b?.serverNow === 'string' && Number.isFinite(Date.parse(b.serverNow)) ? b.serverNow : new Date().toISOString();
+		const mins = typeof b?.holdMinutes === 'number' && b.holdMinutes > 0 ? b.holdMinutes : 15;
+		return { token, expiresAt: exp, serverNow: now, holdMinutes: mins, seatsLeft: typeof b?.seatsLeft === 'number' ? b.seatsLeft : null };
+	}
+	const code = String(b?.error ?? '');
+	if (res.status === 409 && code === 'not_enough') throw { kind: 'notEnough', seatsLeft: Math.max(0, Number(b?.seatsLeft) || 0) } satisfies HoldError;
+	if (res.status === 409 && code === 'full') throw { kind: 'full' } satisfies HoldError;
+	if (res.status === 429) throw { kind: 'tooMany' } satisfies HoldError;
+	throw { kind: 'failed' } satisfies HoldError;
+}
+/** Batch 16: a hold's status (when the countdown reaches 0). Throws on any failure. */
+export async function getHold(token: string): Promise<{ status: string; expiresAt: string; serverNow: string }> {
+	if (USE_MOCK) return mockGetHold(token);
+	const res = await call(`/api/public/holds/${encodeURIComponent(token)}`);
+	const b = await body0(res);
+	if (!res.ok || !b) throw new Error(`hold ${res.status}`);
+	return { status: String(b.status ?? ''), expiresAt: String(b.expiresAt ?? ''), serverNow: String(b.serverNow ?? new Date().toISOString()) };
+}
+/** Batch 16: free a hold (leaving the page: sendBeacon, so it still goes out while the page closes). */
+export function releaseHold(token: string): void {
+	if (USE_MOCK) { mockReleaseHold(token); return; }
+	const url = `${API}/api/public/holds/${encodeURIComponent(token)}/release`;
+	try {
+		if (!navigator.sendBeacon?.(url)) void fetch(url, { method: 'POST', credentials: 'omit', keepalive: true });
+	} catch { /* the hold ends on its own */ }
+}
+const body0 = (res: Response) => res.json().catch(() => null) as Promise<Record<string, unknown> | null>;
 
 /** Batch 11: the booking's status, for the "Booked" page (waits for Stripe's webhook). Throws on any failure. */
 export async function getPaymentStatus(reference: string): Promise<PaymentState> {

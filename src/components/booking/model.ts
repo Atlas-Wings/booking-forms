@@ -401,6 +401,11 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	return e;
 }
 
+/** The tickets as the server takes them (the booking request and the spot hold): a vehicle option {"traveler": N},
+ *  else each of the option's rows. */
+export const requestTickets = (d: Draft, product: Product): Tickets =>
+	vehicleRule(d, product) ? { [TRAVELER]: seatCount(d) } : Object.fromEntries(typesOf(product, d.optionId).map((p) => [p.code, d.tickets[p.code] ?? 0]));
+
 /** The POST body. It never carries a price: the server calculates it. */
 export function buildRequest(d: Draft, product: Product, brandId: string, channel: Channel, anti: { website: string; startedAt: string }, productName: string | null,
 	day: DayAvailability | null = null): BookingRequest {
@@ -416,7 +421,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		// Open hours: no time (the server takes none).
 		...(isOpenHours(optionOf(d, product)) ? {} : { time: d.time }),
 		// A vehicle option: {"traveler": N} and the vehicle card shown as chosen (the cheapest that fits, or the client's pick).
-		tickets: vehicleRule(d, product) ? { [TRAVELER]: seatCount(d) } : Object.fromEntries(typesOf(product, d.optionId).map((p) => [p.code, d.tickets[p.code] ?? 0])),
+		tickets: requestTickets(d, product),
 		...(vehicle ? { vehicleClassId: vehicle.id } : {}),
 		fullName: d.fullName.trim(),
 		phone: { country: d.phoneCountry, e164 },

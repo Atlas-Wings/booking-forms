@@ -7,6 +7,9 @@ import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
 import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
+import type { HoldBody } from '../../lib/types';
+import { HoldBar } from './HoldBar';
+import { useHold } from './useHold';
 import { minor, type CardPay } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
@@ -15,7 +18,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, optionDay, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -276,13 +279,23 @@ export default function BookingApp() {
 	// Batch 11: what the client pays online now (null = "Send request").
 	const pn = settings && product && !done ? payNow(draft, product, day, settings) : null;
 	const pay: PayInfo | null = pn && settings?.payment
-		? (() => { const c: PayChoice = pn.fullOk && choice === 'full' ? 'full' : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.timeToPayMinutes, currency: product?.currency ?? 'EUR' }; })()
+		? (() => { const c: PayChoice = pn.fullOk && choice === 'full' ? 'full' : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.holdMinutes ?? 15, currency: product?.currency ?? 'EUR' }; })()
 		: null;
+
+	// Batch 16: the spot hold, on the last step when the client pays online here (the hold is the time to pay).
+	// Only once steps 1-2 are right (a hold of a wrong choice would fail); any change of them makes a new hold.
+	const holdBody: HoldBody | null = product && draft.optionId && draft.date
+		? { productId: product.id, optionId: draft.optionId, date: draft.date, ...(isOpenHours(optionOf(draft, product)) ? {} : { time: draft.time }), tickets: requestTickets(draft, product) }
+		: null;
+	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
+	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
+	// Pay waits for an active hold (online payment only; "Send request" has no hold).
+	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
 
 	const send = async () => {
 		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
 		// a second button in the same moment can't get through before React shows the button as locked.
-		if (!settings || !product || sending || inFlight.current) return;
+		if (!settings || !product || sending || inFlight.current || payBlocked) return;
 		setSubmitted(true);
 		if (Object.keys(allErrors).length) {
 			const first = FIELD_ORDER.find((k) => allErrors[k]);
@@ -304,7 +317,7 @@ export default function BookingApp() {
 				const msg = cardRef.current ? await cardRef.current.check() : T.cardNotReady;
 				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
 			}
-			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null };
+			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null, ...(pay && hold.token ? { holdToken: hold.token } : {}) };
 			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
 			const sig = JSON.stringify(req);
 			if (attemptKey.current?.sig !== sig) attemptKey.current = { sig, key: newKey() };
@@ -314,6 +327,7 @@ export default function BookingApp() {
 				? { reference: h.reference, payment: { checkoutUrl: '', clientSecret: h.clientSecret, amount: h.amount, currency: product.currency, choice: req.payment ?? 'deposit', expiresAt: '' } }
 				: await sendRequest(req, attemptKey.current.key);
 			held.current = null;
+			hold.done(); // the booking now has the spots (never released on leaving)
 			if (res.payment?.clientSecret && cardRef.current) {
 				// Pay here (owner, 22 Dec). The way back (3-D Secure at the bank, or after paying) is this page with
 				// ?paid=REF: the "Booked" page, which waits for the payment status, like the way back from Stripe's page.
@@ -497,19 +511,21 @@ export default function BookingApp() {
 					<main className="wrap">
 						<div className="col">
 							{stepNo === 1 && <ProductHeader product={p} loading={loading} />}
+							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="phone-only hold-ph" />}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
-								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2}
+								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test' } : null} />
 						</div>
 						<div className="side">
-							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay}
+							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="desk-only" />}
+							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2} />
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} stepNo={stepNo} onNext={next} onEdit={setEditing} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

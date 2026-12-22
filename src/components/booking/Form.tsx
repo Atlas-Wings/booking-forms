@@ -157,6 +157,8 @@ export interface ColumnProps {
 	stepNo: StepNo; onNext: () => void; onBack: () => void;
 	/** Owner, 22 Dec: step 2 has nothing to choose (no pickup, drop-off or paid add-on): Next goes 1 → 3, Back 3 → 1. */
 	skip2?: boolean;
+	/** Batch 16: Pay waits for an active spot hold. */
+	blocked?: boolean;
 }
 
 /** The fields of step 1 (date, option and time, then the tickets): on the page, and in the receipt's "Edit" sheet. */
@@ -531,7 +533,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 /** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
  *  details, trust lines and one big button. */
 export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card, skip2 } = props;
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card, skip2, blocked } = props;
 	const dis = !!(locked || loading);
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const money = moneyFmt(product.currency);
@@ -605,7 +607,7 @@ export function FormColumn(props: ColumnProps) {
 							<TrustLines product={product} draft={draft} pay={!!pay} />
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
-							<SendButton sending={sending} disabled={loading} onSend={onSend} className="w big desk-only" pay={pay} />
+							<SendButton sending={sending} disabled={loading || blocked} onSend={onSend} className="w big desk-only" pay={pay} />
 							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={13.5} />{skip2 ? T.backTo1 : T.backTo2}</button>
 						</section>
 					</>
@@ -809,9 +811,9 @@ function AddOns({ draft, product, disabled, onToggle, onGuide }: { draft: Draft;
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2 }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
-	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean;
+	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -837,7 +839,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
-					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
+					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>
@@ -935,8 +937,8 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, stepNo = 3, onNext, onEdit }: {
-	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null;
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit }: {
+	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 }) {
 	const [sheet, setSheet] = useState(false);
@@ -956,7 +958,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
 				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>
-					: <SendButton sending={sending} disabled={loading} onSend={onSend} short pay={pay} />}
+					: <SendButton sending={sending} disabled={loading || blocked} onSend={onSend} short pay={pay} />}
 			</div>
 			{sheet && (
 				<>
