@@ -92,12 +92,13 @@ html { scroll-behavior: smooth; }
 .dchip.on { border: 1.5px solid var(--brand); background: var(--brand-soft); } .dchip.on small, .dchip.on b, .dchip.on .dp { color: var(--brand-d); }
 .dchip.dis { cursor: not-allowed; background: var(--line-2); } .dchip.dis b, .dchip.dis small { color: var(--faint); }
 .dchip.wait { cursor: progress; } .dchip.wait .dp { color: var(--faint); }
-/* Owner, 22 Dec: the darker teal (its text colour) for the border, the icon and the chevron too; a slightly
-   stronger fill, so the tile still stands out from the white date chips. */
-.dchip.more { flex: 0 0 93.5px; gap: 5.5px; border: 1.5px solid var(--brand-d); background: #dcefe9; color: var(--brand-d); }
-.dchip.more svg { color: var(--brand-d); } .dchip.more b { display: block; white-space: normal; font-size: 11.5px; color: var(--brand-d); line-height: 1.2; text-align: center; }
+/* Owner, 22 Dec (2nd pass): clearly not a date: a SOLID dark teal tile (--brand-d) with a white icon, text and
+   chevron; a little darker on hover. Same size as the date chips. */
+.dchip.more { flex: 0 0 93.5px; gap: 5.5px; border: 1.5px solid var(--brand-d); background: var(--brand-d); color: #fff; }
+.dchip.more svg { color: #fff; } .dchip.more b { display: block; white-space: normal; font-size: 11.5px; color: #fff; line-height: 1.2; text-align: center; }
 .dchip.more b svg { display: inline; vertical-align: -1px; margin-left: 2px; }
-.dchip.more:hover:not(:disabled) { border-color: #00513f; background: #cfe8e0; }
+.dchip.more:hover:not(:disabled) { border-color: #00513f; background: #00513f; }
+.dchip.more:focus-visible { outline: 2px solid var(--brand-d); outline-offset: 2px; }
 .sec-b.has-err .dchip:not(.dis):not(.more) { border-color: var(--bad); }
 
 /* times */
