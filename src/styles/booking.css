@@ -671,3 +671,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 /* Batch 15: travelers price ranges: the next range's price under the count ("From 3 tickets: €90 each"). */
 .range-h { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; padding: 9px 12.5px; border-radius: 11px; background: var(--good-soft); color: var(--good); font-size: 12.5px; font-weight: 600; }
 .range-h svg { flex: none; }
+
+/* Sync with the back office (22 Dec): the option's seats left that day, when few. */
+.seats-left { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; padding: 9px 12.5px; border-radius: 11px; background: #fff4e5; color: var(--warn); font-size: 12.5px; font-weight: 600; }
+.seats-left svg { flex: none; }

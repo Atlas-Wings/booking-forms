@@ -26,7 +26,9 @@ export type DayLookup = (d: Date) => DayInfo;
 
 /** Builds the day lookup used by the date strip and the calendar. `lead` gives the shown price of an open day. */
 export function useDayLookup(settings: FormSettings, months: Record<string, MonthState>, now: Date,
-	lead: (day: DayAvailability) => { price: number | null; low: boolean; high?: boolean }): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
+	lead: (day: DayAvailability) => { price: number | null; low: boolean; high?: boolean },
+	/** Sync with the back office (22 Dec): the chosen option's status that day; no option = the day's own. */
+	statusOf: (day: DayAvailability) => DayAvailability['status'] = (day) => day.status): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
 	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths, now), [settings, now]);
 	const look: DayLookup = (d) => {
 		const key = toKey(d);
@@ -35,8 +37,9 @@ export function useDayLookup(settings: FormSettings, months: Record<string, Mont
 		const st = months[monthKey(d)];
 		if (typeof st !== 'object') return { key, status: null, price: null, low: false };
 		const day = st.days[key];
-		if (!day || day.status === 'closed') return { key, status: 'closed', price: null, low: false, reason: T.dayClosed };
-		if (day.status === 'full') return { key, status: 'full', price: null, low: false, reason: T.dayFull };
+		const s = day ? statusOf(day) : 'closed';
+		if (!day || s === 'closed') return { key, status: 'closed', price: null, low: false, reason: day && day.status !== 'closed' ? T.optionClosed : T.dayClosed };
+		if (s === 'full') return { key, status: 'full', price: null, low: false, reason: day.status !== 'full' ? T.optionFull : T.dayFull };
 		const l = lead(day);
 		return { key, status: 'open', price: l.price, low: l.low, high: !!l.high };
 	};

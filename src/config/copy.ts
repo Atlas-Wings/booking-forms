@@ -174,6 +174,7 @@ export const EN = {
 	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
+	seatsLeft: (n: number) => (n === 0 ? 'No seats left on this date' : `Only ${n} seat${n === 1 ? '' : 's'} left on this date`),
 	ticketsAfterOption: 'Choose an option first: the tickets depend on it.',
 	rangeNext: (from: number, price: string) => `From ${from} tickets: ${price} each`,
 	rangeNow: (from: number, price: string) => `Group price from ${from} tickets: ${price} each`,

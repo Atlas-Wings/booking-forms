@@ -277,7 +277,7 @@ export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | n
 /** GET /api/public/availability → 200. Unknown statuses count as closed. */
 export function mapAvailability(raw: unknown, month: string): MonthAvailability {
 	const r = (raw ?? {}) as { month?: string; currency?: string; days?: { date?: string; status?: string; priceFrom?: number | null; prices?: Record<string, Record<string, number>> | null;
-		options?: Record<string, { status?: string } | null> | null }[] };
+		options?: Record<string, { status?: string; seatsLeft?: number | null } | null> | null }[] };
 	const days: Record<string, DayAvailability> = {};
 	for (const d of r.days ?? []) {
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(str(d?.date))) continue;
@@ -295,7 +295,11 @@ export function mapAvailability(raw: unknown, month: string): MonthAvailability 
 		let options: DayAvailability['options'] = null;
 		if (d.options && typeof d.options === 'object') {
 			options = {};
-			for (const [opt, o] of Object.entries(d.options)) options[opt] = o?.status === 'open' || o?.status === 'full' ? o.status : 'closed';
+			for (const [opt, o] of Object.entries(d.options)) {
+				const st = o?.status === 'open' || o?.status === 'full' ? o.status : 'closed';
+				// seatsLeft: a whole number when the option has a seat limit that day; null = unlimited.
+				options[opt] = { status: st, seatsLeft: st === 'open' && typeof o?.seatsLeft === 'number' && Number.isInteger(o.seatsLeft) && o.seatsLeft >= 0 ? o.seatsLeft : null };
+			}
 		}
 		days[str(d.date)] = { status, priceFrom: status === 'open' ? money(d.priceFrom) : null, prices, options };
 	}

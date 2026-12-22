@@ -176,7 +176,8 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		// (options[id].status "closed", no price for it); the others stay open.
 		const shut = d.getDate() === 23 && product.options.length > 1 ? product.options[0].id : null;
 		if (shut) delete prices[shut];
-		const options = Object.fromEntries(product.options.map((o) => [o.id, o.id === shut ? 'closed' as const : 'open' as const]));
+		// Sync with the back office (22 Dec): seats left per option; the first option has only 3 left on Sundays.
+		const options = Object.fromEntries(product.options.map((o, i) => [o.id, o.id === shut ? { status: 'closed' as const, seatsLeft: 0 } : { status: 'open' as const, seatsLeft: i === 0 && d.getDay() === 0 ? 3 : null }]));
 		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? p.traveler ?? Infinity));
 		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices, options };
 	}

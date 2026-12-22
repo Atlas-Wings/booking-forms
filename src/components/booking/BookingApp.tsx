@@ -15,7 +15,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, optionDay, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -435,7 +435,8 @@ export default function BookingApp() {
 	const s = settings ?? LOADING_SETTINGS;
 	// "Today": a fixed day on the loader (the first render must be the same at build time and in the browser).
 	const now = useMemo(() => (loading ? LOADER_NOW : nowInMorocco()), [loading]);
-	const { look, win } = useDayLookup(s, months, now, (d) => dayLead(p, draft.optionId, d));
+	// Sync with the back office (22 Dec): once an option is picked, its own open / closed / full days and prices.
+	const { look, win } = useDayLookup(s, months, now, (d) => dayLead(p, draft.optionId, d), (d) => (draft.optionId ? optionDay(draft.optionId, d) : d.status));
 	// The date strip starts on the first bookable day; a chosen date further on moves it (the date sits 4th).
 	const stripStart = useMemo(() => stripStartFor(draft.date, win.minDay), [draft.date, win.minDay]);
 

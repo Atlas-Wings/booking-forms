@@ -11,7 +11,7 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, leadType, maxSeats, optionDay, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, cardFrom, chosenVehicle, fits, rangeOf, seatCount, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
@@ -374,8 +374,10 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis }
 export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
 	const money = moneyFmt(product.currency);
 	const t = draft.tickets;
-	// Sync with the back office (22 Dec): the option's own people per booking and rows; no count per row.
-	const max = maxSeats(product, settings, draft.optionId);
+	// Sync with the back office (22 Dec): the option's own people per booking and rows (no count per row), and its
+	// seats left that day.
+	const left = seatsLeftOf(draft.optionId, day);
+	const max = Math.min(maxSeats(product, settings, draft.optionId), left ?? Infinity);
 	const option = optionOf(draft, product);
 	// Batch 15: travelers price ranges: no more tickets than the last range.
 	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
@@ -408,12 +410,17 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 					})}
 				</div>
 				{ranges && <RangeHint ranges={ranges} n={t[TRAVELER] ?? 0} optionId={draft.optionId} day={day} money={money} />}
+				<SeatsLeft left={left} />
 				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
 					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, Math.min(max, lastTo))}</small>}
 			</section>
 		</>
 	);
 }
+
+/** Sync with the back office (22 Dec): few seats left for the option that day: "Only 3 seats left on this date". */
+const SeatsLeft = ({ left }: { left: number | null }) => (left !== null && left <= SEATS_LOW ? <p className="seats-left" role="status"><Ic n="Danger" size={14.5} />{T.seatsLeft(left)}</p> : null);
+const SEATS_LOW = 6;
 
 /** Batch 15: under the travelers count: the next range's price ("From 3 tickets: €90 each"), or, in the last
  *  cheaper range, the group price now applied. Day prices ("traveler:<from>") when the day is known. */
@@ -434,7 +441,8 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const seat = rule.mode === 'bySeat';
-	const most = Math.min(maxSeats(product, settings, draft.optionId), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))));
+	const left = seatsLeftOf(draft.optionId, day);
+	const most = Math.min(maxSeats(product, settings, draft.optionId), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))), left ?? Infinity);
 	const least = Math.max(1, capOf(product, draft.optionId).minPeople);
 	const chosen = chosenVehicle(draft, product, day);
 	const label = seat ? T.seatsLabel : T.travelersLabel;
@@ -461,6 +469,7 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 						<span className="tkp num">{total !== null ? money(total) : '—'}</span>
 					</div>
 				</div>
+				<SeatsLeft left={left} />
 				<h3 className="veh-h">{T.chooseVehicle}</h3>
 				<div className="vehs" role="radiogroup" aria-label={T.chooseVehicle}>
 					{rule.vehicles.map((v) => {

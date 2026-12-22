@@ -125,7 +125,11 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 /** An option's status on the chosen day (availability options[id]; left out = as the day). No day yet = open. */
 export function optionDay(optionId: string, day: DayAvailability | null | undefined): 'open' | 'closed' | 'full' {
 	if (!day) return 'open';
-	return day.options?.[optionId] ?? day.status;
+	return day.options?.[optionId]?.status ?? day.status;
+}
+/** Sync with the back office (22 Dec): the option's seats left that day (null = no limit, or not known). */
+export function seatsLeftOf(optionId: string, day: DayAvailability | null | undefined): number | null {
+	return day?.options?.[optionId]?.seatsLeft ?? null;
 }
 
 /** The pickup zones of the chosen option (null = no pickup to choose). */
@@ -280,6 +284,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	// people per booking, the seats left and the Form settings max apply.
 	const seats = countedTickets(d.tickets, product, d.optionId);
 	const cap = capOf(product, d.optionId);
+	const left = seatsLeftOf(d.optionId, day);
 	const rule = option?.pickup ?? null;
 	if (rule) {
 		const z = pickupZone(rule, d.pickup);
@@ -300,10 +305,12 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		if (n < 1) e.tickets = T.errTickets;
 		else if (n < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);
 		else if (n > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
+		else if (left !== null && n > left) e.tickets = T.errSeats;
 		else if (!vr.vehicles.some((v) => fits(vr, v, n))) e.tickets = T.errNoVehicle;
 	} else if (ticketTotal(d.tickets) < 1) e.tickets = T.errTickets;
 	else if (seats < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);
 	else if (seats > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
+	else if (left !== null && seats > left) e.tickets = T.errSeats;
 	// Batch 15: more tickets than the last price range (the server answers over_max).
 	else if (option?.priceRanges?.length && (d.tickets[TRAVELER] ?? 0) > option.priceRanges[option.priceRanges.length - 1].to) e.tickets = T.errTicketsMax;
 	const name = d.fullName.trim();

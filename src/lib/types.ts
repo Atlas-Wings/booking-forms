@@ -197,8 +197,9 @@ export interface DayAvailability {
 	status: DayStatus;
 	priceFrom: number | null;
 	prices: Record<string, Record<string, number>> | null; // optionId → people type → day price
-	/** Per option that day (seats are per option): open, closed or full. Left out = as the day. */
-	options?: Record<string, DayStatus> | null;
+	/** Per option that day (seats are per option): open, closed or full, and the seats left (null = no limit).
+	 *  Left out = as the day. */
+	options?: Record<string, { status: DayStatus; seatsLeft: number | null }> | null;
 }
 /** GET /api/public/availability: one month. */
 export interface MonthAvailability {
