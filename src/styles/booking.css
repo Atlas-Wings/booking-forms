@@ -93,7 +93,10 @@ html { font-size: 90%; scroll-behavior: smooth; }
 .dchip.on { border: 1.5px solid var(--brand); background: var(--brand-soft); } .dchip.on small, .dchip.on b, .dchip.on .dp { color: var(--brand-d); }
 .dchip.dis { cursor: not-allowed; background: var(--line-2); } .dchip.dis b, .dchip.dis small { color: var(--faint); }
 .dchip.wait { cursor: progress; } .dchip.wait .dp { color: var(--faint); }
-.dchip.more { flex: 0 0 6rem; gap: .375rem; } .dchip.more svg { color: var(--ink); } .dchip.more b { font-size: .8125rem; }
+.dchip.more { flex: 0 0 6.5rem; gap: .375rem; border: 1.5px solid var(--brand-line); background: var(--brand-soft); color: var(--brand-d); }
+.dchip.more svg { color: var(--brand); } .dchip.more b { display: block; white-space: normal; font-size: .8125rem; color: var(--brand-d); line-height: 1.2; text-align: center; }
+.dchip.more b svg { display: inline; vertical-align: -.0625rem; margin-left: .125rem; }
+.dchip.more:hover:not(:disabled) { border-color: var(--brand); background: #d9efe8; }
 .sec-b.has-err .dchip:not(.dis):not(.more) { border-color: var(--bad); }
 
 /* times */
@@ -110,10 +113,19 @@ html { font-size: 90%; scroll-behavior: smooth; }
 .ocard.one { grid-template-columns: minmax(0, 1fr); }
 .ocard.on { border: 1.5px solid var(--brand); box-shadow: 0 0 0 .1875rem var(--brand-soft); }
 .ocard:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
-.oc-l { padding: 1.125rem 1.25rem; display: flex; flex-direction: column; gap: .5rem; min-width: 0; } .oc-d { font-size: .875rem; color: var(--muted); }
-.oc-h { display: flex; gap: .625rem; align-items: center; } .oc-h b { font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+/* Owner, 22 Dec: the option in rows, not a column: the name with the price on its right, then the description
+   with Free cancellation and the length on its right. */
+.oc-l { padding: 1.125rem 1.125rem 1.125rem 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h p" "d m"; align-items: center; gap: .375rem 1rem; min-width: 0; }
+.oc-txt, .oc-r { display: contents; }
+.oc-h { grid-area: h; min-width: 0; }
+.oc-d { grid-area: d; align-self: start; font-size: .875rem; color: var(--muted); padding-left: 1.875rem; }
+.oc-p, .oc-x { grid-area: p; justify-self: end; white-space: nowrap; }
+.oc-l .oc-m { grid-area: m; align-self: start; justify-self: end; justify-content: flex-end; gap: .625rem; white-space: nowrap; }
+/* the radio sits on the name's first line: centred on the cap height (line box 1.5rem), not the font's box */
+.oc-h { display: flex; gap: .625rem; align-items: flex-start; } .oc-h b { font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
+.oc-h .radio { margin-top: .1875rem; }
 .oc-m { display: flex; gap: .875rem; font-size: .8125rem; color: var(--muted); flex-wrap: wrap; } .oc-m > span { display: inline-flex; align-items: center; gap: .3125rem; }
-.oc-p { display: flex; align-items: baseline; gap: .3125rem; margin-top: 2px; } .oc-p b { font-size: 1.25rem; color: var(--ink); } .oc-p small { font-size: .8125rem; color: var(--muted); }
+.oc-p { display: flex; align-items: baseline; gap: .3125rem; } .oc-p b { font-size: 1.25rem; color: var(--ink); } .oc-p small { font-size: .8125rem; color: var(--muted); }
 .oc-inc { margin: 0; padding: 1.125rem 1.25rem; list-style: none; display: flex; flex-direction: column; gap: .5rem; border-left: 1px solid var(--line); background: #fcfcfc; font-size: .8438rem; color: var(--ink); }
 .oc-inc li { display: flex; gap: .5rem; align-items: flex-start; } .oc-inc .ok { color: var(--good); flex: none; margin-top: 2px; } .oc-inc .no { color: var(--muted); } .oc-inc .no svg { color: var(--faint); flex: none; margin-top: 2px; }
 .radio { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1.5px solid #c4c4cc; flex: none; background: #fff; } .radio.on { border: .375rem solid var(--brand); }
@@ -319,7 +331,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.sec-b { padding-top: 1.75rem; scroll-margin-top: 4rem; } .sec-b h2 { font-size: 1.25rem; margin-bottom: .75rem; }
 	.strip { gap: .5rem; } .dchip { height: 4.75rem; } .dchip b { font-size: .875rem; }
 	.strip .dchip:nth-child(n+5):not(.more) { display: none; }
-	.dchip.more { flex: 0 0 4.375rem; } .dchip.more b { font-size: .75rem; }
+	.dchip.more { flex: 0 0 4.75rem; padding: 0 .25rem; } .dchip.more b { font-size: .75rem; } .dchip.more b svg { display: none; } /* no room for the chevron */
 	.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: .5rem; } .tchip { min-width: 0; height: 3.25rem; padding: 0 .875rem; } .tchip b { font-size: 1rem; }
 	.ocard { grid-template-columns: 1fr; } .oc-l { padding: 1rem; } .oc-inc { border-left: 0; border-top: 1px solid var(--line); padding: .875rem 1rem; }
 	.tkr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "a c" "p c"; row-gap: 2px; padding: .875rem 1rem; }
@@ -433,7 +445,11 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .ptag::before { content: ""; position: absolute; left: .375rem; top: 50%; width: .25rem; height: .25rem; margin-top: -2px; border-radius: 50%; background: #fff; }
 .ptag.low { background: var(--good); } .ptag.high { background: #d3ece5; color: var(--brand-d); }
 .ptag.sm { height: 1.0625rem; font-size: .6875rem; padding: 0 .3125rem 0 .75rem; }
-.cmd.on .ptag { box-shadow: 0 0 0 1px #fff; }
+/* Owner, 22 Dec: optically centred. The point and the hole make the left side wider, so the tag moves left by half
+   the difference: its price sits right under the date. No outline (it showed as a white edge on the selected day):
+   on the selected (green) day the tag turns white with green text, and its hole green. */
+.dchip .ptag, .cmd .ptag { transform: translateX(-.21875rem); }
+.cmd.on .ptag { background: #fff; color: var(--brand-d); } .cmd.on .ptag::before { background: var(--brand); }
 .calm-f .lg.high { background: #d3ece5; }
 
 @media (max-width: 767px) {
@@ -488,7 +504,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
    display: contents, so its parts sit in the ticket's grid; the times are a second stub on the right, behind a
    second pair of punched holes and a perforation. The included list goes under the text (no room for 4 columns). */
 .oc-main { display: contents; cursor: pointer; }
-.ocard.has-t { --tw: 10.5rem;
+.ocard.has-t { --tw: 9rem; --stub: 6.5rem;
 	-webkit-mask: radial-gradient(circle at calc(var(--stub) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--stub) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px)),
 		radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
 	-webkit-mask-composite: source-in;
@@ -518,7 +534,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .ocard.shut .oc-img { filter: grayscale(1); opacity: .55; } .ocard.shut .oc-h b, .ocard.shut .oc-d, .ocard.shut .oc-m, .ocard.shut .oc-inc { color: var(--faint); }
 .ocard.shut .oc-inc { background: var(--line-2); } .ocard.shut .radio { background: var(--line-2); border-color: var(--line); }
 .ocard.shut:hover { --edge: var(--line); }
-.oc-x { display: inline-flex; align-items: center; gap: .375rem; margin-top: 2px; font-size: .875rem; font-weight: 600; color: var(--bad); }
+.oc-x { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 600; color: var(--bad); }
 @media (max-width: 767px) {
 	/* Phone: no ticket shape; the times go under the option's text, as a row of chips. */
 	.ocard.has-t, .ocard.has-t .tk-in { -webkit-mask: none; mask: none; }
@@ -526,6 +542,9 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.ocard.has-t .oc-inc { grid-column: 1; order: 2; }
 	.oc-t { grid-column: 1; grid-row: auto; order: 1; padding: .875rem 1rem 1rem; border-top: 1px solid var(--line); background: #fff; }
 	.oc-l { order: 0; }
+	/* phone: the price on the right of a line under the text, Free cancellation and the length on its left */
+	.oc-l { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h h" "d d" "m p"; } .oc-h { padding-right: 1.75rem; }
+	.oc-l .oc-m { justify-self: start; padding-left: 1.875rem; } .oc-p, .oc-x { align-self: center; } .oc-x { white-space: normal; text-align: right; }
 	.oc-t .times { display: flex; flex-wrap: wrap; } .oc-t .tchip { flex: 0 0 auto; min-width: 4.5rem; padding: 0 .75rem; }
 }
 

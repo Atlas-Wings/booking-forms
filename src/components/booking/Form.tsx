@@ -207,15 +207,21 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										<span className="oc-img" aria-hidden>
 											{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={28} />}
 										</span>
+										{/* Owner, 22 Dec: one row. The name and the description on the left; the price, and under it
+										    Free cancellation and the length, on the right (phone: a line under the text). */}
 										<span className="oc-l">
-											<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
-											{o.description && <span className="oc-d">{o.description}</span>}
-											<span className="oc-m">
-												{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
-												{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+											<span className="oc-txt">
+												<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
+												{o.description && <span className="oc-d">{o.description}</span>}
 											</span>
-											{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={15} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
-												: from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
+											<span className="oc-r">
+												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={15} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
+													: from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
+												<span className="oc-m">
+													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
+													{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+												</span>
+											</span>
 										</span>
 										{list && (
 											<ul className="oc-inc" aria-label={T.included}>

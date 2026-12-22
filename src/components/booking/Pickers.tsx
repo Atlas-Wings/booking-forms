@@ -73,7 +73,8 @@ export function DateStrip({ value, onChange, look, start, months, onMonth, money
 					</button>
 				);
 			})}
-			<button type="button" className="dchip more" disabled={disabled} onClick={onMore} aria-haspopup="dialog"><Ic n="Calendar" size={18} /><b>{T.moreDates}</b></button>
+			{/* Owner, 22 Dec: not a date, so it doesn't look like one: tinted, accent border and text, a chevron. */}
+			<button type="button" className="dchip more" disabled={disabled} onClick={onMore} aria-haspopup="dialog"><Ic n="Calendar" size={20} /><b>{T.moreDates}<Ic n="ArrowRight2" size={12} /></b></button>
 		</div>
 	);
 }
