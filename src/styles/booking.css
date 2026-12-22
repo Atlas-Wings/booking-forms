@@ -409,7 +409,9 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 @media (prefers-reduced-motion: reduce) { .stp-bar > i, .stp-d { transition: none; } }
 
 /* Batch 12: Next / Back under each step page. */
-.stepnav { display: flex; justify-content: space-between; align-items: center; gap: 11px; padding-top: 25px; margin-top: 7px; border-top: 1px solid var(--line); }
+/* Owner, 22 Dec: no line above the Next / Back buttons: a separator only goes between two sections, never after
+   the last one of a step. */
+.stepnav { display: flex; justify-content: space-between; align-items: center; gap: 11px; padding-top: 25px; margin-top: 7px; }
 .stepnav .btn-main { min-width: 234px; }
 .lnk.back { display: inline-flex; align-items: center; gap: 5.5px; margin-top: 12.5px; font-size: 12.5px; color: var(--muted); text-decoration: none; } .lnk.back:hover { color: var(--ink); }
 
