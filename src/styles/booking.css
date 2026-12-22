@@ -415,11 +415,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .stepnav .btn-main { min-width: 234px; }
 .lnk.back { display: inline-flex; align-items: center; gap: 5.5px; margin-top: 12.5px; font-size: 12.5px; color: var(--muted); text-decoration: none; } .lnk.back:hover { color: var(--ink); }
 
-/* Batch 12: step 3 ends like Headout's checkout: price details, trust lines, one big button. */
-.pdet { display: flex; flex-direction: column; gap: 7px; padding: 14.5px 16px; border: 1px solid var(--line); border-radius: var(--r-card); font-size: 13px; color: var(--ink); margin-bottom: 12.5px; }
-.pdet .ln.good { color: var(--good); font-weight: 600; } .pdet .ln.good span { display: inline-flex; align-items: center; gap: 5.5px; }
-.pdet .tot { margin-top: 3.5px; padding-top: 11px; border-top: 1px dashed var(--line); }
-.pdet .ln.now { font-weight: 700; color: var(--brand-d); font-size: 14px; }
+/* Batch 12: step 3 ends with the trust lines and one big button (owner, 22 Dec: no "Price details"). */
 .tot s { margin-right: 7px; font-size: .7em; font-weight: 500; color: var(--muted); }
 .trustl { list-style: none; margin: 0 0 12.5px; padding: 0; display: flex; flex-wrap: wrap; gap: 7px 16px; font-size: 12px; color: var(--text); }
 .trustl li { display: inline-flex; align-items: center; gap: 5.5px; } .trustl svg { color: var(--muted); } .trustl .ok { color: var(--good); }
@@ -462,7 +458,6 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.edit-sheet { top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto; max-height: 90vh; padding: 7px 14.5px 0; border-radius: 18px 18px 0 0; }
 	.edit-f { padding-bottom: calc(12.5px + env(safe-area-inset-bottom)); } .edit-f .btn-main { min-width: 0; flex: 1; } .edit-f .btn-ghost2 { height: 43px; }
 	.edit-sheet .grab { display: block; }
-	.pdet { padding: 12.5px; }
 }
 
 /* Batch 12 (owner, 17 Dec): each option card is a cinema ticket. Same family as the receipt (no zigzag edges):
@@ -755,3 +750,5 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 .note-w textarea { width: 100%; box-sizing: border-box; min-height: 88px; resize: vertical; padding: 11px 13px; border: 1px solid var(--field-line); border-radius: var(--r-in); background: #fff; font: inherit; font-size: 14.5px; color: var(--ink); line-height: 1.45; }
 .note-w textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 16%, transparent); }
 .note-n { align-self: flex-end; margin-top: 5px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; } .note-n.max { color: var(--bad); }
+/* Owner, 22 Dec: the Why card's top edge sat 14.5px under the receipt's zigzag and read as a stray line under it. */
+.side > .rshape + .why { margin-top: 14.5px; }

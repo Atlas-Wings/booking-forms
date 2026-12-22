@@ -274,7 +274,6 @@ export const EN = {
 	cancel: 'Cancel',
 	save: 'Save',
 	higherPrice: 'Higher price',
-	priceDetails: 'Price details',
 	totalPrice: 'Total price',
 	dayDiscount: 'Lower price on this day',
 	payNowLine: 'Pay now',

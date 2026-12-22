@@ -626,8 +626,6 @@ export function FormColumn(props: ColumnProps) {
 						)}
 
 						<section className="sec-b end" id="s-send">
-							<h2>{T.priceDetails}</h2>
-							<PriceDetails product={product} draft={draft} day={day} pay={pay ?? null} />
 							<TrustLines product={product} draft={draft} pay={!!pay} />
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
@@ -648,29 +646,6 @@ export function FormColumn(props: ColumnProps) {
 			{cal && !loading && (
 				<CalendarModal value={draft.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
 					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(leadLabel(product, draft.optionId), product.currency)} />
-			)}
-		</div>
-	);
-}
-
-/** Batch 12: the price breakdown of step 3 (Headout's side card, in the page): people, add-ons, a lower day price,
- *  the total, and what is paid now / on the day. */
-function PriceDetails({ product, draft, day, pay }: { product: Product; draft: Draft; day: DayAvailability | null; pay: PayInfo | null }) {
-	const money = moneyFmt(product.currency);
-	const est = estimateTotal(draft, product, day);
-	const base = estimateTotal(draft, product, null);
-	const lines = priceLines(product, draft, day);
-	const off = est !== null && base !== null && base > est ? Math.round((base - est) * 100) / 100 : 0;
-	return (
-		<div className="pdet">
-			{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
-			{off > 0 && <div className="ln good"><span><Ic n="Verify" size={13.5} />{T.dayDiscount}</span><span className="num">−{money(off)}</span></div>}
-			<div className="tot big"><span>{pay ? T.totalPrice : T.estTotal}</span><b className="num">{off > 0 && base !== null && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
-			{pay && (
-				<>
-					<div className="ln now"><span>{T.payNowLine}</span><b className="num">{money(pay.now)}</b></div>
-					{pay.full - pay.now > 0 && <div className="ln"><span>{T.payDayLine}</span><span className="num">{money(Math.round((pay.full - pay.now) * 100) / 100)}</span></div>}
-				</>
 			)}
 		</div>
 	);
