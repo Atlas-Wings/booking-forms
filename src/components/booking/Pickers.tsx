@@ -1,4 +1,5 @@
 // The date strip, the "More dates" calendar, the time chips and the lists (popover on desktop, bottom sheet on phone).
+import { lockScroll } from '../../lib/scroll-lock';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, longDate, monthTitle, pad, startOfDay, toKey } from '../../lib/dates';
@@ -95,10 +96,8 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 	useEffect(() => {
 		back.current = document.activeElement as HTMLElement | null;
 		(box.current?.querySelector<HTMLElement>('.cmd.on:not([disabled])') ?? box.current?.querySelector<HTMLElement>('.cmd:not([disabled])') ?? box.current)?.focus();
-		const html = document.documentElement;
-		const was = html.style.overflow;
-		html.style.overflow = 'hidden';
-		return () => { html.style.overflow = was; back.current?.focus?.(); };
+		const unlock = lockScroll(); // the scroll bar stays: no content shift (owner, 22 Dec)
+		return () => { unlock(); back.current?.focus?.({ preventScroll: true }); };
 	}, []);
 	const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
 		if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }

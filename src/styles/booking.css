@@ -17,6 +17,9 @@
 	color-scheme: light only;
 }
 html, body { margin: 0; background: var(--bg); color-scheme: light only; }
+/* Owner, 22 Dec: the scroll bar's place is kept, so nothing moves sideways (dialogs keep the bar: lib/scroll-lock.ts). */
+html { scrollbar-gutter: stable; }
+.calm, .sheet, .edit-b { overscroll-behavior: contain; }
 body { font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif; color: var(--text); font-size: 1rem; line-height: 1.45; -webkit-font-smoothing: antialiased; }
 .bf *, .bf *::before, .bf *::after { box-sizing: border-box; }
 /* zero-specificity resets, so each control's own colour wins */

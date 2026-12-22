@@ -8,6 +8,7 @@ import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic } from './Icon';
+import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	cardFrom, chosenVehicle, fits, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
@@ -733,9 +734,8 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 		box.current?.focus();
 		const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !cal) onClose(); };
 		document.addEventListener('keydown', k);
-		const html = document.documentElement, was = html.style.overflow;
-		html.style.overflow = 'hidden';
-		return () => { document.removeEventListener('keydown', k); html.style.overflow = was; back?.focus?.(); };
+		const unlock = lockScroll(); // the scroll bar stays: no content shift (owner, 22 Dec)
+		return () => { document.removeEventListener('keydown', k); unlock(); back?.focus?.({ preventScroll: true }); };
 	}, [cal]); // eslint-disable-line react-hooks/exhaustive-deps
 	const up = (p: Partial<Draft>) => setTmp((d) => ({ ...d, ...p }));
 	const save = () => { setTried(true); if (Object.keys(mine).length) return; onSave(tmp); };
@@ -809,7 +809,8 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 		if (!sheet) return;
 		const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(false); };
 		document.addEventListener('keydown', k);
-		return () => document.removeEventListener('keydown', k);
+		const unlock = lockScroll();
+		return () => { document.removeEventListener('keydown', k); unlock(); };
 	}, [sheet]);
 	return (
 		<>
