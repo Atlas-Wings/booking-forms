@@ -35,21 +35,13 @@ const peopleLine = (d: Draft, product: Product, day: DayAvailability | null = nu
 };
 const duration = (product: Product, d: Draft) => { const m = optionOf(d, product)?.durationMinutes; return m ? T.hours(m) : null; };
 
-export function ProductHeader({ product, loading, payOnline }: { product: Product; loading?: boolean; payOnline?: boolean }) {
+export function ProductHeader({ product, loading }: { product: Product; loading?: boolean }) {
+	// Owner, 22 Dec: no "Free cancellation / Secure payment / Quick reply" badges under the name.
 	const crumb = [product.category?.name, product.subCategory?.name].filter(Boolean).join(' · ');
-	const h = product.freeCancellationHours;
-	const trust: [string, string, string][] = [
-		...(h ? [['ShieldTick', T.trustCancelT, T.trustCancelS(h)] as [string, string, string]] : []),
-		payOnline ? ['Lock1', T.trustPayOnT, T.trustPayOnS] : ['Wallet2', T.trustPayT, T.trustPayS],
-		['Messages3', T.trustReplyT, T.trustReplyS],
-	];
 	return (
 		<div className={`ph1${loading ? ' loadf' : ''}`}>
 			{crumb && <span className="crumb">{crumb}</span>}
 			<h1 title={product.name}>{product.name}</h1>
-			<div className="trust">
-				{trust.map(([ic, t, s]) => <span key={t} className="tr"><span className="tr-i"><Ic n={ic} size={18} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
-			</div>
 		</div>
 	);
 }

@@ -406,7 +406,7 @@ export default function BookingApp() {
 					<PhoneHero product={p} draft={draft} loading={loading} />
 					<main className="wrap">
 						<div className="col">
-							{stepNo === 1 && <ProductHeader product={p} loading={loading} payOnline={!!(s?.payment?.available && p.payment && p.payment.depositType !== 'none')} />}
+							{stepNo === 1 && <ProductHeader product={p} loading={loading} />}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
