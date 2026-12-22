@@ -34,7 +34,7 @@ export function Field({ id, label, children, note, err, soon, name, className = 
 }) {
 	return (
 		<div className={`fl${err ? ' err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
-			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined}>{note}</small>}</span>
+			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined} title={typeof note === 'string' ? note : undefined}>{note}</small>}</span>
 			{children}
 			{err && <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={11.5} />{err}</span>}
 		</div>

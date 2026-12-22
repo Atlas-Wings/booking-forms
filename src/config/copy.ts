@@ -58,7 +58,7 @@ export const EN = {
 	fullNamePh: 'As on your passport or ID',
 	fullNameNote: 'Must match your ID',
 	phone: 'Phone number',
-	phoneNote: 'Use a number with WhatsApp. We confirm your booking there.',
+	phoneNote: 'Use a WhatsApp number. We confirm there.',
 	phonePh: 'Phone number',
 	country: 'Country code',
 	searchCountry: 'Search country or code',

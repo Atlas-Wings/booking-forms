@@ -752,3 +752,7 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 .note-n { align-self: flex-end; margin-top: 5px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; } .note-n.max { color: var(--bad); }
 /* Owner, 22 Dec: the Why card's top edge sat 14.5px under the receipt's zigzag and read as a stray line under it. */
 .side > .rshape + .why { margin-top: 14.5px; }
+/* Owner, 22 Dec: a field note never makes its row taller (the fields side by side must line up): one line, cut
+   with "…", the full text in the tooltip. One column (phone) may wrap. */
+.grid .lbl small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) { .grid .lbl small { white-space: normal; } }
