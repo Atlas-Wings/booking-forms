@@ -104,10 +104,12 @@ const PRODUCTS: Record<string, Product> = {
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: MOCK_IMG,
 		// Batch 12: "Experience add-ons"; the park ticket is required (already added, locked).
 		addOns: [
-			{ id: 'ext_park', name: 'Nature park entry ticket', pricing: 'perPerson', price: 4, required: true },
-			{ id: 'ext_camel', name: 'Camel ride by the river', pricing: 'perPerson', price: 10, required: false },
-			{ id: 'ext_photo', name: 'Private photographer for your group', pricing: 'perGroup', price: 40, required: false },
-			{ id: 'ext_water', name: 'Bottled water', pricing: 'included', price: null, required: false },
+			{ id: 'ext_park', name: 'Nature park entry ticket', type: 'fees', pricing: 'perPerson', price: 4, required: true },
+			{ id: 'ext_camel', name: 'Camel ride by the river', type: 'experience', pricing: 'perPerson', price: 10, required: false },
+			{ id: 'ext_tea', name: 'Mint tea with a Berber family', type: 'food_drinks', pricing: 'perPerson', price: 5, required: false },
+			{ id: 'ext_lux', name: 'Luxury 4x4 instead of the minivan', type: 'transport', pricing: 'perGroup', price: 30, required: false },
+			{ id: 'ext_photo', name: 'Private photographer for your group', type: 'other', pricing: 'perGroup', price: 40, required: false },
+			{ id: 'ext_water', name: 'Bottled water', type: 'food_drinks', pricing: 'included', price: null, required: false },
 		],
 	},
 };

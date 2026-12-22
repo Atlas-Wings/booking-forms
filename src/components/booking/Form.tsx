@@ -7,7 +7,7 @@ import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
-import { Ic } from './Icon';
+import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
@@ -636,6 +636,9 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	return <span className="free"><Ic n="ShieldTick" v="Bold" size={16} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
 }
 
+/** The add-on's perk type → its icon, the same as the back office (product-perks TYPE_ICON, Iconsax Bulk). */
+const PERK_ICON: Record<string, IconName> = { food_drinks: 'Coffee', accommodation: 'Building', transport: 'Car', experience: 'MagicStar', fees: 'Ticket', other: 'AddSquare' };
+
 /** Batch 12 (design/batch-12/PLAN.md §2-3): "Experience add-ons" of the chosen option. A paid one is a plain row
  *  with a switch on the right (owner, 17 Dec); a required one is switched on and locked, with a small "Required" tag. Included ones are part of the
  *  trip (the option card lists them), so they are not shown here. */
@@ -653,6 +656,7 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
 					const each = a.peoplePrices ? T.addOnByType : a.price === null ? '' : a.pricing === 'perPerson' ? T.addOnPerPerson(money(a.price)) : T.addOnPerGroup(money(a.price));
 					return (
 						<label key={a.id} className={`add${on ? ' on' : ''}${a.required ? ' req' : ''}`}>
+							<span className="add-i" aria-hidden><Ic n={PERK_ICON[a.type ?? 'other'] ?? 'AddSquare'} size={18} /></span>
 							<span className="two grow">
 								<b className="ell" title={a.name}>{a.name}</b>
 								<small>{each}{a.required && <span className="req-n" id={`req-${a.id}`}><Ic n="Lock1" size={12} />{T.addOnRequired}</span>}</small>

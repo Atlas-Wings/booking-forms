@@ -38,7 +38,7 @@ export interface ServerForm {
 				dropoff?: { mode?: string; note?: string | null; center?: { lat?: number; lng?: number; label?: string | null } | null;
 					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
-		extras?: { id?: string; name?: string; pricing?: string; price?: number | null; required?: boolean;
+		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
 		peopleTypes?: { code?: string; label?: string; minAge?: number | null; maxAge?: number | null; minCount?: number; maxCount?: number; countsInSeats?: boolean }[];
 		capacity?: { minPeople?: number; maxPeople?: number };
@@ -159,7 +159,7 @@ function mapAddOn(e: NonNullable<NonNullable<ServerForm['product']>['extras']>[n
 	if (pricing === 'perPerson') for (const p of e.peopleTypePrices ?? []) { const v = money(p?.price); if (str(p?.peopleType) && v !== null) peoplePrices[str(p.peopleType)] = v; }
 	const byType = Object.keys(peoplePrices).length > 0;
 	if (pricing !== 'included' && price === null && !byType) return null;
-	return { id: str(e.id), name: str(e.name).slice(0, 120), pricing, price: price ?? (byType ? 0 : null), peoplePrices: byType ? peoplePrices : null, required: pricing !== 'included' && e.required === true };
+	return { id: str(e.id), name: str(e.name).slice(0, 120), pricing, price: price ?? (byType ? 0 : null), peoplePrices: byType ? peoplePrices : null, required: pricing !== 'included' && e.required === true, type: str(e.type, 'other') };
 }
 
 function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleTypes']>[number]): PeopleType | null {

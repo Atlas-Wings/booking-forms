@@ -79,6 +79,8 @@ export interface AddOn {
 	/** Old meals only: a price per people type (per person); like the server, it wins over `price`. */
 	peoplePrices?: Record<string, number> | null;
 	required: boolean;
+	/** The perk type, as in the back office (food_drinks, accommodation, transport, experience, fees, other): its icon. */
+	type?: string;
 }
 
 /** A people type (adult, child, infant…). Only enabled ones are sent. */

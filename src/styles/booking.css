@@ -353,6 +353,9 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .add { display: flex; align-items: center; gap: 1rem; padding: .875rem 0; cursor: pointer; }
 .add + .add { border-top: 1px dashed var(--line); }
 .add b { font-size: 1rem; color: var(--ink); font-weight: 600; display: block; } .add small { font-size: .8125rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; }
+/* Owner, 22 Dec: the add-on's perk type icon, as in the back office (Iconsax Bulk in a soft tile). */
+.add-i { flex: none; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .625rem; background: var(--line-2); color: var(--muted); }
+.add.on .add-i { background: var(--brand-soft); color: var(--brand); }
 .add-p { font-size: 1rem; font-weight: 600; color: var(--ink); flex: none; } .add:not(.on) .add-p { color: var(--muted); font-weight: 500; }
 /* The switch: the back office's switch (backoffice-frontend/components/ui/switch.tsx) in plain CSS. Track 36 x 18,
    knob 14 x 14 sitting 2px inside on every side, knob corner = track corner - 2px (same squircle). */
