@@ -139,13 +139,17 @@ button.in { all: unset; box-sizing: border-box; position: relative; height: 3.5r
 .in .in-t { flex: 1; } .in.ph .in-t { color: var(--faint); } .in svg { color: var(--muted); flex: none; }
 .in .ok { display: inline-flex; color: var(--good); } .in .ok svg { color: var(--good); }
 .in:focus-within, .in.focus, button.in:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 .1875rem var(--ring); outline: none; }
+/* Owner, 22 Dec: one focus ring per field, the wrapper's. The input inside a wrapper (address with the pin, phone
+   after the country, name, emails, the country search) draws no outline of its own, on click or keyboard. */
+.bf .in :is(input, textarea):is(:focus, :focus-visible), .bf .ccl-s input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+.ccl-s:focus-within { box-shadow: 0 0 0 .1875rem var(--ring); }
 .in.err, .fl.err button.in { border-color: var(--bad); box-shadow: 0 0 0 .1875rem var(--bad-soft); }
 .in.dis, button.in.dis { background: var(--line-2); color: var(--muted); cursor: not-allowed; }
 .in.pre { padding-left: 0; }
 .cc-w { align-self: stretch; display: flex; }
 .cc { all: unset; box-sizing: border-box; align-self: stretch; display: inline-flex; align-items: center; gap: .4375rem; padding: 0 .625rem 0 .875rem; border-right: 1px solid var(--field-line); border-radius: var(--r-in) 0 0 var(--r-in); background: #fafafa; font-size: .9375rem; color: var(--ink); white-space: nowrap; cursor: pointer; }
 .cc > svg { color: var(--muted); } .cc.on { background: var(--brand-soft); } .cc.on > svg { transform: rotate(180deg); color: var(--brand); }
-.cc:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; } .cc[disabled] { cursor: not-allowed; }
+.cc:focus-visible { outline: none; background: var(--brand-soft); color: var(--brand-d); } /* the field's ring shows the focus; the country part is tinted */ .cc[disabled] { cursor: not-allowed; }
 .fl.has-drop { position: relative; z-index: 5; }
 
 /* lists: popover on desktop, bottom sheet on phone */
