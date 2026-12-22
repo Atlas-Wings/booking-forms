@@ -444,12 +444,14 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	clip-path: polygon(.5rem 0, 100% 0, 100% 100%, .5rem 100%, 0 50%); }
 .ptag::before { content: ""; position: absolute; left: .375rem; top: 50%; width: .25rem; height: .25rem; margin-top: -2px; border-radius: 50%; background: #fff; }
 .ptag.low { background: var(--good); } .ptag.high { background: #d3ece5; color: var(--brand-d); }
-.ptag.sm { height: 1.0625rem; font-size: .6875rem; padding: 0 .3125rem 0 .75rem; }
+/* Owner, 22 Dec: smaller tags in the calendar. */
+.ptag.sm { height: .875rem; font-size: .5938rem; padding: 0 .25rem 0 .5625rem; border-radius: 0 .25rem .25rem 0; clip-path: polygon(.375rem 0, 100% 0, 100% 100%, .375rem 100%, 0 50%); }
+.ptag.sm::before { left: .25rem; width: .1875rem; height: .1875rem; margin-top: -.09375rem; }
 /* Owner, 22 Dec: optically centred. The point and the hole make the left side wider, so the tag moves left by half
    the difference: its price sits right under the date. No outline (it showed as a white edge on the selected day):
    on the selected (green) day the tag turns white with green text, and its hole green. */
-.dchip .ptag, .cmd .ptag { transform: translateX(-.21875rem); }
-.cmd.on .ptag { background: #fff; color: var(--brand-d); } .cmd.on .ptag::before { background: var(--brand); }
+.dchip .ptag { transform: translateX(-.21875rem); } .cmd .ptag.sm { transform: translateX(-.15625rem); }
+/* The chosen day has no tag (plain price), so nothing to restyle on the green. */
 .calm-f .lg.high { background: #d3ece5; }
 
 @media (max-width: 767px) {
