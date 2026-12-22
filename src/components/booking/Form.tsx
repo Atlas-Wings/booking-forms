@@ -11,7 +11,7 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, cardFrom, chosenVehicle, fits, rangeOf, seatCount, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
@@ -203,7 +203,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							if (time !== undefined) touch('time');
 						};
 						const rid = `opt-${o.id}`;
-						const times = o.startTimes.length > 0;
+						const open = isOpenHours(o);
+						const times = o.startTimes.length > 0 || open;
 						return (
 							<div key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}${shut ? ' shut' : ''}${times ? ' has-t' : ''}`}>
 								{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
@@ -241,9 +242,23 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 									</label>
 									{times && (
 										<div className="oc-t" data-field={on ? 'time' : undefined}>
-											<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.optionTimes}</small>
-											<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
-												label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
+											{open ? (
+												// Open hours (sync with the back office, 22 Dec): no time to pick; the windows, and the
+												// option is picked by its card.
+												<>
+													<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.openHoursT}</small>
+													<ul className="oc-w" aria-label={`${T.openHoursT}: ${o.name}`}>
+														{o.windows!.map((w) => <li key={w.from} className="num">{T.windowLine(w.from, w.to)}</li>)}
+													</ul>
+													<small className="oc-w-n">{T.openHoursS}</small>
+												</>
+											) : (
+												<>
+													<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.optionTimes}</small>
+													<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
+														label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
+												</>
+											)}
 										</div>
 									)}
 								</div>
@@ -703,7 +718,9 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	return (
 		<ul className="ilines">
 			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}>{option.name}</span></li>}
-			<li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
+			{isOpenHours(option)
+				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
+				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
 			<li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}

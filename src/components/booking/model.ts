@@ -127,6 +127,9 @@ export function optionDay(optionId: string, day: DayAvailability | null | undefi
 	if (!day) return 'open';
 	return day.options?.[optionId]?.status ?? day.status;
 }
+/** Open hours (no start times, windows instead): the visitor comes any time in the windows; no time is sent. */
+export const isOpenHours = (o: { windows?: { from: string; to: string }[]; startTimes: string[] } | null | undefined) => !!o?.windows?.length && !o.startTimes.length;
+
 /** Sync with the back office (22 Dec): the option's seats left that day (null = no limit, or not known). */
 export function seatsLeftOf(optionId: string, day: DayAvailability | null | undefined): number | null {
 	return day?.options?.[optionId]?.seatsLeft ?? null;
@@ -274,7 +277,9 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	const option = optionOf(d, product);
 	if (!option) e.option = T.errOption;
 	else if (!e.date && optionDay(option.id, day) !== 'open') e.option = optionDay(option.id, day) === 'full' ? T.errOptionFull : T.errOptionClosed;
-	if (!d.time) e.time = T.errTime;
+	// Open hours: no time to choose (the visitor comes any time in the windows).
+	if (isOpenHours(option)) { /* no time */ }
+	else if (!d.time) e.time = T.errTime;
 	else if (option && !option.startTimes.includes(d.time)) e.time = T.errTimeList;
 	else if (d.date) {
 		const w = bookingWindow(s.minNoticeHours, s.bookAheadMonths);
@@ -335,7 +340,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		...(d.optionId ? { optionId: d.optionId } : {}),
 		channel,
 		date: d.date,
-		time: d.time,
+		// Open hours: no time (the server takes none).
+		...(isOpenHours(optionOf(d, product)) ? {} : { time: d.time }),
 		// A vehicle option: {"traveler": N} and the vehicle card shown as chosen (the cheapest that fits, or the client's pick).
 		tickets: vehicleRule(d, product) ? { [TRAVELER]: seatCount(d) } : Object.fromEntries(typesOf(product, d.optionId).map((p) => [p.code, d.tickets[p.code] ?? 0])),
 		...(vehicle ? { vehicleClassId: vehicle.id } : {}),
@@ -425,9 +431,11 @@ export function dayLead(product: Product, optionId: string, day: DayAvailability
 /** "11 Dec, 08:00": the last moment to cancel for free (date + time - hours). null without a date or time. */
 export function freeUntil(d: Draft, product: Product): string | null {
 	const h = product.freeCancellationHours;
-	if (!h || !d.date || !d.time) return null;
+	// Open hours: counted from the first window's start.
+	const time = isOpenHours(optionOf(d, product)) ? optionOf(d, product)!.windows![0].from : d.time;
+	if (!h || !d.date || !time) return null;
 	const at = fromKey(d.date);
-	at.setHours(+d.time.slice(0, 2), +d.time.slice(3, 5));
+	at.setHours(+time.slice(0, 2), +time.slice(3, 5));
 	at.setTime(at.getTime() - h * 3600_000);
 	const mon = new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(at);
 	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;

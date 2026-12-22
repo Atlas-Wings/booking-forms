@@ -102,6 +102,10 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
+			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.
+			{ id: 'opt_gardens', name: 'Gardens of the valley — entry ticket', description: 'Walk the gardens at your own pace.', durationMinutes: 120,
+				startTimes: [], windows: [{ from: '09:00', to: '13:00' }, { from: '15:00', to: '18:30' }], prices: { adult: 9, child: 5, infant: 0 },
+				included: ['Entry ticket', 'Garden map'], notIncluded: ['Transport'] },
 		],
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: MOCK_IMG,
 		// Batch 12: "Experience add-ons"; the park ticket is required (already added, locked).

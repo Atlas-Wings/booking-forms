@@ -174,6 +174,10 @@ export const EN = {
 	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
+	openHoursT: 'Open hours',
+	openHoursS: 'Come any time',
+	openHoursLine: (w: string) => `Open ${w}`,
+	windowLine: (from: string, to: string) => `${from}–${to}`,
 	seatsLeft: (n: number) => (n === 0 ? 'No seats left on this date' : `Only ${n} seat${n === 1 ? '' : 's'} left on this date`),
 	ticketsAfterOption: 'Choose an option first: the tickets depend on it.',
 	rangeNext: (from: number, price: string) => `From ${from} tickets: ${price} each`,

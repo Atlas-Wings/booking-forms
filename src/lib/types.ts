@@ -30,6 +30,9 @@ export interface ProductOption {
 	 *  "Travelers" row with code "traveler" (travelers). Empty for vehicle options. The product's peopleTypes are
 	 *  legacy and only a fallback for an option that sends none. */
 	types?: PeopleType[];
+	/** Open hours (server scheduleMode "open", batch 6): no start times; the visitor comes any time in these
+	 *  windows ("09:00"–"13:00"). The booking sends no time. Empty / left out = start times. */
+	windows?: { from: string; to: string }[];
 	/** The option's people per booking (options[].capacity); left out = the product's. */
 	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
@@ -217,7 +220,7 @@ export interface BookingRequest {
 	// No price: the server calculates it. Any price in the body would be ignored.
 	channel: Channel;
 	date: string; // yyyy-mm-dd
-	time: string; // HH:mm
+	time?: string; // HH:mm; left out for an open-hours option (the server takes none)
 	tickets: Tickets;
 	fullName: string;
 	phone: { country: string; e164: string };

@@ -28,6 +28,7 @@ export interface ServerForm {
 		currency?: string;
 		priceFrom?: number | null;
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
+			scheduleMode?: string | null; windows?: { from?: string; to?: string }[] | null;
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
 			capacity?: { minPeople?: number; maxPeople?: number } | null;
@@ -102,6 +103,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
 		prices,
 		oldPrices,
+		// Open hours: the windows, valid and in order (a start time list is ignored then).
+		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) < str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
 		types: optionTypes(o.people),
 		capacity: minP >= 1 && maxP >= minP ? { minPeople: minP, maxPeople: maxP } : null,
 		included: lines(o.included),
@@ -209,7 +212,9 @@ function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleType
 
 export function mapProduct(p: ServerForm['product'], linkName: string | null = null, apiBase = ''): Product | null {
 	if (!p || !str(p.ref)) return null;
-	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && o.startTimes.length > 0);
+	// An option needs start times, or open-hours windows (sync with the back office, 22 Dec: those were left out).
+	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && (o.startTimes.length > 0 || !!o.windows?.length))
+		.map((o) => (o.windows?.length ? { ...o, startTimes: [] } : o));
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
 	// Sync with the back office (22 Dec): an option is booked with its own people (types, travelers or seats); the
 	// product's list is only a fallback. An option with none of them can't be booked; no option left: "not available".

@@ -675,3 +675,10 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 /* Sync with the back office (22 Dec): the option's seats left that day, when few. */
 .seats-left { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; padding: 9px 12.5px; border-radius: 11px; background: #fff4e5; color: var(--warn); font-size: 12.5px; font-weight: 600; }
 .seats-left svg { flex: none; }
+
+/* Sync with the back office (22 Dec): open hours on the option ticket (no times to pick). */
+.oc-w { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5.5px; }
+.oc-w li { padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font-size: 13px; font-weight: 700; color: var(--ink); text-align: center; }
+.oc-w-n { font-size: 11px; color: var(--muted); text-align: center; }
+.ocard.shut .oc-w li { color: var(--faint); background: var(--line-2); }
+@media (max-width: 767px) { .oc-w { flex-direction: row; flex-wrap: wrap; } .oc-w-n { text-align: left; } }
