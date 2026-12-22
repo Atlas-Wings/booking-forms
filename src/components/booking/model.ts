@@ -26,12 +26,14 @@ export interface Draft {
 	dropoff: PickupChoice | null;
 	/** byVehicle / bySeat options: the vehicle card the client picked ('' = the cheapest that fits). */
 	vehicleId: string;
+	/** Owner, 22 Dec: the group size, asked before the option ("How many people?"); the option's rows add up to it. */
+	people: number;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
 export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2'];
 
 /** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
  *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
@@ -83,6 +85,65 @@ export function startTickets(product: Product | null, optionId?: string): Ticket
 	return t;
 }
 
+/** Owner, 22 Dec: N people (the group size) as the option's rows: travelers or seats = {"traveler": N}; age types =
+ *  the current split when it still adds up to N (else the first type takes the difference, or all N). */
+export function ticketsFor(product: Product, optionId: string, n: number, prev: Tickets = {}): Tickets {
+	const o = product.options.find((x) => x.id === optionId);
+	if (!o) return {};
+	const types = typesOf(product, optionId);
+	if (o.vehicles || (types.length === 1 && types[0].code === TRAVELER)) return { [TRAVELER]: n };
+	if (!types.length) return {};
+	const t: Tickets = Object.fromEntries(types.map((p) => [p.code, Math.max(0, Math.floor(prev[p.code] ?? 0))]));
+	const diff = n - ticketTotal(t);
+	if (diff === 0 && ticketTotal(t) > 0) return t;
+	const first = (t[types[0].code] ?? 0) + diff;
+	if (first >= 0 && ticketTotal(t) > 0) return { ...t, [types[0].code]: first };
+	return Object.fromEntries(types.map((p, i) => [p.code, i === 0 ? n : 0]));
+}
+/** The most people an option takes (its capacity, the Form settings max, its last price range, its largest
+ *  vehicle) and, with the day, its seats left. */
+export function optionMax(product: Product, s: FormSettings, optionId: string, day: DayAvailability | null): number {
+	const o = product.options.find((x) => x.id === optionId);
+	if (!o) return 0;
+	let m = maxSeats(product, s, optionId);
+	if (o.priceRanges?.length) m = Math.min(m, o.priceRanges[o.priceRanges.length - 1].to);
+	if (o.vehicles) m = Math.min(m, Math.max(...o.vehicles.vehicles.map((v) => seatsOf(o.vehicles!, v))));
+	const left = seatsLeftOf(optionId, day);
+	return left === null ? m : Math.min(m, left);
+}
+/** Why an option can't take N people (null = it can): fewer than its minimum, more than it takes, seats left. */
+export function optionFit(product: Product, s: FormSettings, optionId: string, n: number, day: DayAvailability | null): string | null {
+	const min = capOf(product, optionId).minPeople;
+	if (n < min) return T.fitMin(min);
+	const left = seatsLeftOf(optionId, day);
+	if (left !== null && n > left) return T.seatsLeft(left);
+	const max = optionMax(product, s, optionId, null);
+	return n > max ? T.fitMax(max) : null;
+}
+/** The largest group the product takes (the options open that day, or all of them before a day is chosen). */
+export function maxGroup(product: Product, s: FormSettings, day: DayAvailability | null): number {
+	const open = product.options.filter((o) => optionDay(o.id, day) === 'open');
+	return Math.max(1, ...(open.length ? open : product.options).map((o) => optionMax(product, s, o.id, day)));
+}
+/** An option's price for N people, at the day prices: travelers (and a single row) = unit × N (with price ranges);
+ *  vehicles = the cheapest card that holds N; age types = the lead price × N, a "from" price (the ages come later). */
+export function groupPrice(product: Product, optionId: string, n: number, day: DayAvailability | null): { price: number; from: boolean } | null {
+	const o = product.options.find((x) => x.id === optionId);
+	if (!o || n < 1 || (day && optionDay(o.id, day) !== 'open')) return null;
+	if (o.vehicles) {
+		const v = bestVehicle(o.vehicles, n, o.id, day);
+		const t = v ? vehicleTotal(o.vehicles, v, n, o.id, day) : null;
+		return t === null ? null : { price: t, from: false };
+	}
+	const types = typesOf(product, optionId);
+	if (types.length === 1) {
+		const u = unitPrice(product, o.id, types[0].code, day, n);
+		return u === null ? null : { price: Math.round(u * n * 100) / 100, from: false };
+	}
+	const lead = dayLead(product, o.id, day).price;
+	return lead === null ? null : { price: Math.round(lead * n * 100) / 100, from: true };
+}
+
 /** Sync with the back office (22 Dec): an option's people rows: its own (age types, or one "Travelers" row), the
  *  product's legacy list only when it sends none. A vehicle option has none (it asks "Seats: N"). */
 export function typesOf(product: Product, optionId: string): PeopleType[] {
@@ -96,7 +157,8 @@ export const capOf = (product: Product, optionId: string) => product.options.fin
 // Sync with the back office (22 Dec): with several options none is picked at first, so the date strip shows every
 // day the product runs; once an option is picked, the days and prices are that option's.
 export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product | null = null): Draft => ({
-	date: '', optionId: product?.options.length === 1 ? product.options[0].id : '', time: '', tickets: startTickets(product, product?.options.length === 1 ? product.options[0].id : undefined), vehicleId: '',
+	people: 2,
+	date: '', optionId: product?.options.length === 1 ? product.options[0].id : '', time: '', tickets: product?.options.length === 1 ? ticketsFor(product, product.options[0].id, 2) : {}, vehicleId: '',
 	fullName: '', phoneCountry: detectCountry(), phone: '', email: '', email2: '',
 	language: browserLanguage(s.languages),
 	addOns: [],
@@ -117,7 +179,9 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		language: s.languages.includes(d.language) ? d.language : browserLanguage(s.languages),
 		optionId: option?.id ?? '',
 		time: option && d.time && option.startTimes.includes(d.time) ? d.time : '',
-		tickets: ticketTotal(kept) ? kept : startTickets(product, option?.id),
+		// No option yet: no rows (the group size is the count); else the saved rows, or the group size as its rows.
+		tickets: !option ? {} : ticketTotal(kept) ? kept : ticketsFor(product, option.id, Math.max(1, Math.floor(Number(d.people) || 0) || 2)),
+		people: Math.min(500, Math.max(1, Math.floor(Number(d.people) || 0) || ticketTotal(kept) || 2)),
 		vehicleId: sameOption && option?.vehicles?.vehicles.some((v) => v.id === d.vehicleId) ? d.vehicleId : '',
 		addOns: (Array.isArray(d.addOns) ? d.addOns : []).filter((id) => product.addOns.some((a) => a.id === id && a.pricing !== 'included')),
 		// A saved pickup is kept only for the same option (another option has other zones).
@@ -184,7 +248,7 @@ export function sampleDraft(s: FormSettings, product: Product): Draft {
 		if (codes.includes('child')) t.child = 1;
 	}
 	return {
-		...emptyDraft(s, product), date: toKey(d), optionId: option.id, time: option.startTimes[Math.min(1, option.startTimes.length - 1)], tickets: t,
+		...emptyDraft(s, product), people: ticketTotal(t), date: toKey(d), optionId: option.id, time: option.startTimes[Math.min(1, option.startTimes.length - 1)], tickets: t,
 		fullName: 'Emma Johansson-Whitfield', phoneCountry: 'GB', phone: '7911 123456',
 		email: 'emma.johansson@gmail.com', email2: 'emma.johansson@gmail.com', language: 'en',
 	};
@@ -313,7 +377,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if ((d.dropoff?.address ?? '').trim().length > 200) e.dropoff = T.errPickupLong;
 	}
 	const vr = option?.vehicles ?? null;
-	if (vr) {
+	if (!option) { /* no option yet: its rows are not known; the option error asks for it */ }
+	else if (vr) {
 		const n = seatCount(d);
 		if (n < 1) e.tickets = T.errTickets;
 		else if (n < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);

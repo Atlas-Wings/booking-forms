@@ -15,7 +15,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, optionDay, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, optionDay, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -259,7 +259,8 @@ export default function BookingApp() {
 		if (stepNo === 1) return;
 		if (pushed.current > 0) history.back(); else goStep((stepNo === 3 && skip2 ? 1 : stepNo - 1) as StepNo, false);
 	};
-	const skip2 = !!product && !hasExtras(draft, product);
+	// Only once an option is picked (step 2 depends on it).
+	const skip2 = !!product && !!draft.optionId && !hasExtras(draft, product);
 	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)), !!(product && dropoffRule(draft, product)));
 
 	// After Send with errors: scroll to the first wrong field and focus it.
@@ -396,8 +397,8 @@ export default function BookingApp() {
 		// ?mock_opt=<n> (the option, from 0), ?mock_seats=<n> (a vehicle option's seats), ?mock_date=YYYY-MM-DD: for checks and screenshots.
 		const opt = mockValue('mock_opt') ? product.options[Number(mockValue('mock_opt'))] : undefined;
 		const seats = Number(mockValue('mock_seats'));
-		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: startTickets(product, opt.id) }));
-		if (seats > 0) setDraft((d) => ({ ...d, tickets: { [TRAVELER]: seats } }));
+		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: ticketsFor(product, opt.id, d.people || 2), people: d.people || 2 }));
+		if (seats > 0) setDraft((d) => ({ ...d, people: seats, tickets: ticketsFor(product, d.optionId, seats) }));
 		if (/^\d{4}-\d{2}-\d{2}$/.test(mockValue('mock_date'))) setDraft((d) => ({ ...d, date: mockValue('mock_date') }));
 		if (!m.length) return;
 		if (m.includes('err')) { setDraft({ ...emptyDraft(settings, product), tickets: {}, email: 'emma.johansson@gmail', email2: 'emma.johanson@gmail.com', phoneCountry: 'GB', phone: '7911 123456', fullName: '' }); setSubmitted(true); }

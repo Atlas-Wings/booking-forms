@@ -12,7 +12,7 @@ import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, cardFrom, chosenVehicle, fits, rangeOf, seatCount, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
+	capOf, cardFrom, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -64,8 +64,8 @@ function DateTile({ date }: { date: string }) {
 	return <span className="dtile"><small>{f({ weekday: 'short' })}</small><b className="num">{d.getDate()}</b><small>{f({ month: 'short' })}</small></span>;
 }
 
-function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
-	type: PeopleType; value: number; price: string | null; old: string | null; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean;
+function TicketRow({ type, value, price, old, canAdd, onChange, disabled, canRemove = true }: {
+	type: PeopleType; value: number; price: string | null; old: string | null; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean; canRemove?: boolean;
 }) {
 	const age = T.ageRange(type.minAge, type.maxAge);
 	// The travelers row reads "Travelers" (its people word stays "2 travelers").
@@ -74,7 +74,7 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
 		<div className="tkr" data-k={type.code}>
 			<span className="two"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}{T.notCounted}</>}</small></span>
 			<span className="cnt">
-				<button type="button" className="cb" disabled={disabled || value <= 0} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
+				<button type="button" className="cb" disabled={disabled || value <= 0 || !canRemove} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
 				<b className="num" aria-live="polite">{value}</b>
 				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 			</span>
@@ -178,6 +178,9 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 				{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.date}</span>}
 			</section>
 
+			{/* Owner, 22 Dec: the group size comes before the option (date → people → option + time). */}
+			<GroupSize draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} day={day} dis={dis} />
+
 			{/* Owner, 22 Dec: no "Select a time" section. Each option ticket has its start times on the right (under the
 			    option on phone); a time of another option picks that option too. An option closed or sold out on the
 			    chosen day is greyed and can't be picked. Shown for one option too (its times are here). */}
@@ -187,11 +190,17 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 					{product.options.map((o) => {
 						const on = o.id === draft.optionId;
 						const st = optionDay(o.id, day);
-						const shut = st !== 'open';
-						const from = shut ? null : dayLead(product, o.id, day).price;
+						// Owner, 22 Dec: an option closed that day, or that can't take the group (its people per booking,
+						// seats left, last price range, largest vehicle), is greyed with the reason.
+						const fit = st === 'open' ? optionFit(product, settings, o.id, draft.people, day) : null;
+						const shut = st !== 'open' || !!fit;
+						// Its price for the group (a "from" price for age types: the ages come after).
+						const gp = shut ? null : groupPrice(product, o.id, draft.people, day);
 						const unit = leadLabel(product, o.id);
-						// The back office's "was" price of the option's lead row, struck through when higher.
-						const was = o.oldPrices?.[leadType(product, o.id)?.code ?? ''] ?? null;
+						const lead = shut ? null : dayLead(product, o.id, day).price;
+						// The back office's "was" price of the option's lead row, struck through when higher (× the group).
+						// With price ranges: the old price of the range that holds the group (none: nothing struck).
+						const was = o.vehicles ? null : o.priceRanges?.length ? rangeOf(o.priceRanges, draft.people)?.oldPrice ?? null : o.oldPrices?.[leadType(product, o.id)?.code ?? ''] ?? null;
 						const list = o.included.length + o.notIncluded.length > 0;
 						const pick = (time?: string) => {
 							if (o.id === draft.optionId) { if (time !== undefined) { up({ time }); touch('time'); } return; }
@@ -199,7 +208,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							// (or no option was picked yet), the count starts again for the new option.
 							const rows = (id: string) => (product.options.find((x) => x.id === id)?.vehicles ? TRAVELER : typesOf(product, id).map((p) => p.code).join());
 							const kind = !option || rows(o.id) !== rows(option.id);
-							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', ...(kind ? { tickets: startTickets(product, o.id) } : {}) });
+							// The group size stays; the new option's rows add up to it.
+							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', tickets: ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets) });
 							touch('option');
 							if (time !== undefined) touch('time');
 						};
@@ -226,8 +236,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 												{o.description && <span className="oc-d">{o.description}</span>}
 											</span>
 											<span className="oc-r">
-												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
-													: from !== null && <span className="oc-p"><small>{T.from}</small>{was !== null && was > from && <s className="num">{money(was)}</s>}<b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
+												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
+													: gp && <span className="oc-p" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>{gp.from && <small>{T.from}</small>}
+														{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
+														<b className="num">{money(gp.price)}</b><small>{T.forPeople(draft.people)}</small></span>}
 												<span className="oc-m">
 													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
 													{o.durationMinutes && <span><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
@@ -273,8 +285,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.option}</span>}
 				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.time}</span>}
 			</section>
-			{/* Owner, 22 Dec: the number of tickets is on step 1, after the option and its time. */}
-			<TicketFields draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} day={day} dis={dis} />
+			{/* Owner, 22 Dec: after the option: its ages (age types) or its vehicles. */}
+			<PeopleRows draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} day={day} dis={dis} />
 		</>
 	);
 }
@@ -386,52 +398,78 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis }
 	);
 }
 
-/** The number of tickets for the chosen option (owner, 22 Dec: on step 1, after the option and its time): people
- *  types, travelers (with price ranges) or seats + vehicle cards. On the page, and in the receipt's "Edit" sheets. */
-export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+/** Owner, 22 Dec: step 1 asks the group size before the option ("How many people?", 1 to the largest group an
+ *  option open that day takes). Once an option is picked, its limits apply and its rows follow the count. */
+export function GroupSize({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+	const money = moneyFmt(product.currency);
+	const option = optionOf(draft, product);
+	const n = draft.people;
+	const max = option ? optionMax(product, settings, option.id, day) : maxGroup(product, settings, day);
+	const least = option ? Math.max(1, capOf(product, option.id).minPeople) : 1;
+	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
+	const gp = option ? groupPrice(product, option.id, n, day) : null;
+	const set = (x: number) => {
+		const people = Math.max(1, x);
+		const rule = option?.vehicles;
+		const picked = rule?.vehicles.find((v) => v.id === draft.vehicleId);
+		up({ people, ...(option ? { tickets: ticketsFor(product, option.id, people, draft.tickets) } : {}), ...(rule && picked && !fits(rule, picked, people) ? { vehicleId: '' } : {}) });
+		touch('tickets');
+	};
+	return (
+		<section className="sec-b" id="s-people" data-field="tickets">
+			<h2>{T.groupT}</h2>
+			<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.groupT}>
+				<div className="tkr grp">
+					<span className="two"><b>{T.groupRow}</b><small>{T.groupS}</small></span>
+					<span className="cnt">
+						<button type="button" className="cb" disabled={dis || n <= least} aria-label={T.fewer(T.groupRow)} onClick={() => set(n - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
+						<b className="num" aria-live="polite">{n}</b>
+						<button type="button" className="cb plus" disabled={dis || n >= max} aria-label={T.more(T.groupRow)} onClick={() => set(n + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
+					</span>
+					<span className="tkp num">{gp ? <>{gp.from && <small className="muted">{T.from} </small>}{money(gp.price)}</> : ''}</span>
+				</div>
+			</div>
+			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
+			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
+			{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
+				: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
+		</section>
+	);
+}
+
+/** Owner, 22 Dec: after the option, what it needs on top of the group size: the ages (an option priced by age
+ *  types: the N people split into its types, all in the first at first), or the vehicle cards. Travelers: nothing. */
+export function PeopleRows({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+	const option = optionOf(draft, product);
+	if (!option) return null;
+	if (option.vehicles) return <VehicleCards {...{ draft, up, touch, errors, product, day, dis }} />;
+	const types = typesOf(product, option.id);
+	if (types.length <= 1) return null;
 	const money = moneyFmt(product.currency);
 	const t = draft.tickets;
-	// Sync with the back office (22 Dec): the option's own people per booking and rows (no count per row), and its
-	// seats left that day.
-	const left = seatsLeftOf(draft.optionId, day);
-	const max = Math.min(maxSeats(product, settings, draft.optionId), left ?? Infinity);
-	const option = optionOf(draft, product);
-	// Batch 15: travelers price ranges: no more tickets than the last range.
-	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
-	const lastTo = ranges ? ranges[ranges.length - 1].to : Infinity;
-	const canAdd = (p: PeopleType) => (!p.countsInSeats || countedTickets(t, product, draft.optionId) < max) && (p.code !== TRAVELER || (t[p.code] ?? 0) < lastTo);
-	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
-	// Several options and none picked yet: the rows depend on the option.
-	if (!option && product.options.length > 1) {
-		return (
-			<section className="sec-b" id="s-tickets" data-field="tickets">
-				<h2>{T.selectTickets}</h2>
-				<p className="sub">{T.ticketsAfterOption}</p>
-			</section>
-		);
-	}
-	if (option?.vehicles) return <SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />;
+	const max = optionMax(product, settings, option.id, day);
+	const total = ticketTotal(t);
+	const canAdd = (p: PeopleType) => !p.countsInSeats || countedTickets(t, product, option.id) < max;
+	const setTicket = (code: string, v: number) => {
+		const next = { ...t, [code]: Math.max(0, v) };
+		// The group size follows the split.
+		up({ tickets: next, people: Math.max(1, ticketTotal(next)) });
+		touch('tickets');
+	};
 	return (
-		<>
-			<section className="sec-b" id="s-tickets" data-field="tickets">
-				<h2>{T.selectTickets}</h2>
-				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
-					{typesOf(product, draft.optionId).map((p) => {
-						const u = unitPrice(product, draft.optionId, p.code, day, t[p.code] ?? 0);
-						// The struck "was" price: the back office's old price (oldPrice), else the product price when the day
-						// price is lower. With price ranges: the range's own old price, else its price.
-						const r = ranges && p.code === TRAVELER ? rangeOf(ranges, Math.max(1, t[p.code] ?? 0)) : null;
-						const base = r ? r.oldPrice ?? r.price : option?.oldPrices?.[p.code] ?? option?.prices[p.code] ?? null;
-						return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
-							old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
-					})}
-				</div>
-				{ranges && <RangeHint ranges={ranges} n={t[TRAVELER] ?? 0} optionId={draft.optionId} day={day} money={money} />}
-				<SeatsLeft left={left} />
-				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
-					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, Math.min(max, lastTo))}</small>}
-			</section>
-		</>
+		<section className="sec-b" id="s-split">
+			<h2>{T.splitT}</h2>
+			<p className="sub">{T.splitS(total)}</p>
+			<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.splitT}>
+				{types.map((p) => {
+					const u = unitPrice(product, option.id, p.code, day, t[p.code] ?? 0);
+					// The struck "was" price: the back office's old price, else the product price when the day price is lower.
+					const base = option.oldPrices?.[p.code] ?? option.prices[p.code] ?? null;
+					return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)} canRemove={total > 1}
+						old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
+				})}
+			</div>
+		</section>
 	);
 }
 
@@ -450,71 +488,43 @@ function RangeHint({ ranges, n, optionId, day, money }: { ranges: SeatRange[]; n
 	return <p className="range-h" role="status"><Ic n="Verify" size={14.5} />{text}</p>;
 }
 
-/** byVehicle / bySeat (batch 13): "Seats: N" (a stepper, like the tickets), then the vehicle cards, cheapest first.
- *  A card that can't hold N is disabled with the reason; the cheapest that fits is shown as chosen until the client
- *  picks another. Prices are the day prices: "from €12 / seat" (bySeat) or "€80 / vehicle", and the total for N. */
-function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
+/** byVehicle / bySeat (batch 13; owner, 22 Dec: the count is the group size above): the vehicle cards, cheapest
+ *  first. A card that can't hold N is disabled with the reason; the cheapest that fits is shown as chosen until the
+ *  client picks another. Prices are the day prices: "from €12 / seat" (bySeat) or "€80 / vehicle", and the total. */
+function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'day' | 'dis'>) {
 	const rule = optionOf(draft, product)!.vehicles!;
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const seat = rule.mode === 'bySeat';
-	const left = seatsLeftOf(draft.optionId, day);
-	const most = Math.min(maxSeats(product, settings, draft.optionId), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))), left ?? Infinity);
-	const least = Math.max(1, capOf(product, draft.optionId).minPeople);
 	const chosen = chosenVehicle(draft, product, day);
-	const label = seat ? T.seatsLabel : T.travelersLabel;
 	const count = (x: number) => (seat ? T.seatsN(x) : T.travelersN(x));
-	const setN = (x: number) => {
-		const picked = rule.vehicles.find((v) => v.id === draft.vehicleId);
-		// A picked card too small for the new count: back to "the cheapest that fits".
-		up({ tickets: { [TRAVELER]: Math.max(0, x) }, ...(picked && !fits(rule, picked, x) ? { vehicleId: '' } : {}) });
-		touch('tickets');
-	};
-	const total = chosen ? vehicleTotal(rule, chosen, n, draft.optionId, day) : null;
 	return (
-		<>
-			<section className="sec-b" id="s-tickets" data-field="tickets">
-				<h2>{seat ? T.seatsT : T.travelersT}</h2>
-				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={label}>
-					<div className="tkr" data-k={TRAVELER}>
-						<span className="two"><b>{label}</b><small>{T.seatsSub}</small></span>
-						<span className="cnt">
-							<button type="button" className="cb" disabled={dis || n <= least} aria-label={T.fewerSeats} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
-							<b className="num" aria-live="polite">{n}</b>
-							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.moreSeats} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
-						</span>
-						<span className="tkp num">{total !== null ? money(total) : '—'}</span>
-					</div>
-				</div>
-				<SeatsLeft left={left} />
-				<h3 className="veh-h">{T.chooseVehicle}</h3>
-				<div className="vehs" role="radiogroup" aria-label={T.chooseVehicle}>
-					{rule.vehicles.map((v) => {
-						const ok = fits(rule, v, n);
-						const on = chosen?.id === v.id;
-						const t = vehicleTotal(rule, v, n, draft.optionId, day);
-						const from = cardFrom(rule, v, draft.optionId, day);
-						return (
-							<label key={v.id} className={`vcard${on ? ' on' : ''}${ok ? '' : ' dis'}`} title={ok ? undefined : T.vehicleTooSmall(n)}>
-								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || !ok}
-									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
-								<span className={`radio${on ? ' on' : ''}`} />
-								<span className="two grow">
-									<b className="ell" title={v.name}>{v.name}</b>
-									<small><Ic n="People" size={11.5} />{T.upToSeats(seatsOf(rule, v))}</small>
-								</span>
-								<span className="vc-p">
-									<span className="num">{seat && <small>{T.from} </small>}<b>{money(from)}</b> <small>{seat ? T.perSeat : T.perVehicle}</small></span>
-									<small id={`veh-${v.id}`} className={ok ? 'vc-t num' : 'vc-x'}>{ok && t !== null ? T.vehicleFor(money(t), count(n)) : T.vehicleTooSmall(n)}</small>
-								</span>
-							</label>
-						);
-					})}
-				</div>
-				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
-					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, most)}</small>}
-			</section>
-		</>
+		<section className="sec-b" id="s-vehicles">
+			<h2>{T.chooseVehicle}</h2>
+			<div className={`vehs${errors.tickets ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle}>
+				{rule.vehicles.map((v) => {
+					const ok = fits(rule, v, n);
+					const on = chosen?.id === v.id;
+					const t = vehicleTotal(rule, v, n, draft.optionId, day);
+					const from = cardFrom(rule, v, draft.optionId, day);
+					return (
+						<label key={v.id} className={`vcard${on ? ' on' : ''}${ok ? '' : ' dis'}`} title={ok ? undefined : T.vehicleTooSmall(n)}>
+							<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || !ok}
+								aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
+							<span className={`radio${on ? ' on' : ''}`} />
+							<span className="two grow">
+								<b className="ell" title={v.name}>{v.name}</b>
+								<small><Ic n="People" size={11.5} />{T.upToSeats(seatsOf(rule, v))}</small>
+							</span>
+							<span className="vc-p">
+								<span className="num">{seat && <small>{T.from} </small>}<b>{money(from)}</b> <small>{seat ? T.perSeat : T.perVehicle}</small></span>
+								<small id={`veh-${v.id}`} className={ok ? 'vc-t num' : 'vc-x'}>{ok && t !== null ? T.vehicleFor(money(t), count(n)) : T.vehicleTooSmall(n)}</small>
+							</span>
+						</label>
+					);
+				})}
+			</div>
+		</section>
 	);
 }
 
@@ -659,6 +669,8 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	const money = moneyFmt(product.currency);
 	const rule = vehicleRule(draft, product);
 	const v = rule ? chosenVehicle(draft, product, day) : null;
+	// No option yet: no price lines (the option cards show the prices for the group).
+	if (!optionOf(draft, product) && product.options.length > 1) return [];
 	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, "Travelers (Van)").
 	const ranged = !rule && !!optionOf(draft, product)?.priceRanges?.length;
 	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
@@ -719,13 +731,16 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	const dur = duration(product, draft);
 	const people = peopleLine(draft, product, day);
 	const n = ticketTotal(draft.tickets);
+	// Owner, 22 Dec: no option yet: the group size ("2 people").
+	const group = !option && draft.people ? T.peopleN(draft.people) : null;
 	return (
 		<ul className="ilines">
 			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}>{option.name}</span></li>}
 			{isOpenHours(option)
 				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
 				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
-			<li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>
+			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
+				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>}
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
 		</ul>
@@ -867,7 +882,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 			<div className="sheet edit-sheet" role="dialog" aria-modal="true" aria-label={kind === 'when' ? T.editWhen : T.editTickets} ref={box} tabIndex={-1}>
 				<span className="grab" aria-hidden />
 				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
-				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><TicketFields {...fp} /><ExtraFields {...fp} /></>}</div>
+				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><GroupSize {...fp} /><PeopleRows {...fp} /><ExtraFields {...fp} /></>}</div>
 				<div className="edit-f">
 					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? money(est) : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>

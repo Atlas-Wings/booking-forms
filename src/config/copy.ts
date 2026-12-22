@@ -174,6 +174,16 @@ export const EN = {
 	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
+	// Owner, 22 Dec: step 1 asks the group size before the option.
+	groupT: 'How many people?',
+	groupS: 'Everyone in your group, children too',
+	groupRow: 'People',
+	peopleN: (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`,
+	forPeople: (n: number) => `for ${n} ${n === 1 ? 'person' : 'people'}`,
+	fitMin: (n: number) => `For ${n} people or more`,
+	fitMax: (n: number) => `For up to ${n} people`,
+	splitT: 'Who is coming?',
+	splitS: (n: number) => `Tell us the ages of your ${n === 1 ? 'traveler' : `${n} people`}.`,
 	travelerUnit: 'Traveler',
 	// The option's guide for sale (per booking).
 	guideT: (type: string | null) => ({ driver: 'Driver-guide', local: 'Local guide', certified: 'Certified guide', cookingInstructor: 'Cooking instructor' } as Record<string, string>)[type ?? ''] ?? 'Private guide',
