@@ -57,9 +57,11 @@ export async function getForm(productId: string | null, brandId: string | null, 
 }
 
 /** The open, closed and full days of one month ("YYYY-MM"), with the day prices. Throws on any failure. */
-export async function getAvailability(productId: string, brandId: string, month: string): Promise<MonthAvailability> {
+export async function getAvailability(productId: string, brandId: string, month: string, holdToken?: string | null): Promise<MonthAvailability> {
 	if (USE_MOCK) return mockGetAvailability(productId, month);
 	const q = new URLSearchParams({ product: productId, month, brand: brandId });
+	// Batch 16: the client's own spot hold is left out of the seats left.
+	if (holdToken) q.set('holdToken', holdToken);
 	const res = await call(`/api/public/availability?${q}`);
 	if (!res.ok) throw new Error(`availability ${res.status}`);
 	return mapAvailability(await body(res), month);
@@ -102,6 +104,9 @@ export async function sendRequest(req: BookingRequest, idempotencyKey: string): 
 		if (done) return done;
 		throw { kind: 'duplicate' } satisfies SendError;
 	}
+	// Batch 16: the spot hold ran out, or is of other choices than the request.
+	if (res.status === 409 && code === 'hold_expired') throw { kind: 'holdExpired' } satisfies SendError;
+	if (res.status === 409 && code === 'hold_mismatch') throw { kind: 'holdMismatch' } satisfies SendError;
 	if (res.status === 429) {
 		const header = Number(res.headers.get('Retry-After'));
 		const extra = Number(b?.retryAfterSeconds);
@@ -145,7 +150,7 @@ export async function createHold(brandId: string, body: HoldBody): Promise<Hold>
 	const code = String(b?.error ?? '');
 	if (res.status === 409 && code === 'not_enough') throw { kind: 'notEnough', seatsLeft: Math.max(0, Number(b?.seatsLeft) || 0) } satisfies HoldError;
 	if (res.status === 409 && code === 'full') throw { kind: 'full' } satisfies HoldError;
-	if (res.status === 429) throw { kind: 'tooMany' } satisfies HoldError;
+	if (res.status === 429 && code === 'too_many_holds') throw { kind: 'tooMany' } satisfies HoldError;
 	throw { kind: 'failed' } satisfies HoldError;
 }
 /** Batch 16: a hold's status (when the countdown reaches 0). Throws on any failure. */

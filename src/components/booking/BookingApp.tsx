@@ -196,12 +196,13 @@ export default function BookingApp() {
 	const brand = cfg?.brand ?? stateBrand ?? DEFAULT_BRAND;
 
 	// The open, closed and full days, loaded one month at a time when the date picker shows it.
+	const holdTokenRef = useRef<string | null>(null); // batch 16: availability leaves the client's own hold out
 	const loadMonth = useCallback(async (month: string, quiet = false) => {
 		if (!cfg) return;
 		// quiet (batch 12, after an "Edit"): keep the shown days while the fresh ones load.
 		if (!quiet) setMonths((m) => ({ ...m, [month]: 'loading' }));
 		try {
-			const a = await getAvailability(cfg.product.id, cfg.brand.id, month);
+			const a = await getAvailability(cfg.product.id, cfg.brand.id, month, holdTokenRef.current);
 			setMonths((m) => ({ ...m, [month]: a }));
 		} catch {
 			if (!quiet) setMonths((m) => ({ ...m, [month]: 'error' }));
@@ -292,6 +293,7 @@ export default function BookingApp() {
 		: null;
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
+	holdTokenRef.current = hold.token;
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
 	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
 	// Google Pay: its sheet opens only when the form is right and the spot is held; its approval runs send().
@@ -406,6 +408,14 @@ export default function BookingApp() {
 			} else if (err.kind === 'reasons') {
 				// A reason with no field on the form: said in plain words (never a bare "Could not send").
 				setFailed({ t: T.checkT, p: err.text });
+			} else if (err.kind === 'holdExpired') {
+				// The bar says "Your time ran out" with "Hold again"; the choices and details stay.
+				hold.expire();
+				document.querySelector('.hold')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			} else if (err.kind === 'holdMismatch') {
+				// A new hold of what the form shows now (it frees the old one), then the client pays again.
+				hold.again();
+				setFailed({ t: T.holdMismatchT, p: T.holdMismatchP });
 			} else if (err.kind === 'duplicate') {
 				setFailed({ t: T.dupT, p: T.dupP });
 			} else if (err.kind === 'paymentUnavailable') {

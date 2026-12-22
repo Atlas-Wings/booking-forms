@@ -265,6 +265,8 @@ export type SendError =
 	| { kind: 'paymentUnavailable' } // 502: Stripe could not open the payment (the booking was cancelled)
 	| { kind: 'reasons'; text: string } // 400 with reasons the form has no field for: shown in plain words
 	| { kind: 'duplicate' } // 409 duplicate_request without the booking in the body: "We already got your booking"
+	| { kind: 'holdExpired' } // batch 16: 409 hold_expired: the spot hold ran out ("Your time ran out")
+	| { kind: 'holdMismatch' } // batch 16: 409 hold_mismatch: the hold is of other choices (a new hold, then Pay again)
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
 export type LoadResult =

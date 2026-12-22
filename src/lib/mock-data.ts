@@ -205,6 +205,9 @@ export async function mockSendRequest(req: BookingRequest, key: string): Promise
 	// is lost (network), the retry gets through.
 	const ms = mockValue('mock_send');
 	if (ms === 'duplicate') throw { kind: 'duplicate' } satisfies SendError;
+	// Batch 16: ?mock_send=holdexpired | holdmismatch (the first send only).
+	if (ms === 'holdexpired' && mockSends === 1) throw { kind: 'holdExpired' } satisfies SendError;
+	if (ms === 'holdmismatch' && mockSends === 1) throw { kind: 'holdMismatch' } satisfies SendError;
 	if (ms === 'lostonce' && mockSends === 1) throw { kind: 'failed' } satisfies SendError;
 	const r = await mockSendNew(req);
 	mockKeys.set(key, r);

@@ -181,6 +181,8 @@ export const EN = {
 	holdNewT: 'New hold started',
 	holdNewS: 'your spot is held for',
 	holdExpiredT: 'Your time ran out',
+	holdMismatchT: 'Your spot is held again',
+	holdMismatchP: 'Your choices changed while you were paying. Check them, then press Pay again.',
 	holdExpiredP: 'Your spot was freed. Your choices and details are kept.',
 	holdAgain: 'Hold again',
 	holdFailedT: 'We could not hold your spot',

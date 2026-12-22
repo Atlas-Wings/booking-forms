@@ -100,11 +100,13 @@ export function useHold({ on, brandId, body, minutes, keepFresh = false }: { on:
 
 	/** "Hold again" (time ran out, or a failed hold): a new hold of the same choices. */
 	const again = useCallback(() => { if (body && key) void hold(body, key, true); }, [body, key, hold]);
+	/** The server said the hold ran out (409 hold_expired on the booking request): "Your time ran out". */
+	const expire = useCallback(() => { run.current++; token.current = null; setState({ s: 'expired', minutes }); }, [minutes]);
 	/** The booking was sent with this hold: it is the booking's now (never released here). */
 	const done = useCallback(() => { converted.current = true; }, []);
 
 	const left = state.s === 'active' ? Math.max(0, Math.ceil((state.endsAt - now) / 1000)) : 0;
-	return { state, left, token: state.s === 'active' ? state.token : null, again, done };
+	return { state, left, token: state.s === 'active' ? state.token : null, again, done, expire };
 }
 
 /** "15:00" */
