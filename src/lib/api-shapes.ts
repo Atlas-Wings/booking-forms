@@ -32,6 +32,7 @@ export interface ServerForm {
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
 			capacity?: { minPeople?: number; maxPeople?: number } | null;
+			guide?: { provided?: boolean | null; type?: string | null; languages?: string[] | null; otherLanguage?: string | null; included?: boolean | null; price?: number | null } | null;
 			perkIds?: string[] | null;
 			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
 				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
@@ -106,6 +107,10 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		// Open hours: the windows, valid and in order (a start time list is ignored then).
 		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) < str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
 		types: optionTypes(o.people),
+		// A guide for sale: provided and not included (the server's guideForSale), with its price per booking.
+		guide: o.guide?.provided === true && o.guide.included === false && money(o.guide.price) !== null
+			? { price: money(o.guide.price)!, type: str(o.guide.type) || null, languages: (o.guide.languages ?? []).map((l) => (l === 'other' ? str(o.guide?.otherLanguage) : str(l))).filter(Boolean).slice(0, 6) }
+			: null,
 		capacity: minP >= 1 && maxP >= minP ? { minPeople: minP, maxPeople: maxP } : null,
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),

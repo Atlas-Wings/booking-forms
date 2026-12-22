@@ -18,6 +18,8 @@ export interface Draft {
 	language: string;
 	/** Batch 12: the optional add-ons the client added (ids). Required ones are always in, not listed here. */
 	addOns: string[];
+	/** Sync with the back office (22 Dec): the client added the option's guide (sold per booking). */
+	guide?: boolean;
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
 	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
@@ -42,10 +44,12 @@ export function stepProgress(n: StepNo, errors: Errors, withPickup = false, with
 	const f = n === 1 ? (['date', 'time', 'tickets'] as FieldKey[]) : n === 2 ? ([...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
 	return f.length ? f.filter((k) => !errors[k]).length / f.length : 1;
 }
-/** Step 2 ("Pickup & extras") has something to choose: a pickup or drop-off point, or a paid add-on. None: skipped. */
+/** Step 2 ("Pickup & extras") has something to choose: a pickup or drop-off point, a guide or a paid add-on. None: skipped. */
 export function hasExtras(d: Draft, product: Product): boolean {
-	return !!pickupRule(d, product) || !!dropoffRule(d, product) || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
+	return !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
+/** The option's guide, when the client added it and the option sells one. */
+export const guideOf = (d: Draft, product: Product) => (d.guide ? optionOf(d, product)?.guide ?? null : null);
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
 export function stripStartFor(date: string, minDay: Date): Date {
 	if (!date) return minDay;
@@ -119,6 +123,7 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
 		dropoff: option && d.optionId === option.id && option.dropoff && d.dropoff ? d.dropoff : null,
+		guide: !!(option && d.optionId === option.id && option.guide && d.guide),
 	};
 }
 
@@ -251,6 +256,9 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	const dz = pickupZone(dropoffRule(d, product), d.dropoff);
 	if (dz) sum += dz.price;
 	for (const a of chosenAddOns(d, product)) sum += addOnAmount(a, d);
+	// The guide, per booking (server BookingPricing: the option's guide price once).
+	const g = guideOf(d, product);
+	if (g) sum += g.price;
 	const rule = vehicleRule(d, product);
 	if (rule) {
 		const v = chosenVehicle(d, product, day);
@@ -353,6 +361,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		website: anti.website,
 		startedAt: anti.startedAt,
 		extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })),
+		...(guideOf(d, product) ? { guide: true } : {}),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
 	};

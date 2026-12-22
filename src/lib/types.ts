@@ -33,6 +33,9 @@ export interface ProductOption {
 	/** Open hours (server scheduleMode "open", batch 6): no start times; the visitor comes any time in these
 	 *  windows ("09:00"–"13:00"). The booking sends no time. Empty / left out = start times. */
 	windows?: { from: string; to: string }[];
+	/** A guide the client can add (options[].guide: provided and not included): its price per booking, its type
+	 *  (driver, local, certified, cookingInstructor) and languages. null = none for sale (none, or included). */
+	guide?: { price: number; type: string | null; languages: string[] } | null;
 	/** The option's people per booking (options[].capacity); left out = the product's. */
 	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
@@ -238,6 +241,8 @@ export interface BookingRequest {
 	pickup?: PickupChoice;
 	/** byVehicle / bySeat options: the chosen vehicle card (left out = the server picks the cheapest that fits). */
 	vehicleClassId?: string;
+	/** Sync with the back office (22 Dec): true = add the option's guide (its price per booking). */
+	guide?: boolean;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
 	dropoff?: PickupChoice;
 }

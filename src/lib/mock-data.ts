@@ -101,6 +101,7 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
+				guide: { price: 25, type: 'local', languages: ['en', 'fr'] }, // sync with the back office (22 Dec): a guide for sale
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.
 			{ id: 'opt_gardens', name: 'Gardens of the valley — entry ticket', description: 'Walk the gardens at your own pace.', durationMinutes: 120,

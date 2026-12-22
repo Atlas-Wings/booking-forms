@@ -11,7 +11,7 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, cardFrom, chosenVehicle, fits, rangeOf, seatCount, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
@@ -379,7 +379,8 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis }
 		<>
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
-			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })}
+				onGuide={(on) => up({ guide: on })} />
 		</>
 	);
 }
@@ -674,6 +675,8 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		if (z) lines.push({ k: 'pickup', label: T.pickupPriceLine(z.place ?? T.pickupZoneKm(String(z.ringKm))), each: null, sum: z.price > 0 ? money(z.price) : T.free });
 		const dz = pickupZone(dropoffRule(draft, product), draft.dropoff);
 		if (dz) lines.push({ k: 'dropoff', label: T.dropoffPriceLine(T.upToKm(String(dz.ringKm))), each: null, sum: dz.price > 0 ? money(dz.price) : T.free });
+		const g = guideOf(draft, product);
+		if (g) lines.push({ k: 'guide', label: T.guideT(g.type), each: null, sum: money(g.price) });
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
@@ -741,15 +744,29 @@ const PERK_ICON: Record<string, IconName> = { food_drinks: 'Coffee', accommodati
 /** Batch 12 (design/batch-12/PLAN.md §2-3): "Experience add-ons" of the chosen option. A paid one is a plain row
  *  with a switch on the right (owner, 17 Dec); a required one is switched on and locked, with a small "Required" tag. Included ones are part of the
  *  trip (the option card lists them), so they are not shown here. */
-function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product: Product; disabled: boolean; onToggle: (id: string, on: boolean) => void }) {
+function AddOns({ draft, product, disabled, onToggle, onGuide }: { draft: Draft; product: Product; disabled: boolean; onToggle: (id: string, on: boolean) => void; onGuide: (on: boolean) => void }) {
 	const list = addOnsOf(product, draft.optionId).filter((a) => a.pricing !== 'included');
-	if (!list.length) return null;
+	// Sync with the back office (22 Dec): the option's guide for sale (not included), first in the list.
+	const guide = optionOf(draft, product)?.guide ?? null;
+	if (!list.length && !guide) return null;
 	const money = moneyFmt(product.currency);
 	return (
 		<section className="sec-b" id="s-addons">
 			<h2>{T.addOnsTitle}</h2>
 			<p className="sub">{T.addOnsS}</p>
 			<div className="adds" role="group" aria-label={T.addOnsT}>
+				{guide && (
+					<label className={`add${draft.guide ? ' on' : ''}`}>
+						<span className="add-i" aria-hidden><Ic n="Teacher" size={16} /></span>
+						<span className="two grow">
+							<b className="ell" title={T.guideT(guide.type)}>{T.guideT(guide.type)}</b>
+							<small>{[guide.languages.length ? T.guideLangs(guide.languages) : '', T.addOnPerGroup(money(guide.price))].filter(Boolean).join(' · ')}</small>
+						</span>
+						<span className="num add-p">{money(guide.price)}</span>
+						<input type="checkbox" role="switch" className="sr-only" checked={!!draft.guide} disabled={disabled} onChange={(e) => onGuide(e.target.checked)} />
+						<span className={`sw${draft.guide ? ' on' : ''}`} aria-hidden><span /></span>
+					</label>
+				)}
 				{list.map((a) => {
 					const on = a.required || draft.addOns.includes(a.id);
 					const each = a.peoplePrices ? T.addOnByType : a.price === null ? '' : a.pricing === 'perPerson' ? T.addOnPerPerson(money(a.price)) : T.addOnPerGroup(money(a.price));
