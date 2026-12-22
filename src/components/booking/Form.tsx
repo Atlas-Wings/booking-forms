@@ -154,9 +154,11 @@ export interface ColumnProps {
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
 	/** Batch 12: the page shown (1 date & time, 2 tickets & add-ons, 3 details & pay) and the Next / Back buttons. */
 	stepNo: StepNo; onNext: () => void; onBack: () => void;
+	/** Owner, 22 Dec: step 2 has nothing to choose (no pickup, drop-off or paid add-on): Next goes 1 → 3, Back 3 → 1. */
+	skip2?: boolean;
 }
 
-/** The fields of step 1 (date, option and time): on the page, and in the receipt's "Edit" sheet. */
+/** The fields of step 1 (date, option and time, then the tickets): on the page, and in the receipt's "Edit" sheet. */
 export interface StepFieldProps {
 	draft: Draft; up: (p: Partial<Draft>) => void; touch: (k: FieldKey) => void; errors: Errors; product: Product; settings: FormSettings;
 	day: DayAvailability | null; months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup;
@@ -251,6 +253,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.option}</span>}
 				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.time}</span>}
 			</section>
+			{/* Owner, 22 Dec: the number of tickets is on step 1, after the option and its time. */}
+			<TicketFields draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} day={day} dis={dis} />
 		</>
 	);
 }
@@ -350,7 +354,19 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	);
 }
 
-/** The fields of step 2 (tickets, the pickup / drop-off point, then the Experience add-ons): on the page, and in the receipt's "Edit" sheet. */
+/** Owner, 22 Dec: step 2 "Pickup & extras": the pickup / drop-off point, then the Experience add-ons. */
+export function ExtraFields({ draft, up, touch, errors, product, settings, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'dis'>) {
+	return (
+		<>
+			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
+		</>
+	);
+}
+
+/** The number of tickets for the chosen option (owner, 22 Dec: on step 1, after the option and its time): people
+ *  types, travelers (with price ranges) or seats + vehicle cards. On the page, and in the receipt's "Edit" sheets. */
 export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
 	const money = moneyFmt(product.currency);
 	const t = draft.tickets;
@@ -361,15 +377,7 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 	const lastTo = ranges ? ranges[ranges.length - 1].to : Infinity;
 	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max) && (p.code !== TRAVELER || (t[p.code] ?? 0) < lastTo);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
-	// Owner, 22 Dec: the pickup point and the drop-off point are on this step (after the tickets), then the add-ons.
-	const after = (
-		<>
-			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
-			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
-			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
-		</>
-	);
-	if (option?.vehicles) return <><SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />{after}</>;
+	if (option?.vehicles) return <SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />;
 	return (
 		<>
 			<section className="sec-b" id="s-tickets" data-field="tickets">
@@ -387,7 +395,6 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
 					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, Math.min(max, lastTo))}</small>}
 			</section>
-			{after}
 		</>
 	);
 }
@@ -472,7 +479,7 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 /** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
  *  details, trust lines and one big button. */
 export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card } = props;
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card, skip2 } = props;
 	const dis = !!(locked || loading);
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const money = moneyFmt(product.currency);
@@ -492,7 +499,7 @@ export function FormColumn(props: ColumnProps) {
 				</div>
 
 				{stepNo === 1 && <WhenFields {...fp} />}
-				{stepNo === 2 && <TicketFields {...fp} />}
+				{stepNo === 2 && <ExtraFields {...fp} />}
 
 				{stepNo === 3 && (
 					<>
@@ -547,7 +554,7 @@ export function FormColumn(props: ColumnProps) {
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
 							<SendButton sending={sending} disabled={loading} onSend={onSend} className="w big desk-only" pay={pay} />
-							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={13.5} />{T.backTo2}</button>
+							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={13.5} />{skip2 ? T.backTo1 : T.backTo2}</button>
 						</section>
 					</>
 				)}
@@ -555,7 +562,7 @@ export function FormColumn(props: ColumnProps) {
 				{stepNo < 3 && !loading && (
 					<div className="stepnav desk-only">
 						{stepNo > 1 ? <button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.back}</button> : <span />}
-						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>
+						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>
 					</div>
 				)}
 			</fieldset>
@@ -727,9 +734,9 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2 }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
-	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
+	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -754,7 +761,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
-					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
+					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
@@ -778,7 +785,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 	const [cal, setCal] = useState(false);
 	const day = dayFor(tmp.date);
 	const all = validate(tmp, settings, product, day);
-	const mine = Object.fromEntries(Object.entries(all).filter(([k]) => STEP_FIELDS[kind === 'when' ? 1 : 2].includes(k as FieldKey))) as Errors;
+	const mine = Object.fromEntries(Object.entries(all).filter(([k]) => (kind === 'when' ? STEP_FIELDS[1] : ['tickets', ...STEP_FIELDS[2]]).includes(k as FieldKey))) as Errors;
 	const errors = tried ? mine : {};
 	const money = moneyFmt(product.currency);
 	const est = estimateTotal(tmp, product, day);
@@ -800,7 +807,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 			<div className="sheet edit-sheet" role="dialog" aria-modal="true" aria-label={kind === 'when' ? T.editWhen : T.editTickets} ref={box} tabIndex={-1}>
 				<span className="grab" aria-hidden />
 				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
-				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <TicketFields {...fp} />}</div>
+				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><TicketFields {...fp} /><ExtraFields {...fp} /></>}</div>
 				<div className="edit-f">
 					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? money(est) : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
@@ -817,7 +824,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 
 /** Batch 12: the stepper at the top (centred): numbered dots joined by a line. The line after the current step
  *  fills as its required fields are filled; a done step shows a check and can be opened again. */
-export function Stepper({ step, progress, onGo, compact }: { step: StepNo; progress: number; onGo: (n: StepNo) => void; compact?: boolean }) {
+export function Stepper({ step, progress, onGo, compact, skip2 }: { step: StepNo; progress: number; onGo: (n: StepNo) => void; compact?: boolean; skip2?: boolean }) {
 	return (
 		<ol className={`stp${compact ? ' compact' : ''}`} aria-label={T.stepsLabel}>
 			{T.steps.map((label, i) => {
@@ -826,7 +833,7 @@ export function Stepper({ step, progress, onGo, compact }: { step: StepNo; progr
 				const fill = done ? 1 : on ? progress : 0;
 				return (
 					<li key={label} className={`stp-i${done ? ' is-done' : ''}${on ? ' is-on' : ''}`}>
-						<button type="button" className="stp-b" disabled={!done} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined}>
+						<button type="button" className="stp-b" disabled={!done || (n === 2 && skip2)} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined}>
 							<span className="stp-d" aria-hidden>{done ? <Ic n="TickCircle" v="Bold" size={20} /> : n}</span>
 							<span className="stp-l">{label}<span className="sr-only">{done ? `, ${T.stepDone}` : on ? `, ${T.stepNow(Math.round(progress * 100))}` : ''}</span></span>
 						</button>

@@ -15,7 +15,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, loadDraft, payNow, sampleDraft, saveDraft, startTickets, STEP_FIELDS, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -252,12 +252,14 @@ export default function BookingApp() {
 		const f = STEP_FIELDS[stepNo];
 		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
 		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }
-		if (stepNo < 3) goStep((stepNo + 1) as StepNo);
+		// Owner, 22 Dec: step 2 ("Pickup & extras") is skipped when the option has nothing to choose there.
+		if (stepNo < 3) goStep((stepNo === 1 && skip2 ? 3 : stepNo + 1) as StepNo);
 	};
 	const backStep = () => {
 		if (stepNo === 1) return;
-		if (pushed.current > 0) history.back(); else goStep((stepNo - 1) as StepNo, false);
+		if (pushed.current > 0) history.back(); else goStep((stepNo === 3 && skip2 ? 1 : stepNo - 1) as StepNo, false);
 	};
+	const skip2 = !!product && !hasExtras(draft, product);
 	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)), !!(product && dropoffRule(draft, product)));
 
 	// After Send with errors: scroll to the first wrong field and focus it.
@@ -475,7 +477,7 @@ export default function BookingApp() {
 					{/* desktop: brand · steps · secure + help */}
 					{loading ? <span className="brand desk-only" aria-hidden><Sk w={30.5} h={30.5} r={9} /><Sk w={135} h={11} /></span>
 						: <span className="brand desk-only"><Logo brand={topBrand} size={30.5} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
-					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} /></div>}
+					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} skip2={skip2} /></div>}
 					<span className="top-r">
 						<span className="sec desk-only"><Ic n="Lock1" size={13.5} />{T.secure}</span>
 						{helpWa ? (
@@ -485,7 +487,7 @@ export default function BookingApp() {
 						) : <span className="tb-ic phone-only" aria-hidden />}
 					</span>
 				</div>
-				{!full && <div className="stp-ph phone-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} compact /></div>}
+				{!full && <div className="stp-ph phone-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} compact skip2={skip2} /></div>}
 			</header>
 			{full ? <main className="one">{body}</main> : (
 				<>
@@ -496,12 +498,12 @@ export default function BookingApp() {
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
-								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep}
+								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2}
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test' } : null} />
 						</div>
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay}
-								stepNo={stepNo} onNext={next} onEdit={setEditing} />
+								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2} />
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>

@@ -183,7 +183,7 @@ export const EN = {
 	errVehicleSmall: 'This vehicle has too few seats. Choose a bigger one or fewer seats.',
 
 	// v3 layout (design/booking-form/v3-headout-style, owner approved 9 Dec 2026)
-	steps: ['Date & time', 'Tickets', 'Your details'],
+	steps: ['Date & tickets', 'Pickup & extras', 'Your details'], // owner, 22 Dec: the tickets are on step 1
 	// Batch 12: one page per step, the stepper, "Edit" from the receipt, the Headout-style end of step 3.
 	nextTo: (step: string) => `Next: ${step}`,
 	// The pickup point (an option with pickup zones).
@@ -225,12 +225,13 @@ export const EN = {
 	errDropoffOut: 'This drop-off point is outside our drop-off area',
 	back: 'Back',
 	next: 'Next',
-	backTo2: 'Back to tickets',
+	backTo2: 'Back to pickup & extras',
+	backTo1: 'Back to date & tickets',
 	stepDone: 'done',
 	stepNow: (pct: number) => `${pct}% filled`,
 	edit: 'Edit',
-	editWhen: 'Change the date and time',
-	editTickets: 'Change the tickets and add-ons',
+	editWhen: 'Change the date, time and tickets',
+	editTickets: 'Change the tickets, pickup and add-ons',
 	cancel: 'Cancel',
 	save: 'Save',
 	higherPrice: 'Higher price',

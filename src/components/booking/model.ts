@@ -31,16 +31,20 @@ export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tick
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
 export const FIELD_ORDER: FieldKey[] = ['date', 'option', 'time', 'tickets', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2'];
 
-/** Batch 12: the form is 3 pages. 1 = date, option and its time, 2 = tickets, pickup / drop-off (owner, 22 Dec) and
- *  add-ons, 3 = your details + pay/send. */
+/** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
+ *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time'], 2: ['tickets', 'pickup', 'dropoff'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['pickup', 'dropoff'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
-/** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date and the time;
- *  step 2 the tickets, and the pickup / drop-off point when the option has such zones. */
+/** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date, the time and the
+ *  tickets; step 2 the pickup / drop-off point when the option has such zones (none: it is filled). */
 export function stepProgress(n: StepNo, errors: Errors, withPickup = false, withDropoff = false): number {
-	const f = n === 1 ? (['date', 'time'] as FieldKey[]) : n === 2 ? (['tickets', ...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
-	return f.filter((k) => !errors[k]).length / f.length;
+	const f = n === 1 ? (['date', 'time', 'tickets'] as FieldKey[]) : n === 2 ? ([...(withPickup ? ['pickup'] : []), ...(withDropoff ? ['dropoff'] : [])] as FieldKey[]) : STEP_FIELDS[n];
+	return f.length ? f.filter((k) => !errors[k]).length / f.length : 1;
+}
+/** Step 2 ("Pickup & extras") has something to choose: a pickup or drop-off point, or a paid add-on. None: skipped. */
+export function hasExtras(d: Draft, product: Product): boolean {
+	return !!pickupRule(d, product) || !!dropoffRule(d, product) || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
 export function stripStartFor(date: string, minDay: Date): Date {
