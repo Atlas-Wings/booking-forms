@@ -75,7 +75,7 @@ export function DateStrip({ value, onChange, look, start, months, onMonth, money
 				);
 			})}
 			{/* Owner, 22 Dec: not a date, so it doesn't look like one: tinted, accent border and text, a chevron. */}
-			<button type="button" className="dchip more" disabled={disabled} onClick={onMore} aria-haspopup="dialog"><Ic n="Calendar" size={20} /><b>{T.moreDates}<Ic n="ArrowRight2" size={12} /></b></button>
+			<button type="button" className="dchip more" disabled={disabled} onClick={onMore} aria-haspopup="dialog"><Ic n="Calendar" size={18} /><b>{T.moreDates}<Ic n="ArrowRight2" size={11} /></b></button>
 		</div>
 	);
 }
@@ -115,7 +115,7 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 			<div className="scrim" onClick={onClose} />
 			<div className="calm" role="dialog" aria-modal="true" aria-label={T.chooseDate} ref={box} tabIndex={-1} onKeyDown={onKey}>
 				<span className="grab" aria-hidden />
-				<div className="calm-h"><b>{T.chooseDate}</b><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={22} /></button></div>
+				<div className="calm-h"><b>{T.chooseDate}</b><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
 				<div className="calm-ms">
 					{ms.map((m0, mi) => {
 						const y = m0.getFullYear(), m = m0.getMonth();
@@ -125,10 +125,10 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 						return (
 							<div key={mi} className={`cm${mi === 1 ? ' cm2' : ''}`}>
 								<div className="cm-h">
-									{mi === 0 && <button type="button" className="nav l" disabled={!canPrev} onClick={() => move(-1)} aria-label={T.prevMonth}><Ic n="ArrowLeft2" size={15} /></button>}
+									{mi === 0 && <button type="button" className="nav l" disabled={!canPrev} onClick={() => move(-1)} aria-label={T.prevMonth}><Ic n="ArrowLeft2" size={13.5} /></button>}
 									<b aria-live="polite">{monthTitle(y, m)}</b>
-									{mi === 0 && <button type="button" className="nav r ph-only" disabled={!canNext1} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={15} /></button>}
-									{mi === 1 && <button type="button" className="nav r" disabled={!canNext2} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={15} /></button>}
+									{mi === 0 && <button type="button" className="nav r ph-only" disabled={!canNext1} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={13.5} /></button>}
+									{mi === 1 && <button type="button" className="nav r" disabled={!canNext2} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={13.5} /></button>}
 								</div>
 								<div className={`cm-g${st === 'loading' ? ' wait' : ''}`}>
 									{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => <span key={w} className="cm-w" aria-hidden>{w}</span>)}
@@ -278,7 +278,7 @@ export function ListSelect({ id, value, options, placeholder, heading, onChange,
 				aria-invalid={err || undefined} aria-describedby={describedBy}
 				className={`in sel-btn${label ? '' : ' ph'}${p.open ? ' focus' : ''}${err ? ' err' : ''}${disabled ? ' dis' : ''}`}
 				onClick={() => (p.open ? close() : open())} onKeyDown={onTriggerKey}>
-				{options[selIndex]?.left}<span className="in-t ell">{label || placeholder}</span><Ic n="ArrowDown2" size={14} className="muted" />
+				{options[selIndex]?.left}<span className="in-t ell">{label || placeholder}</span><Ic n="ArrowDown2" size={12.5} className="muted" />
 			</button>
 			{p.open && (
 				<>
@@ -345,7 +345,7 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 		<div id={`${uid}-c${i}`} role="option" aria-selected={x.iso === value} className={`ccl-r${x.iso === value ? ' on' : ''}${i === active ? ' act' : ''}`}
 			onMouseMove={() => i !== active && setActive(i)} onClick={() => choose(i)}>
 			<Flag iso={x.iso} /><span className="ell">{x.name}</span><span className="num muted">{x.dial}</span>
-			{x.iso === value && <Ic n="TickCircle" v="Bold" size={16} />}
+			{x.iso === value && <Ic n="TickCircle" v="Bold" size={14.5} />}
 		</div>
 	);
 	return (
@@ -353,7 +353,7 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 			<button type="button" ref={p.triggerRef} disabled={disabled} className={`cc${p.open ? ' on' : ''}`} aria-haspopup="listbox" aria-expanded={p.open}
 				aria-label={`${T.country}: ${c.name} ${c.dial}`} onClick={() => p.setOpen(!p.open)}
 				onKeyDown={(e) => { if (!p.open && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); p.setOpen(true); } }}>
-				<Flag iso={c.iso} /><span className="num">{c.dial}</span><Ic n="ArrowDown2" size={13} />
+				<Flag iso={c.iso} /><span className="num">{c.dial}</span><Ic n="ArrowDown2" size={11.5} />
 			</button>
 			{p.open && (
 				<>
@@ -361,7 +361,7 @@ export function CountrySelect({ value, onChange, disabled, startOpen }: { value:
 					<div className="ccl pop-t">
 						<span className="grab" aria-hidden />
 						<label className="ccl-s">
-							<Ic n="SearchNormal1" v="Linear" size={16} />
+							<Ic n="SearchNormal1" v="Linear" size={14.5} />
 							<input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={T.searchCountry} aria-label={T.searchCountry}
 								role="combobox" aria-expanded="true" aria-controls={`${uid}-cl`} aria-autocomplete="list" aria-activedescendant={rows.length ? `${uid}-c${active}` : undefined} />
 						</label>

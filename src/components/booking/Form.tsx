@@ -73,9 +73,9 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
 		<div className="tkr" data-k={type.code}>
 			<span className="two"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}{T.notCounted}</>}</small></span>
 			<span className="cnt">
-				<button type="button" className="cb" disabled={disabled || value <= type.minCount} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={16} /></button>
+				<button type="button" className="cb" disabled={disabled || value <= type.minCount} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
 				<b className="num" aria-live="polite">{value}</b>
-				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={16} /></button>
+				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 			</span>
 			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}{price}</>}</span>
 		</div>
@@ -84,7 +84,7 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
 
 /** The box above Send when a send did not go through (connection, server, too many requests). */
 export type SendNotice = { t: string; p: string } | null;
-const Notice = ({ n }: { n: NonNullable<SendNotice> }) => <p className="alert sm" role="alert"><Ic n="Danger" size={18} /><span><b>{n.t}</b> {n.p}</span></p>;
+const Notice = ({ n }: { n: NonNullable<SendNotice> }) => <p className="alert sm" role="alert"><Ic n="Danger" size={16} /><span><b>{n.t}</b> {n.p}</span></p>;
 
 const Legal = ({ brand, request }: { brand: Brand; request?: boolean }) => (
 	<small className="legal">
@@ -98,8 +98,8 @@ export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: 
 const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string; pay?: PayInfo | null }) => (
 	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
 		{sending ? <><span className="spin" aria-hidden />{pay ? T.payOpening : T.sending}</>
-			: pay ? <>{!short && <Ic n="Lock1" size={18} />}{T.payBtn(moneyFmt(pay.currency)(pay.now))}</>
-			: <>{!short && <Ic n="Send2" size={18} />}{short ? T.sendShort : T.send}</>}
+			: pay ? <>{!short && <Ic n="Lock1" size={16} />}{T.payBtn(moneyFmt(pay.currency)(pay.now))}</>
+			: <>{!short && <Ic n="Send2" size={16} />}{short ? T.sendShort : T.send}</>}
 	</button>
 );
 
@@ -110,12 +110,12 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 	return (
 		<section className="sec-b" id="s-pay">
 			{cancelled && (
-				<p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>
+				<p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>
 			)}
 			<h2>{T.payHowT}</h2>
 			{/* Batch 12, like Headout's "Select your payment method": the ways to pay (all on Stripe's page) and the lock line. */}
 			<div className="paym">
-				<span className="paym-l"><Ic n="Lock1" size={14} />{T.payS}</span>
+				<span className="paym-l"><Ic n="Lock1" size={12.5} />{T.payS}</span>
 				<span className="paym-c" aria-label={T.payMethodsT}>{['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay'].map((m) => <i key={m}>{m}</i>)}</span>
 			</div>
 			{pay.fullOk ? (
@@ -134,10 +134,10 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 				</div>
 			) : (
 				<div className="paybox one">
-					<span className="pr on"><Ic n="Wallet2" size={22} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
+					<span className="pr on"><Ic n="Wallet2" size={20} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
 				</div>
 			)}
-			<small className="note"><Ic n="Clock" size={14} />{T.payHold(pay.minutes)}</small>
+			<small className="note"><Ic n="Clock" size={12.5} />{T.payHold(pay.minutes)}</small>
 		</section>
 	);
 }
@@ -172,7 +172,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
 				<h2>{T.selectDate}</h2>
 				<DateStrip value={draft.date} onChange={pickDate} look={look} start={stripStart} months={months} onMonth={onMonth} money={money} disabled={dis} onMore={onMore} />
-				{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.date}</span>}
+				{errors.date && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.date}</span>}
 			</section>
 
 			{/* Owner, 22 Dec: no "Select a time" section. Each option ticket has its start times on the right (under the
@@ -208,7 +208,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
 										<span className="oc-img" aria-hidden>
-											{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={28} />}
+											{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={25} />}
 										</span>
 										{/* Owner, 22 Dec: one row. The name and the description on the left; the price, and under it
 										    Free cancellation and the length, on the right (phone: a line under the text). */}
@@ -218,24 +218,24 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 												{o.description && <span className="oc-d">{o.description}</span>}
 											</span>
 											<span className="oc-r">
-												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={15} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
+												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
 													: from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
 												<span className="oc-m">
-													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={14} />{T.freeCancelShort}</span>}
-													{o.durationMinutes && <span><Ic n="Clock" size={14} />{T.hours(o.durationMinutes)}</span>}
+													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
+													{o.durationMinutes && <span><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
 												</span>
 											</span>
 										</span>
 										{list && (
 											<ul className="oc-inc" aria-label={T.included}>
-												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={15} className="ok" />{x}</li>)}
-												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={15} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
+												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={13.5} className="ok" />{x}</li>)}
+												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={13.5} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
 											</ul>
 										)}
 									</label>
 									{times && (
 										<div className="oc-t" data-field={on ? 'time' : undefined}>
-											<small className="oc-t-h"><Ic n="Clock" size={13} />{T.optionTimes}</small>
+											<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.optionTimes}</small>
 											<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
 												label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
 										</div>
@@ -243,13 +243,13 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 								</div>
 								<span className="tk-perf" aria-hidden />
 								{times && <span className="tk-perf r" aria-hidden />}
-								{on && !shut && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={22} /></span>}
+								{on && !shut && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={20} /></span>}
 							</div>
 						);
 					})}
 				</div>
-				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.option}</span>}
-				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.time}</span>}
+				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.option}</span>}
+				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.time}</span>}
 			</section>
 		</>
 	);
@@ -312,7 +312,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 					<div className="lbl pk-addr">
 						<label htmlFor={id}>{T.pickupAddress}<small>{tx.note}</small></label>
 						<div className="in">
-							<Ic n="Location" size={18} />
+							<Ic n="Location" size={16} />
 							<input id={id} value={q} maxLength={200} disabled={dis} placeholder={T.pickupAddressPh} autoComplete="off" aria-describedby={errors[kind] ? `${id}-err` : undefined}
 								onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
 						</div>
@@ -335,17 +335,17 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 					<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
 						onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng })} />
 					<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
-						{z === undefined && <><Ic n="Location" size={16} />{T.pickupNone}</>}
-						{z && <><Ic n="TickCircle" v="Bold" size={16} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
+						{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
+						{z && <><Ic n="TickCircle" v="Bold" size={14.5} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
 						{z === null && (
-							<span className="two"><b><Ic n="Danger" size={16} />{tx.outT}</b><small>{T.pickupOutP}</small>
-								{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={15} />{T.helpWa}</a>}</span>
+							<span className="two"><b><Ic n="Danger" size={14.5} />{tx.outT}</b><small>{T.pickupOutP}</small>
+								{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a>}</span>
 						)}
 					</div>
 				</>
 			)}
-			{rule.note && <small className="note"><Ic n="InfoCircle" size={14} />{rule.note}</small>}
-			{errors[kind] && z !== null && <span className="ferr" id={`${id}-err`} role="alert"><Ic n="Danger" size={13} />{errors[kind]}</span>}
+			{rule.note && <small className="note"><Ic n="InfoCircle" size={12.5} />{rule.note}</small>}
+			{errors[kind] && z !== null && <span className="ferr" id={`${id}-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
 		</section>
 	);
 }
@@ -379,8 +379,8 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 							old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
 					})}
 				</div>
-				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
-					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
+				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
+					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
 			</section>
 			{after}
 		</>
@@ -415,9 +415,9 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 					<div className="tkr" data-k={TRAVELER}>
 						<span className="two"><b>{label}</b><small>{T.seatsSub}</small></span>
 						<span className="cnt">
-							<button type="button" className="cb" disabled={dis || n <= least} aria-label={T.fewerSeats} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={16} /></button>
+							<button type="button" className="cb" disabled={dis || n <= least} aria-label={T.fewerSeats} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
 							<b className="num" aria-live="polite">{n}</b>
-							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.moreSeats} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={16} /></button>
+							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.moreSeats} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 						</span>
 						<span className="tkp num">{total !== null ? money(total) : '—'}</span>
 					</div>
@@ -436,7 +436,7 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 								<span className={`radio${on ? ' on' : ''}`} />
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
-									<small><Ic n="People" size={13} />{T.upToSeats(seatsOf(rule, v))}</small>
+									<small><Ic n="People" size={11.5} />{T.upToSeats(seatsOf(rule, v))}</small>
 								</span>
 								<span className="vc-p">
 									<span className="num">{seat && <small>{T.from} </small>}<b>{money(from)}</b> <small>{seat ? T.perSeat : T.perVehicle}</small></span>
@@ -446,8 +446,8 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 						);
 					})}
 				</div>
-				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={13} />{errors.tickets}</span>
-					: <small className="note"><Ic n="InfoCircle" size={14} />{T.pricesFor(draft.date ? longDate(draft.date) : null, most)}</small>}
+				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
+					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, most)}</small>}
 			</section>
 		</>
 	);
@@ -467,7 +467,7 @@ export function FormColumn(props: ColumnProps) {
 
 	return (
 		<div className={`form${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
-			{alertCount > 0 && <p className="alert" role="alert"><Ic n="Danger" size={18} /><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
+			{alertCount > 0 && <p className="alert" role="alert"><Ic n="Danger" size={16} /><span><b>{T.checkN(alertCount)}</b> {T.keptAll}</span></p>}
 			<fieldset disabled={dis}>
 				{/* Anti-spam: hidden from people and screen readers; bots that fill every field fill this one. */}
 				<div className="hp" aria-hidden="true">
@@ -503,7 +503,7 @@ export function FormColumn(props: ColumnProps) {
 									<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
 										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
 										describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
-										right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={18} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
+										right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={16} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
 								</Field>
 							</div>
 						</section>
@@ -511,16 +511,16 @@ export function FormColumn(props: ColumnProps) {
 						{pay && onPayChoice && (card
 							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} />
 							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
-						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
+						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
 						{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (
 							<section className="sec-b" id="s-pay">
-								<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={12} />{T.soon}</span></h2>
+								<h2>{T.secPayment} <span className="soon"><Ic n="Clock" size={11} />{T.soon}</span></h2>
 								<div className="paybox" role="radiogroup" aria-label={T.secPayment}>
-									<span className="pr on" role="radio" aria-checked="true"><span className="radio on" /><span className="two"><b>{T.payDriver}</b><small>{T.payDriverS}</small></span><Ic n="Moneys" size={22} /></span>
-									<span className="pr dis" role="radio" aria-checked="false" aria-disabled="true"><span className="radio" /><span className="two"><b>{T.cardOnline}</b><small>{T.soon}</small></span><Ic n="Card" size={22} /></span>
+									<span className="pr on" role="radio" aria-checked="true"><span className="radio on" /><span className="two"><b>{T.payDriver}</b><small>{T.payDriverS}</small></span><Ic n="Moneys" size={20} /></span>
+									<span className="pr dis" role="radio" aria-checked="false" aria-disabled="true"><span className="radio" /><span className="two"><b>{T.cardOnline}</b><small>{T.soon}</small></span><Ic n="Card" size={20} /></span>
 								</div>
-								<small className="note"><Ic n="InfoCircle" size={14} />{T.payNoteV3}</small>
+								<small className="note"><Ic n="InfoCircle" size={12.5} />{T.payNoteV3}</small>
 							</section>
 						)}
 
@@ -531,15 +531,15 @@ export function FormColumn(props: ColumnProps) {
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
 							<SendButton sending={sending} disabled={loading} onSend={onSend} className="w big desk-only" pay={pay} />
-							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={15} />{T.backTo2}</button>
+							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={13.5} />{T.backTo2}</button>
 						</section>
 					</>
 				)}
 
 				{stepNo < 3 && !loading && (
 					<div className="stepnav desk-only">
-						{stepNo > 1 ? <button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={16} />{T.back}</button> : <span />}
-						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={16} /></button>
+						{stepNo > 1 ? <button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.back}</button> : <span />}
+						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>
 					</div>
 				)}
 			</fieldset>
@@ -563,7 +563,7 @@ function PriceDetails({ product, draft, day, pay }: { product: Product; draft: D
 	return (
 		<div className="pdet">
 			{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
-			{off > 0 && <div className="ln good"><span><Ic n="Verify" size={15} />{T.dayDiscount}</span><span className="num">−{money(off)}</span></div>}
+			{off > 0 && <div className="ln good"><span><Ic n="Verify" size={13.5} />{T.dayDiscount}</span><span className="num">−{money(off)}</span></div>}
 			<div className="tot big"><span>{pay ? T.totalPrice : T.estTotal}</span><b className="num">{off > 0 && base !== null && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
 			{pay && (
 				<>
@@ -580,9 +580,9 @@ function TrustLines({ product, draft, pay }: { product: Product; draft: Draft; p
 	const until = freeUntil(draft, product);
 	return (
 		<ul className="trustl">
-			{until && <li><Ic n="ShieldTick" v="Bold" size={16} className="ok" />{T.freeUntil(until)}</li>}
-			{pay ? <li><Ic n="Lock1" size={16} />{T.trustSecure}</li> : <li><Ic n="Wallet2" size={16} />{T.trustPayLater}</li>}
-			<li><Ic n="Messages3" size={16} />{pay ? T.trustInstant : T.trustReply}</li>
+			{until && <li><Ic n="ShieldTick" v="Bold" size={14.5} className="ok" />{T.freeUntil(until)}</li>}
+			{pay ? <li><Ic n="Lock1" size={14.5} />{T.trustSecure}</li> : <li><Ic n="Wallet2" size={14.5} />{T.trustPayLater}</li>}
+			<li><Ic n="Messages3" size={14.5} />{pay ? T.trustInstant : T.trustReply}</li>
 		</ul>
 	);
 }
@@ -623,7 +623,7 @@ export function Why({ brand, product, settings, helpWa, className = '' }: { bran
 	return (
 		<div className={`why ${className}`}>
 			<b className="why-h">{T.whyT(brand.name)}</b>
-			{L.map(([ic, t, s]) => <span key={t} className="why-r"><span className="tr-i"><Ic n={ic} size={17} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
+			{L.map(([ic, t, s]) => <span key={t} className="why-r"><span className="tr-i"><Ic n={ic} size={15.5} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
 		</div>
 	);
 }
@@ -651,11 +651,11 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	const n = ticketTotal(draft.tickets);
 	return (
 		<ul className="ilines">
-			{option && <li><Ic n="Map1" size={16} /><span className="ell" title={option.name}>{option.name}</span></li>}
-			<li><Ic n="Clock" size={16} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
-			<li><Ic n="People" size={16} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>
-			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={16} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
-			{!short && option?.dropoff && <li><Ic n="Map1" size={16} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
+			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}>{option.name}</span></li>}
+			<li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>
+			<li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>
+			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
+			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
 		</ul>
 	);
 }
@@ -664,7 +664,7 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	const h = product.freeCancellationHours;
 	if (!h) return null;
 	const until = freeUntil(draft, product);
-	return <span className="free"><Ic n="ShieldTick" v="Bold" size={16} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
+	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
 }
 
 /** The add-on's perk type → its icon, the same as the back office (product-perks TYPE_ICON, Iconsax Bulk). */
@@ -687,10 +687,10 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
 					const each = a.peoplePrices ? T.addOnByType : a.price === null ? '' : a.pricing === 'perPerson' ? T.addOnPerPerson(money(a.price)) : T.addOnPerGroup(money(a.price));
 					return (
 						<label key={a.id} className={`add${on ? ' on' : ''}${a.required ? ' req' : ''}`}>
-							<span className="add-i" aria-hidden><Ic n={PERK_ICON[a.type ?? 'other'] ?? 'AddSquare'} size={18} /></span>
+							<span className="add-i" aria-hidden><Ic n={PERK_ICON[a.type ?? 'other'] ?? 'AddSquare'} size={16} /></span>
 							<span className="two grow">
 								<b className="ell" title={a.name}>{a.name}</b>
-								<small>{each}{a.required && <span className="req-n" id={`req-${a.id}`}><Ic n="Lock1" size={12} />{T.addOnRequired}</span>}</small>
+								<small>{each}{a.required && <span className="req-n" id={`req-${a.id}`}><Ic n="Lock1" size={11} />{T.addOnRequired}</span>}</small>
 							</span>
 							<span className="num add-p">{money(addOnAmount(a, draft))}</span>
 							<input type="checkbox" role="switch" className="sr-only" checked={on} disabled={disabled || a.required} aria-describedby={a.required ? `req-${a.id}` : undefined}
@@ -723,19 +723,19 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 				{!inSheet && <div className={`sum-img${product.imageUrl ? ' photo' : ''}`}><Photo product={product} /><b className="sum-n" title={product.name}>{product.name}</b></div>}
 				<div className="sum-b">
 					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} day={day} />
-						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={14} />{T.edit}</button>}
+						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={12.5} />{T.edit}</button>}
 					</div>
 					<FreeLine product={product} draft={draft} />
 					{lines.length > 0 && (
 						<div className="lines">
-							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={14} />{T.edit}</button></div>}
+							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
 							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 						</div>
 					)}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
-					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={16} /></button>}
+					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading} onSend={onSend} pay={pay} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
@@ -780,7 +780,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 			<div className="scrim" onClick={onClose} />
 			<div className="sheet edit-sheet" role="dialog" aria-modal="true" aria-label={kind === 'when' ? T.editWhen : T.editTickets} ref={box} tabIndex={-1}>
 				<span className="grab" aria-hidden />
-				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={22} /></button></div>
+				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
 				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <TicketFields {...fp} />}</div>
 				<div className="edit-f">
 					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? money(est) : '—'}</b></span>
@@ -808,7 +808,7 @@ export function Stepper({ step, progress, onGo, compact }: { step: StepNo; progr
 				return (
 					<li key={label} className={`stp-i${done ? ' is-done' : ''}${on ? ' is-on' : ''}`}>
 						<button type="button" className="stp-b" disabled={!done} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined}>
-							<span className="stp-d" aria-hidden>{done ? <Ic n="TickCircle" v="Bold" size={22} /> : n}</span>
+							<span className="stp-d" aria-hidden>{done ? <Ic n="TickCircle" v="Bold" size={20} /> : n}</span>
 							<span className="stp-l">{label}<span className="sr-only">{done ? `, ${T.stepDone}` : on ? `, ${T.stepNow(Math.round(progress * 100))}` : ''}</span></span>
 						</button>
 						{n < 3 && <span className="stp-bar" aria-hidden><i style={{ transform: `scaleX(${fill})` }} /></span>}
@@ -852,9 +852,9 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 			<div className="pbar">
 				<span className="two">
 					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
-					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={13} /></button>
+					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
-				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={16} /></button>
+				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>
 					: <SendButton sending={sending} disabled={loading} onSend={onSend} short pay={pay} />}
 			</div>
 			{sheet && (
@@ -862,7 +862,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<div className="scrim" onClick={() => setSheet(false)} />
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
-						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={22} /></button></div>
+						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
 						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} />
 					</div>
 				</>

@@ -441,11 +441,11 @@ export default function BookingApp() {
 	if (other) {
 		body = (
 			<section className="done" aria-live="polite">
-				{other.ok ? <span className="d-ic"><Ic n="TickCircle" v="Bold" size={56} /></span> : <span className="d-ic off"><Ic n="InfoCircle" size={56} /></span>}
+				{other.ok ? <span className="d-ic"><Ic n="TickCircle" v="Bold" size={50.5} /></span> : <span className="d-ic off"><Ic n="InfoCircle" size={50.5} /></span>}
 				<h1>{other.ok ? T.linkPaidT : T.linkOffT}</h1>
 				<p>{other.ok ? T.linkPaidP : T.linkOffP}</p>
 				<div className="ref"><small>{T.ref}</small><b className="mono">{other.ref}</b></div>
-				<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backToSite}</a>
+				<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.backToSite}</a>
 			</section>
 		);
 	} else if (load === 'error') {
@@ -457,7 +457,7 @@ export default function BookingApp() {
 	} else if (load === 'inactive') {
 		body = <StateCard title={T.inactiveT} text={helpWa ? T.inactiveP : T.inactivePNoWa}><WaButton href={helpWa} /></StateCard>;
 	} else if (load === 'noProduct') {
-		body = <StateCard title={T.noProductT} text={T.noProductP}><a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backToSite}</a></StateCard>;
+		body = <StateCard title={T.noProductT} text={T.noProductP}><a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.backToSite}</a></StateCard>;
 	} else if (done && product) {
 		body = <Success reference={done.reference} draft={done.draft} product={product} brand={brand} day={day} paid={paid?.state ?? null}
 			onRetry={() => { setDone(null); setPaid(null); setPayCancelled(true); sessionStorage.removeItem(PAY_KEY); }} />;
@@ -469,18 +469,18 @@ export default function BookingApp() {
 				<div className="top-in">
 					{/* phone: back · title · help */}
 					{!full && stepNo > 1
-						? <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={20} /></button>
-						: <a className="tb-ic phone-only" href={topBrand.website} aria-label={T.backToSite}><Ic n="ArrowLeft" v="Linear" size={20} /></a>}
+						? <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={18} /></button>
+						: <a className="tb-ic phone-only" href={topBrand.website} aria-label={T.backToSite}><Ic n="ArrowLeft" v="Linear" size={18} /></a>}
 					<b className="tb-t phone-only">{full ? topBrand.name : T.bookTrip}</b>
 					{/* desktop: brand · steps · secure + help */}
-					{loading ? <span className="brand desk-only" aria-hidden><Sk w={34} h={34} r={10} /><Sk w={150} h={12} /></span>
-						: <span className="brand desk-only"><Logo brand={topBrand} size={34} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
+					{loading ? <span className="brand desk-only" aria-hidden><Sk w={30.5} h={30.5} r={9} /><Sk w={135} h={11} /></span>
+						: <span className="brand desk-only"><Logo brand={topBrand} size={30.5} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
 					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} /></div>}
 					<span className="top-r">
-						<span className="sec desk-only"><Ic n="Lock1" size={15} />{T.secure}</span>
+						<span className="sec desk-only"><Ic n="Lock1" size={13.5} />{T.secure}</span>
 						{helpWa ? (
 							<a className="help" href={helpWa} target="_blank" rel="noopener noreferrer" aria-label={T.helpWa}>
-								<Ic n="Whatsapp" size={16} /><span className="desk-only">{T.help}</span>
+								<Ic n="Whatsapp" size={14.5} /><span className="desk-only">{T.help}</span>
 							</a>
 						) : <span className="tb-ic phone-only" aria-hidden />}
 					</span>
@@ -539,11 +539,11 @@ function Success({ reference, draft, product, brand, day, paid, onRetry }: { ref
 	if (paid === 'wait' || paid === 'failed') {
 		return (
 			<section className="done" aria-live="polite">
-				{paid === 'wait' ? <span className="spin big" aria-hidden /> : <span className="d-ic off"><Ic n="CloseCircle" size={56} /></span>}
+				{paid === 'wait' ? <span className="spin big" aria-hidden /> : <span className="d-ic off"><Ic n="CloseCircle" size={50.5} /></span>}
 				<h1>{paid === 'wait' ? T.waitT : T.payFailT}</h1>
 				<p>{paid === 'wait' ? T.waitP : T.payFailP}</p>
 				<div className="ref"><small>{T.ref}</small><b className="mono">{reference}</b></div>
-				{paid === 'failed' && <button type="button" className="btn-main" onClick={onRetry}><Ic n="ArrowLeft" v="Linear" size={18} />{T.tryAgain}</button>}
+				{paid === 'failed' && <button type="button" className="btn-main" onClick={onRetry}><Ic n="ArrowLeft" v="Linear" size={16} />{T.tryAgain}</button>}
 			</section>
 		);
 	}
@@ -554,23 +554,23 @@ function Success({ reference, draft, product, brand, day, paid, onRetry }: { ref
 	const restTxt = rest > 0 ? moneyFmt(product.currency)(rest) : null;
 	return (
 		<section className="done" aria-live="polite">
-			<span className="d-ic"><Ic n="TickCircle" v="Bold" size={56} /></span>
+			<span className="d-ic"><Ic n="TickCircle" v="Bold" size={50.5} /></span>
 			<h1>{booked ? T.bookedT : T.okTitle}</h1>
 			<p>{booked ? (paid === 'late' ? T.bookedLateP(first) : T.bookedP(first)) : T.okThanks(first)}</p>
 			<div className="ref">
 				<small>{T.ref}</small><b className="mono">{reference}</b>
-				<button type="button" className="copy" onClick={copy} aria-live="polite"><Ic n="Copy" size={16} />{copied ? T.copied : T.copy}</button>
+				<button type="button" className="copy" onClick={copy} aria-live="polite"><Ic n="Copy" size={14.5} />{copied ? T.copied : T.copy}</button>
 			</div>
 			<Card>
 				<div className="sum-when"><DateTile date={draft.date} />
 					<div className="two grow"><b className="ell2 d-pn" title={product.name}>{product.name}</b><WhenLines product={product} draft={draft} day={day} /></div>
 				</div>
 				{est !== null && <div className="tot"><span>{T.estTotal}</span><b className="num">{moneyFmt(product.currency)(est)}</b></div>}
-				{booked && paidAmount ? <small className="tot-n paid"><Ic n="TickCircle" v="Bold" size={14} />{T.paidLine(moneyFmt(product.currency)(paidAmount))}</small> : null}
+				{booked && paidAmount ? <small className="tot-n paid"><Ic n="TickCircle" v="Bold" size={12.5} />{T.paidLine(moneyFmt(product.currency)(paidAmount))}</small> : null}
 				<small className="tot-n">{booked ? (paidAmount ? T.paidRest(restTxt) : T.bookedNote) : T.okNote(until ? T.until(until) : null)}</small>
 			</Card>
 			<div className="d-next"><b>{T.nextT}</b><ol><li>{booked ? T.nextPaid1 : T.next1}</li><li>{T.next2}</li><li>{booked && paidAmount ? T.nextPaid3(restTxt) : T.next3}</li></ol></div>
-			<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={16} />{T.backTo(site)}</a>
+			<a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.backTo(site)}</a>
 		</section>
 	);
 }

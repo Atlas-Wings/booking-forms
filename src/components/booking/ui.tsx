@@ -3,20 +3,18 @@ import { T } from '../../config/copy';
 import type { Brand } from '../../lib/types';
 import { Ic } from './Icon';
 
-/** A px number as rem (base 16), so inline sizes follow the root font-size like the CSS (owner: form at 90%). */
-export const rem = (v: number | string) => (typeof v === 'number' ? `${v / 16}rem` : v);
-
-export const Sk = ({ w = '100%', h = 10, r = 6, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) => (
-	<span className="sk" aria-hidden style={{ width: rem(w), height: rem(h), borderRadius: rem(r), ...style }} />
+// Sizes are real px (owner: the form at 90%, done in the code; no root font-size trick).
+export const Sk = ({ w = '100%', h = 9, r = 5.5, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) => (
+	<span className="sk" aria-hidden style={{ width: w, height: h, borderRadius: r, ...style }} />
 );
 
 /** The brand logo from Module 2; the initials on the brand colour when there is none or it fails to load. */
-export function Logo({ brand, size = 28 }: { brand: Brand; size?: number }) {
+export function Logo({ brand, size = 25 }: { brand: Brand; size?: number }) {
 	const [broken, setBroken] = useState(false);
 	useEffect(() => setBroken(false), [brand.logoUrl]);
 	const img = brand.logoUrl && !broken;
 	return (
-		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: rem(size), height: rem(size), background: img ? undefined : brand.color, fontSize: rem(size * 0.36) }}>
+		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: size, height: size, background: img ? undefined : brand.color, fontSize: Math.round(size * 0.72) / 2 }}>
 			{img ? <img src={brand.logoUrl!} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : brand.initials}
 		</span>
 	);
@@ -26,7 +24,7 @@ export const Soon = () => <span className="soon">{T.soon}</span>;
 
 /** A country flag (SVG from country-flag-icons, served from /flags; Windows has no emoji flags). */
 export function Flag({ iso }: { iso: string }) {
-	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={20} height={14} style={{ width: rem(20), height: rem(14) }} loading="lazy" decoding="async" />;
+	return <img className="flag" src={`/flags/${iso.toUpperCase()}.svg`} alt="" width={18} height={12.5} loading="lazy" decoding="async" />;
 }
 
 /** A field (v3): the label in bold with a small hint under it, the control, then the error line.
@@ -38,7 +36,7 @@ export function Field({ id, label, children, note, err, soon, name, className = 
 		<div className={`fl${err ? ' err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
 			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined}>{note}</small>}</span>
 			{children}
-			{err && <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={13} />{err}</span>}
+			{err && <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={11.5} />{err}</span>}
 		</div>
 	);
 }
@@ -74,7 +72,7 @@ export function StateCard({ title, text, red, children }: { title: string; text:
 /** "Message us" on WhatsApp. Hidden when there is no number (BOOKING_CONFIG.helpWhatsapp, or the brand's). */
 export function WaButton({ href }: { href: string | null }) {
 	if (!href) return null;
-	return <a className="btn-ghost2" href={href} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={16} />{T.messageUs}</a>;
+	return <a className="btn-ghost2" href={href} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={14.5} />{T.messageUs}</a>;
 }
 
 export const waLink = (num: string | null, text?: string) => (num ? `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null);

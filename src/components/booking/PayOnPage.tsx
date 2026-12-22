@@ -36,7 +36,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
 	return (
 		<section className="sec-b" id="s-pay" data-field="pay">
-			{cancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
+			{cancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 			<h2>{T.payHowT}</h2>
 			{pay.fullOk ? (
 				<div className="ptg" role="radiogroup" aria-label={T.payT}>
@@ -54,24 +54,24 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 				</div>
 			) : (
 				<div className="paybox one">
-					<span className="pr on"><Ic n="Wallet2" size={22} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
+					<span className="pr on"><Ic n="Wallet2" size={20} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
 				</div>
 			)}
 
-			<div className="pw-h"><h3>{T.payWith}{testMode && <span className="test-b" title={T.payTestModeS}>{T.payTestMode}</span>}</h3><span className="pw-l"><Ic n="Lock1" size={15} />{T.payCheckout}</span></div>
+			<div className="pw-h"><h3>{T.payWith}{testMode && <span className="test-b" title={T.payTestModeS}>{T.payTestMode}</span>}</h3><span className="pw-l"><Ic n="Lock1" size={13.5} />{T.payCheckout}</span></div>
 			<div className="pm" role="radiogroup" aria-label={T.payWith}>
 				<div className="pm-r on">
 					<label className="pm-t">
 						<input type="radio" name="paymethod" className="sr-only" checked readOnly />
 						<span className="radio on" />
-						<Ic n="Card" size={20} />
+						<Ic n="Card" size={18} />
 						<b>{T.payCard}</b>
 					</label>
 					<div className="pm-b">
 						{stripeKey ? <StripeCard stripeKey={stripeKey} cardRef={cardRef} amount={minor(pay.now, pay.currency)} currency={pay.currency} disabled={disabled} onEdit={() => onCardError(null)} />
 							: <MockCard cardRef={cardRef} disabled={disabled} onEdit={() => onCardError(null)} />}
-						{cardError && <p className="card-err" role="alert"><Ic n="Danger" size={16} /><span>{cardError}</span></p>}
-						<small className="pm-sec"><Ic n="Lock1" size={13} />{T.payS}</small>
+						{cardError && <p className="card-err" role="alert"><Ic n="Danger" size={14.5} /><span>{cardError}</span></p>}
+						<small className="pm-sec"><Ic n="Lock1" size={11.5} />{T.payS}</small>
 					</div>
 				</div>
 				<div className="pm-r dis" aria-disabled="true">
@@ -80,11 +80,11 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 						<span className="radio" />
 						<span className="pp" aria-hidden>P</span>
 						<b>{T.payPaypal}</b>
-						<span className="soon"><Ic n="Clock" size={12} />{T.soon}</span>
+						<span className="soon"><Ic n="Clock" size={11} />{T.soon}</span>
 					</span>
 				</div>
 			</div>
-			<small className="note"><Ic n="Clock" size={14} />{T.payHold(pay.minutes)}</small>
+			<small className="note"><Ic n="Clock" size={12.5} />{T.payHold(pay.minutes)}</small>
 		</section>
 	);
 }
@@ -149,7 +149,7 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 		<>
 			<div ref={box} className={`stripe-pe${state === 'load' ? ' wait' : ''}`} />
 			{state === 'load' && <div className="card-sk" aria-hidden><span /><span /><span /></div>}
-			{state === 'fail' && <p className="card-err" role="alert"><Ic n="Danger" size={16} /><span>{T.cardLoadFail}</span></p>}
+			{state === 'fail' && <p className="card-err" role="alert"><Ic n="Danger" size={14.5} /><span>{T.cardLoadFail}</span></p>}
 		</>
 	);
 }
@@ -182,7 +182,7 @@ function MockCard({ cardRef, disabled, onEdit }: { cardRef: Ref<CardPay>; disabl
 					onChange={(e) => { onEdit(); const d = e.target.value.replace(/\D/g, '').slice(0, 4); setExp(d.length > 2 ? `${d.slice(0, 2)} / ${d.slice(2)}` : d); }} /></span></label>
 			<label className="lbl"><span>{T.cardCvc}</span>
 				<span className="in"><input inputMode="numeric" autoComplete="cc-csc" placeholder="CVC" value={cvc} disabled={disabled} maxLength={4}
-					onChange={(e) => { onEdit(); setCvc(e.target.value.replace(/\D/g, '').slice(0, 4)); }} /><Ic n="Card" size={18} /></span></label>
+					onChange={(e) => { onEdit(); setCvc(e.target.value.replace(/\D/g, '').slice(0, 4)); }} /><Ic n="Card" size={16} /></span></label>
 		</div>
 	);
 }
