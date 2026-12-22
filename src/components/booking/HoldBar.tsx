@@ -66,7 +66,10 @@ function HoldInfo({ minutes }: { minutes: number }) {
 	return (
 		<span className="hold-info" ref={box} onPointerEnter={(e) => mouse(e) && later(true, 120)} onPointerLeave={(e) => mouse(e) && later(false, 150)}>
 			<button type="button" className="hold-btn" aria-label={T.holdHowT} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-				<Ic n="InfoCircle" size={18} />
+				{/* Owner, 22 Dec: an "i" (Iconsax's InfoCircle draws a "!"). */}
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+					<circle cx="12" cy="12" r="9.25" /><path d="M12 11v5.5" strokeWidth="1.9" /><circle cx="12" cy="7.9" r=".6" fill="currentColor" strokeWidth="1.2" />
+				</svg>
 			</button>
 			{open && (
 				<span className="hold-pop" id={id} role="dialog" aria-label={T.holdHowT}>
