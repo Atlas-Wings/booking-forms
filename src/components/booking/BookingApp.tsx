@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
+import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
 import { minor, type CardPay } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
@@ -25,14 +26,17 @@ const FIELD_MSG: Record<FieldKey, string> = {
 	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff,
 };
 
-// Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size).
+// Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size). Owner, 22 Dec: no
+// words at all: blank glyphs (U+2800) of the same length, in "words" so the lines wrap like text. Nothing that looks
+// like a product is ever in the page, even for a moment, for a screen reader, a translator or if the styles come late.
+const blank = (n: number) => Array.from({ length: Math.ceil(n / 6) }, (_, i) => '\u2800'.repeat(Math.min(5, n - i * 6) || 1)).join(' ');
 const LOADING_PRODUCT: Product = {
-	id: '', name: 'Private airport transfer from Marrakech Menara Airport to your hotel or riad in the Medina, with a driver who waits',
-	category: { id: '', name: 'Transport' }, subCategory: { id: '', name: 'Airport transfer' }, verified: false, currency: 'EUR', priceFrom: 20,
-	options: [{ id: 'o', name: 'Standard', description: null, durationMinutes: null, startTimes: ['09:00', '11:00'], prices: {}, included: [], notIncluded: [] }],
+	id: '', name: blank(110),
+	category: { id: '', name: blank(9) }, subCategory: { id: '', name: blank(14) }, verified: false, currency: 'EUR', priceFrom: 20,
+	options: [{ id: 'o', name: blank(8), description: null, durationMinutes: null, startTimes: ['09:00', '11:00'], prices: {}, included: [], notIncluded: [] }],
 	peopleTypes: [
-		{ code: 'adult', label: 'Adult', minAge: 18, maxAge: 99, minCount: 1, maxCount: 16, countsInSeats: true },
-		{ code: 'child', label: 'Child', minAge: 4, maxAge: 17, minCount: 0, maxCount: 16, countsInSeats: true },
+		{ code: 'adult', label: blank(5), minAge: 18, maxAge: 99, minCount: 1, maxCount: 16, countsInSeats: true },
+		{ code: 'child', label: blank(5), minAge: 4, maxAge: 17, minCount: 0, maxCount: 16, countsInSeats: true },
 	],
 	capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 };
@@ -314,7 +318,8 @@ export default function BookingApp() {
 				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
 				const back = new URL(window.location.href);
 				back.searchParams.set('paid', res.reference);
-				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), draft.phoneCountry, minor(res.payment.amount || 0, res.payment.currency || product.currency));
+				const billing = { name: draft.fullName.trim(), email: draft.email.trim(), phone: toE164(draft.phoneCountry, draft.phone) ?? '', country: draft.phoneCountry };
+				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), billing, minor(res.payment.amount || 0, res.payment.currency || product.currency));
 				if (msg) {
 					const exp = Date.parse(res.payment.expiresAt);
 					held.current = { sig, reference: res.reference, clientSecret: res.payment.clientSecret, amount: res.payment.amount, expiresAt: Number.isFinite(exp) ? exp : Date.now() + (settings.payment?.timeToPayMinutes ?? 30) * 60_000 };

@@ -21,6 +21,8 @@ const { title = 'Atlas Wings booking' } = Astro.props;
 		<!-- Light mode only (owner): no dark theme, even on a device set to dark. -->
 		<meta name="color-scheme" content="light only" />
 		<meta name="theme-color" content="#ffffff" />
+		<!-- The loader's text is hidden at once, before the stylesheet arrives (owner, 22 Dec: no flash of text). -->
+		<style is:inline>.loadf,.loadf *{color:transparent!important}</style>
 	</head>
 	<body>
 		<slot />

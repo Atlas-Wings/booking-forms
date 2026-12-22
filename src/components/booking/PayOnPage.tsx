@@ -16,8 +16,11 @@ export interface CardPay {
 	check(): Promise<string | null>;
 	/** After the server answered with a PaymentIntent: pay it here (3-D Secure may leave for the bank and come back to
 	 *  `returnUrl`). `amount` (cents) is the PaymentIntent's: the fields are set to it first if the form showed another. */
-	confirm(clientSecret: string, returnUrl: string, country: string, amount: number): Promise<string | null>;
+	confirm(clientSecret: string, returnUrl: string, billing: Billing, amount: number): Promise<string | null>;
 }
+
+/** The customer's details from step 3, given to Stripe at confirm (Stripe asks for none of them). */
+export interface Billing { name: string; email: string; phone: string; country: string }
 
 /** Stripe amounts are in the smallest unit (cents); a few currencies have none. */
 const ZERO_DECIMAL = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
@@ -100,8 +103,15 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 			if (!s || !box.current) { setState('fail'); return; }
 			stripe.current = s;
 			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: APPEARANCE });
-			// The country comes from the phone field (sent at confirm); no address fields, like the owner's sketch.
-			const pe = e.create('payment', { layout: 'tabs', fields: { billingDetails: { address: { country: 'never', postalCode: 'auto' } } }, wallets: { applePay: 'auto', googlePay: 'auto' } });
+			// Owner, 22 Dec: only the card number, expiry and security code (plus Apple Pay / Google Pay when the device has
+			// them). No Link ("Secure, fast checkout with Link", "Save my information": email, mobile, name): the form
+			// already has those. Name, email, phone and the country (from the phone field) are sent at confirm.
+			// postalCode 'auto': Stripe asks for it only for the few cards that need it (US, UK, Canada).
+			const pe = e.create('payment', {
+				layout: 'tabs',
+				fields: { billingDetails: { name: 'never', email: 'never', phone: 'never', address: { country: 'never', postalCode: 'auto' } } },
+				wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' },
+			});
 			pe.on('ready', () => live && setState('ok'));
 			pe.on('change', () => onEdit());
 			pe.mount(box.current);
@@ -119,7 +129,7 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 			const { error } = await els.current.submit();
 			return error ? error.message ?? T.cardCheck : null;
 		},
-		async confirm(clientSecret, returnUrl, country, amt) {
+		async confirm(clientSecret, returnUrl, billing, amt) {
 			if (!stripe.current || !els.current) return T.cardNotReady;
 			// The contract: the PaymentIntent's amount wins (the server sets the price).
 			if (amt > 0 && amt !== shown.current) {
@@ -130,7 +140,7 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 			}
 			const { error } = await stripe.current.confirmPayment({
 				elements: els.current, clientSecret, redirect: 'if_required',
-				confirmParams: { return_url: returnUrl, payment_method_data: { billing_details: { address: { country } } } },
+				confirmParams: { return_url: returnUrl, payment_method_data: { billing_details: { name: billing.name, email: billing.email, phone: billing.phone, address: { country: billing.country } } } },
 			});
 			return error ? error.message ?? T.cardDeclined : null;
 		},
