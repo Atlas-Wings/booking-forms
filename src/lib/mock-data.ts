@@ -219,6 +219,8 @@ async function mockSendNew(req: BookingRequest): Promise<BookingResult> {
 	// The real server opens Stripe Checkout; here we go straight to the success return URL.
 	sessionStorage.setItem(`mock_status_${reference}`, '0');
 	// sessionStorage.mock_stripe = "cancel": come back as if the client pressed "back" on Stripe's page.
+	// Pay on the page (a PaymentIntent's client secret), unless ?mock_checkout=redirect (the old way: Stripe's page).
+	if (mockValue('mock_checkout') !== 'redirect') return { reference, payment: { checkoutUrl: '', clientSecret: `pi_mock_${reference}_secret`, amount: 0, currency: 'EUR', choice: req.payment, expiresAt: new Date(Date.now() + 30 * 60e3).toISOString() } };
 	const back = sessionStorage.getItem('mock_stripe') === 'cancel' ? `?cancelled=${reference}&token=mock-token` : `?paid=${reference}`;
 	return { reference, payment: { checkoutUrl: `${location.origin}${location.pathname}${back}`, amount: 0, currency: 'EUR', choice: req.payment, expiresAt: new Date(Date.now() + 30 * 60e3).toISOString() } };
 }

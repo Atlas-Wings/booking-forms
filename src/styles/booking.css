@@ -590,3 +590,44 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.vcard { padding: .75rem .875rem; gap: .625rem; }
 	.vc-p b { font-size: 1rem; }
 }
+
+/* Owner, 22 Dec: pay on this page (PayOnPage.tsx, owner sketch). A two-part Deposit | Full price switch, "Pay with"
+   and the methods: the card (Stripe Payment Element, or the dev mock's lookalike fields) and PayPal "Coming soon". */
+.ptg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: #fff; }
+.ptg-o { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.125rem; cursor: pointer; min-width: 0; transition: background-color .15s; }
+.ptg-o + .ptg-o { border-left: 1px solid var(--line); }
+.ptg-o .two b { font-size: .9375rem; font-weight: 700; color: var(--ink); } .ptg-o .two small { font-size: .75rem; color: var(--muted); }
+.ptg-a { margin-left: auto; font-size: 1.375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.ptg-o:hover:not(.on) { background: var(--line-2); }
+.ptg-o.on { background: var(--brand); } .ptg-o.on .two b, .ptg-o.on .ptg-a { color: #fff; } .ptg-o.on .two small { color: rgb(255 255 255 / .85); }
+.ptg-o.on .radio.on { border-color: #fff; background: var(--brand); }
+.ptg-o:has(input:focus-visible) { outline: 2px solid var(--brand-d); outline-offset: -2px; }
+.pw-h { display: flex; align-items: center; justify-content: space-between; margin: 1.5rem 0 .75rem; }
+.pw-h h3 { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--ink); }
+.pw-l { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--muted); } .pw-l svg { color: var(--good); }
+.pm { border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; }
+.pm-r + .pm-r { border-top: 1px solid var(--line); }
+.pm-t { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.125rem; cursor: pointer; } .pm-t b { font-size: 1rem; font-weight: 600; color: var(--ink); } .pm-t > svg { color: var(--ink); flex: none; }
+.pm-b { padding: 0 1.125rem 1.125rem; }
+.pm-sec { display: flex; align-items: center; justify-content: center; gap: .375rem; margin-top: .875rem; font-size: .8125rem; color: var(--muted); } .pm-sec svg { color: var(--good); }
+.pm-r.dis { background: var(--line-2); border-radius: 0 0 var(--r-card) var(--r-card); } .pm-r.dis .pm-t { cursor: not-allowed; } .pm-r.dis .pm-t b { color: var(--faint); }
+.pm-r.dis .radio { background: var(--line-2); border-color: var(--line); } .pm-r.dis .soon { margin-left: auto; }
+.pp { width: 1.25rem; height: 1.25rem; display: grid; place-items: center; border-radius: .3125rem; background: #003087; color: #fff; font-size: .8125rem; font-weight: 800; font-style: italic; flex: none; }
+.pm-r.dis .pp { opacity: .45; }
+.cardf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .875rem; } .cardf .cf-n { grid-column: 1 / -1; } .cardf .lbl { min-width: 0; } .cardf .in input { min-width: 0; width: 100%; }
+.cardf .lbl > span:first-child { font-size: .875rem; font-weight: 600; color: var(--ink); margin-bottom: .375rem; }
+.cardf .in > svg { color: var(--muted); flex: none; }
+.cbr { display: inline-flex; gap: .25rem; flex: none; } .cbr i { display: grid; place-items: center; width: 2rem; height: 1.25rem; border-radius: .25rem; font-style: normal; font-size: .5625rem; font-weight: 800; letter-spacing: .02em; }
+.cbr .v { background: #1a1f71; color: #fff; } .cbr .a { background: #2e77bc; color: #fff; }
+.cbr .m { position: relative; background: #f4f4f5; border: 1px solid var(--line); } .cbr .m b { position: absolute; top: 50%; width: .625rem; height: .625rem; margin-top: -.3125rem; border-radius: 50%; }
+.cbr .m b:first-child { left: .4375rem; background: #eb001b; } .cbr .m b:last-child { left: .8125rem; background: #f79e1b; mix-blend-mode: multiply; }
+.stripe-pe { min-height: 1px; } .stripe-pe.wait { height: 0; overflow: hidden; }
+.card-sk { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; } .card-sk span { height: 3.5rem; border-radius: var(--r-in); background: var(--sk); } .card-sk span:first-child { grid-column: 1 / -1; }
+.card-err { display: flex; gap: .5rem; align-items: flex-start; margin: .875rem 0 0; padding: .75rem .875rem; border: 1px solid #f3b4b4; border-radius: .75rem; background: var(--bad-soft); font-size: .875rem; color: var(--bad); font-weight: 600; }
+.card-err svg { flex: none; margin-top: 1px; } .card-err small { display: inline; font-weight: 400; color: var(--text); font-size: .875rem; }
+@media (max-width: 767px) {
+	.ptg { grid-template-columns: 1fr; } .ptg-o + .ptg-o { border-left: 0; border-top: 1px solid var(--line); }
+	.ptg-o { padding: .875rem 1rem; } .ptg-a { font-size: 1.25rem; }
+	.pm-t { padding: .875rem 1rem; } .pm-b { padding: 0 1rem 1rem; }
+	.cardf { gap: .75rem; }
+}

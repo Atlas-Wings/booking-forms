@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
+import { ON_PAGE_PAY } from '../../lib/stripe';
+import type { CardPay } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
@@ -54,7 +56,8 @@ function readBack(): Back {
 	const paid = p.get('paid'), cancelled = p.get('cancelled'), token = p.get('token');
 	const linkOff = p.get('payment') === 'cancelled' ? p.get('reference') : null;
 	if (!paid && !cancelled && !linkOff) return null;
-	for (const k of ['paid', 'cancelled', 'token', 'payment', 'reference']) p.delete(k);
+	// payment_intent…: what Stripe adds to the way back after 3-D Secure.
+	for (const k of ['paid', 'cancelled', 'token', 'payment', 'reference', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) p.delete(k);
 	history.replaceState(history.state, '', u.pathname + (p.toString() ? `?${p}` : '') + u.hash);
 	if (linkOff) return { kind: 'other', ref: linkOff.slice(0, 40), ok: false };
 	if (paid) return readPending()?.reference === paid ? { kind: 'paid', ref: paid.slice(0, 40) } : { kind: 'other', ref: paid.slice(0, 40), ok: true };
@@ -90,6 +93,8 @@ export default function BookingApp() {
 	const [honeypot, setHoneypot] = useState('');
 	const startedAt = useRef<Date | null>(null); // when the form was ready to fill (anti-spam timing)
 	const inFlight = useRef(false); // a send is on its way (or the page is leaving for Stripe)
+	const cardRef = useRef<CardPay>(null); // the card fields on the page (owner, 22 Dec)
+	const [cardError, setCardError] = useState<string | null>(null);
 	// "Back" from Stripe can restore this page as it was (back/forward cache), locked: unlock it.
 	useEffect(() => {
 		const show = (e: PageTransitionEvent) => { if (e.persisted) { inFlight.current = false; setSending(false); } };
@@ -276,15 +281,42 @@ export default function BookingApp() {
 		inFlight.current = true;
 		setSending(true);
 		setFailed(null);
+		setCardError(null);
 		const started = startedAt.current ?? new Date();
 		let leaving = false;
 		let answered = true; // false when no answer came (network, timeout): a retry keeps the same key
+		let keepKey = false; // the card was refused: Pay again is the same booking (same key)
 		try {
+			// Pay on this page: the card fields must be complete before the booking is sent.
+			if (pay && ON_PAGE_PAY) {
+				const msg = cardRef.current ? await cardRef.current.check() : T.cardNotReady;
+				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+			}
 			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null };
 			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
 			const sig = JSON.stringify(req);
 			if (attemptKey.current?.sig !== sig) attemptKey.current = { sig, key: newKey() };
 			const res = await sendRequest(req, attemptKey.current.key);
+			if (res.payment?.clientSecret && cardRef.current) {
+				// Pay here (owner, 22 Dec). The way back (3-D Secure at the bank, or after paying) is this page with
+				// ?paid=REF: the "Booked" page, which waits for the payment status, like the way back from Stripe's page.
+				saveDraft(product.id, draft);
+				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
+				const back = new URL(window.location.href);
+				back.searchParams.set('paid', res.reference);
+				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), draft.phoneCountry);
+				if (msg) {
+					// Declined (or another card error): shown under the card. The booking stays held; Pay again with the
+					// same data sends the same key, so the server gives back this booking and its PaymentIntent.
+					keepKey = true;
+					setCardError(msg + T.cardHeld);
+					document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					return;
+				}
+				leaving = true;
+				window.location.assign(back.toString());
+				return;
+			}
 			if (res.payment?.checkoutUrl) {
 				// The key is kept: "Back" from Stripe and Pay again with the same data gets this booking (and its
 				// checkout) back from the server, not a second booking.
@@ -333,7 +365,7 @@ export default function BookingApp() {
 			}
 		} finally {
 			// A clear answer (even an error) ends this attempt: the next send is a new booking with a new key.
-			if (answered && !leaving) attemptKey.current = null;
+			if (answered && !leaving && !keepKey) attemptKey.current = null;
 			if (!leaving) { inFlight.current = false; setSending(false); }
 		}
 	};
@@ -368,6 +400,8 @@ export default function BookingApp() {
 		const dpin = m.includes('dropfree') ? 0.027 : m.includes('drop10') ? 0.072 : m.includes('dropout') ? 0.18 : null;
 		if (dc && dpin !== null) setDraft((d) => ({ ...d, dropoff: { lat: dc.lat + dpin, lng: dc.lng - 0.004, ...(m.includes('drop10') ? { address: 'Hotel Les Jardins de la Palmeraie' } : {}) } }));
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc') });
+		// The card error under the card fields (mock_ui=carderr).
+		if (m.includes('carderr')) setCardError(T.cardDeclined + T.cardHeld);
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const loading = load === 'loading';
@@ -445,7 +479,8 @@ export default function BookingApp() {
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
-								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} />
+								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep}
+								card={ON_PAGE_PAY ? { ref: cardRef, error: cardError, onError: setCardError } : null} />
 						</div>
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay}

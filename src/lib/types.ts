@@ -124,7 +124,10 @@ export interface PaymentRule {
 export type PayChoice = 'deposit' | 'full';
 /** The Stripe Checkout the server opened (201 of a request with `payment`). */
 export interface Checkout {
+	/** Stripe's page (the old way, and the fallback). Empty when the server answers with a PaymentIntent. */
 	checkoutUrl: string;
+	/** Pay on this page (owner, 22 Dec): the PaymentIntent's client secret, for stripe.confirmPayment. */
+	clientSecret?: string | null;
 	amount: number;
 	currency: string;
 	choice: PayChoice;

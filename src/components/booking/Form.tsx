@@ -1,7 +1,8 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { PayOnPage, type CardPay } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
@@ -146,6 +147,8 @@ export interface ColumnProps {
 	months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup; win: { min: Date; minDay: Date; max: Date }; stripStart: Date;
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
 	ui?: { cal?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
+	/** Owner, 22 Dec: the card fields on the page (null = the old way, Stripe's page). */
+	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void } | null;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
@@ -453,7 +456,7 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 /** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
  *  details, trust lines and one big button. */
 export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack } = props;
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card } = props;
 	const dis = !!(locked || loading);
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const money = moneyFmt(product.currency);
@@ -505,7 +508,9 @@ export function FormColumn(props: ColumnProps) {
 							</div>
 						</section>
 
-						{pay && onPayChoice && <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />}
+						{pay && onPayChoice && (card
+							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} />
+							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
 						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
 						{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (

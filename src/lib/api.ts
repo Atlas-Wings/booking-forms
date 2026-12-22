@@ -71,7 +71,10 @@ function bookingOf(b: Record<string, unknown> | null): BookingResult | null {
 	const reference = typeof b?.reference === 'string' ? b.reference : '';
 	if (!reference) return null;
 	const p = b?.payment as Checkout | null | undefined;
-	return { reference, payment: p && typeof p.checkoutUrl === 'string' ? p : null };
+	// The payment: a PaymentIntent to pay on this page (clientSecret), or Stripe's page (checkoutUrl, the fallback).
+	const secret = typeof p?.clientSecret === 'string' && p.clientSecret ? p.clientSecret : null;
+	const url = typeof p?.checkoutUrl === 'string' ? p.checkoutUrl : '';
+	return { reference, payment: p && (secret || url) ? { ...p, checkoutUrl: url, clientSecret: secret } : null };
 }
 
 /** Send the request. Resolves with the server's reference, or throws a SendError.
