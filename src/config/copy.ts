@@ -124,6 +124,8 @@ export const EN = {
 	sending: 'Sending…',
 	sumNote: 'You pay the driver on the day, in cash. Nothing to pay now.',
 	failedT: 'Could not send.',
+	dupT: 'We already got your booking.',
+	dupP: 'It was sent a moment ago, so we did not send it again. Check your email for the confirmation, or contact us if you need help.',
 	failedP: 'Check your connection and try again. Nothing was lost.',
 	rateT: 'Too many requests.',
 	rateP: (min: number | null) => `Please wait ${min ? `${min} minute${min === 1 ? '' : 's'}` : 'a few minutes'} and try again. Nothing was lost.`,

@@ -64,6 +64,15 @@ const readPending = (): { reference: string; amount: number | null; choice: PayC
 	try { return JSON.parse(sessionStorage.getItem(PAY_KEY) ?? 'null'); } catch { return null; }
 };
 
+/** A new Idempotency-Key (a UUID v4). */
+function newKey(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+	const b = crypto.getRandomValues(new Uint8Array(16));
+	b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+	const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export default function BookingApp() {
 	const [load, setLoad] = useState<Load>('loading');
 	const [cfg, setCfg] = useState<FormConfig | null>(null);
@@ -80,6 +89,14 @@ export default function BookingApp() {
 	const [serverErrors, setServerErrors] = useState<Errors>({}); // field errors sent back by the server
 	const [honeypot, setHoneypot] = useState('');
 	const startedAt = useRef<Date | null>(null); // when the form was ready to fill (anti-spam timing)
+	const inFlight = useRef(false); // a send is on its way (or the page is leaving for Stripe)
+	// "Back" from Stripe can restore this page as it was (back/forward cache), locked: unlock it.
+	useEffect(() => {
+		const show = (e: PageTransitionEvent) => { if (e.persisted) { inFlight.current = false; setSending(false); } };
+		window.addEventListener('pageshow', show);
+		return () => window.removeEventListener('pageshow', show);
+	}, []);
+	const attemptKey = useRef<{ sig: string; key: string } | null>(null); // the Idempotency-Key of this booking attempt
 	const [done, setDone] = useState<{ reference: string; draft: Draft } | null>(null);
 	const [choice, setChoice] = useState<PayChoice>('deposit');
 	const back = useRef<Back>(null);
@@ -246,7 +263,9 @@ export default function BookingApp() {
 		: null;
 
 	const send = async () => {
-		if (!settings || !product || sending) return;
+		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
+		// a second button in the same moment can't get through before React shows the button as locked.
+		if (!settings || !product || sending || inFlight.current) return;
 		setSubmitted(true);
 		if (Object.keys(allErrors).length) {
 			const first = FIELD_ORDER.find((k) => allErrors[k]);
@@ -254,25 +273,37 @@ export default function BookingApp() {
 			setAttempt((a) => a + 1);
 			return;
 		}
+		inFlight.current = true;
 		setSending(true);
 		setFailed(null);
 		const started = startedAt.current ?? new Date();
+		let leaving = false;
+		let answered = true; // false when no answer came (network, timeout): a retry keeps the same key
 		try {
-			const req = buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day);
-			const res = await sendRequest({ ...req, payment: pay ? pay.choice : null });
+			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null };
+			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
+			const sig = JSON.stringify(req);
+			if (attemptKey.current?.sig !== sig) attemptKey.current = { sig, key: newKey() };
+			const res = await sendRequest(req, attemptKey.current.key);
 			if (res.payment?.checkoutUrl) {
+				// The key is kept: "Back" from Stripe and Pay again with the same data gets this booking (and its
+				// checkout) back from the server, not a second booking.
 				// Keep the draft (sessionStorage) for the way back, then go to Stripe's payment page.
 				saveDraft(product.id, draft);
 				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
+				// Stays locked while the browser leaves for Stripe (that can take seconds): no second booking.
+				leaving = true;
 				window.location.assign(res.payment.checkoutUrl);
-				return; // stays "sending" while the browser leaves
+				return;
 			}
+			attemptKey.current = null; // booked: a next booking is a new attempt
 			clearDraft(product.id);
 			setPayCancelled(false);
 			setDone({ reference: res.reference, draft });
 			window.scrollTo({ top: 0 });
 		} catch (e) {
 			const err = isSendError(e) ? e : { kind: 'failed' as const };
+			answered = err.kind !== 'failed';
 			if (err.kind === 'validation') {
 				// Server field errors land under their fields, like our own checks.
 				const fields = Object.fromEntries(Object.entries(err.fields).map(([k, m]) => [k, m || FIELD_MSG[k as FieldKey] || T.failedT]));
@@ -288,6 +319,8 @@ export default function BookingApp() {
 			} else if (err.kind === 'reasons') {
 				// A reason with no field on the form: said in plain words (never a bare "Could not send").
 				setFailed({ t: T.checkT, p: err.text });
+			} else if (err.kind === 'duplicate') {
+				setFailed({ t: T.dupT, p: T.dupP });
 			} else if (err.kind === 'paymentUnavailable') {
 				setFailed({ t: T.payUnavailableT, p: T.payUnavailableP });
 			} else if (err.kind === 'inactive') {
@@ -299,7 +332,9 @@ export default function BookingApp() {
 				setFailed({ t: T.failedT, p: T.failedP });
 			}
 		} finally {
-			setSending(false);
+			// A clear answer (even an error) ends this attempt: the next send is a new booking with a new key.
+			if (answered && !leaving) attemptKey.current = null;
+			if (!leaving) { inFlight.current = false; setSending(false); }
 		}
 	};
 

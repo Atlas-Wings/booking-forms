@@ -235,6 +235,7 @@ export type SendError =
 	| { kind: 'noProduct'; brand: Brand | null } // the product was turned off since the page loaded
 	| { kind: 'paymentUnavailable' } // 502: Stripe could not open the payment (the booking was cancelled)
 	| { kind: 'reasons'; text: string } // 400 with reasons the form has no field for: shown in plain words
+	| { kind: 'duplicate' } // 409 duplicate_request without the booking in the body: "We already got your booking"
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
 export type LoadResult =

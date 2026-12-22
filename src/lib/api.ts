@@ -65,24 +65,40 @@ export async function getAvailability(productId: string, brandId: string, month:
 	return mapAvailability(await body(res), month);
 }
 
-/** Send the request. Resolves with the server's reference, or throws a SendError. */
-export async function sendRequest(req: BookingRequest): Promise<BookingResult> {
-	if (USE_MOCK) return mockSendRequest(req);
+/** The booking in a 2xx (or a 409 duplicate_request) answer: its reference and, to pay online, its checkout. */
+function bookingOf(b: Record<string, unknown> | null): BookingResult | null {
+	// A spam send gets a fake reference too: the form cannot tell, and shows it the same way.
+	const reference = typeof b?.reference === 'string' ? b.reference : '';
+	if (!reference) return null;
+	const p = b?.payment as Checkout | null | undefined;
+	return { reference, payment: p && typeof p.checkoutUrl === 'string' ? p : null };
+}
+
+/** Send the request. Resolves with the server's reference, or throws a SendError.
+ *  `idempotencyKey` (header Idempotency-Key): one per booking attempt; the same key again (a retry after a lost
+ *  answer) gets the same booking back from the server, never a second one. */
+export async function sendRequest(req: BookingRequest, idempotencyKey: string): Promise<BookingResult> {
+	if (USE_MOCK) return mockSendRequest(req, idempotencyKey);
 	let res: Response;
 	try {
-		res = await call('/api/public/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
+		res = await call('/api/public/requests', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(req) });
 	} catch {
 		throw { kind: 'failed' } satisfies SendError;
 	}
 	const b = await body(res);
 	if (res.ok) {
-		// A spam send gets a fake reference too: the form cannot tell, and shows it the same way.
-		const reference = typeof b?.reference === 'string' ? b.reference : '';
-		if (!reference) throw { kind: 'failed' } satisfies SendError;
-		const p = b?.payment as Checkout | null | undefined;
-		return { reference, payment: p && typeof p.checkoutUrl === 'string' ? p : null };
+		const done = bookingOf(b);
+		if (!done) throw { kind: 'failed' } satisfies SendError;
+		return done;
 	}
 	const code = String(b?.error ?? '');
+	// The same booking was already sent (same Idempotency-Key, or the server saw a double send): the booking in
+	// the body is ours (go on to its checkout); without it, "We already got your booking".
+	if (res.status === 409 && code === 'duplicate_request') {
+		const done = bookingOf(b) ?? bookingOf((b?.booking ?? null) as Record<string, unknown> | null);
+		if (done) return done;
+		throw { kind: 'duplicate' } satisfies SendError;
+	}
 	if (res.status === 429) {
 		const header = Number(res.headers.get('Retry-After'));
 		const extra = Number(b?.retryAfterSeconds);

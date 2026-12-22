@@ -180,8 +180,27 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 }
 
 const REF_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-export async function mockSendRequest(req: BookingRequest): Promise<BookingResult> {
+/** The mock keeps the server's Idempotency-Key rule: the same key again gets the same booking back. */
+const mockKeys = new Map<string, BookingResult>();
+let mockSends = 0;
+export async function mockSendRequest(req: BookingRequest, key: string): Promise<BookingResult> {
+	mockSends++;
+	if (isDev) console.info('[mock] POST /api/public/requests #' + mockSends + ' Idempotency-Key ' + key);
+	// For checks: the keys sent, in order (window.__mockKeys).
+	if (typeof window !== 'undefined') ((window as unknown as { __mockKeys?: string[] }).__mockKeys ??= []).push(key);
 	await wait(1400);
+	const seen = mockKeys.get(key);
+	if (seen) return seen;
+	// ?mock_send=duplicate: a 409 duplicate_request with no booking in it. ?mock_send=lostonce: the first answer
+	// is lost (network), the retry gets through.
+	const ms = mockValue('mock_send');
+	if (ms === 'duplicate') throw { kind: 'duplicate' } satisfies SendError;
+	if (ms === 'lostonce' && mockSends === 1) throw { kind: 'failed' } satisfies SendError;
+	const r = await mockSendNew(req);
+	mockKeys.set(key, r);
+	return r;
+}
+async function mockSendNew(req: BookingRequest): Promise<BookingResult> {
 	const s = mockScenario();
 	if (s === 'failed') throw { kind: 'failed' } satisfies SendError;
 	if (s === 'ratelimited') throw { kind: 'rateLimited', retryAfterSeconds: 300 } satisfies SendError;
