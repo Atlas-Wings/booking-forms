@@ -546,7 +546,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.oc-l { order: 0; }
 	/* phone: the price on the right of a line under the text, Free cancellation and the length on its left */
 	.oc-l { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h h" "d d" "m p"; } .oc-h { padding-right: 1.75rem; }
-	.oc-l .oc-m { justify-self: start; padding-left: 1.875rem; } .oc-p, .oc-x { align-self: center; } .oc-x { white-space: normal; text-align: right; }
+	.oc-l .oc-m { justify-self: start; gap: .5rem; } .oc-p b { font-size: 1.125rem; } .oc-p, .oc-x { align-self: center; } .oc-x { white-space: normal; text-align: right; }
 	.oc-t .times { display: flex; flex-wrap: wrap; } .oc-t .tchip { flex: 0 0 auto; min-width: 4.5rem; padding: 0 .75rem; }
 }
 
