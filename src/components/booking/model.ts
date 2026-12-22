@@ -103,6 +103,12 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 	};
 }
 
+/** An option's status on the chosen day (availability options[id]; left out = as the day). No day yet = open. */
+export function optionDay(optionId: string, day: DayAvailability | null | undefined): 'open' | 'closed' | 'full' {
+	if (!day) return 'open';
+	return day.options?.[optionId] ?? day.status;
+}
+
 /** The pickup zones of the chosen option (null = no pickup to choose). */
 export const pickupRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.pickup ?? null;
 /** Batch 13: the drop-off zones by radius of the chosen option (null = no drop-off to choose). */
@@ -200,6 +206,8 @@ export function addOnAmount(a: AddOn, d: Draft): number {
 }
 
 export function estimateTotal(d: Draft, product: Product, day: DayAvailability | null): number | null {
+	// An option closed or sold out that day has no price (the form shows why and blocks Next).
+	if (optionDay(d.optionId, day) !== 'open' && day?.status === 'open') return null;
 	let sum = 0;
 	// The pickup zone price is per booking, added once to the total (server BookingService: total + zone price).
 	const z = pickupZone(pickupRule(d, product), d.pickup);
@@ -233,6 +241,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	else if (day && day.status === 'closed') e.date = T.errDayClosed;
 	const option = optionOf(d, product);
 	if (!option) e.option = T.errOption;
+	else if (!e.date && optionDay(option.id, day) !== 'open') e.option = optionDay(option.id, day) === 'full' ? T.errOptionFull : T.errOptionClosed;
 	if (!d.time) e.time = T.errTime;
 	else if (option && !option.startTimes.includes(d.time)) e.time = T.errTimeList;
 	else if (d.date) {

@@ -168,8 +168,13 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		const prices = Object.fromEntries(product.options.map((o) => [o.id, o.vehicles
 			? Object.fromEntries(o.vehicles.vehicles.flatMap((v) => [[v.id, r2(v.price)], ...v.ranges.map((r) => [`${v.id}:${r.from}`, r2(r.price)])]))
 			: Object.fromEntries(Object.entries(o.prices).map(([c, v]) => [c, r2(v)]))]));
+		// Like the live bug (23 Dec): on the 23rd the first option of a product with several options is closed that day
+		// (options[id].status "closed", no price for it); the others stay open.
+		const shut = d.getDate() === 23 && product.options.length > 1 ? product.options[0].id : null;
+		if (shut) delete prices[shut];
+		const options = Object.fromEntries(product.options.map((o) => [o.id, o.id === shut ? 'closed' as const : 'open' as const]));
 		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? Infinity));
-		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices };
+		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices, options };
 	}
 	return { month, currency: product?.currency ?? 'EUR', days };
 }

@@ -239,7 +239,8 @@ export function mapFormResponse(raw: unknown, apiBase = '', linkName: string | n
 
 /** GET /api/public/availability → 200. Unknown statuses count as closed. */
 export function mapAvailability(raw: unknown, month: string): MonthAvailability {
-	const r = (raw ?? {}) as { month?: string; currency?: string; days?: { date?: string; status?: string; priceFrom?: number | null; prices?: Record<string, Record<string, number>> | null }[] };
+	const r = (raw ?? {}) as { month?: string; currency?: string; days?: { date?: string; status?: string; priceFrom?: number | null; prices?: Record<string, Record<string, number>> | null;
+		options?: Record<string, { status?: string } | null> | null }[] };
 	const days: Record<string, DayAvailability> = {};
 	for (const d of r.days ?? []) {
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(str(d?.date))) continue;
@@ -253,7 +254,13 @@ export function mapAvailability(raw: unknown, month: string): MonthAvailability 
 				prices[opt] = m;
 			}
 		}
-		days[str(d.date)] = { status, priceFrom: status === 'open' ? money(d.priceFrom) : null, prices };
+		// Per option (V34: seats are per option): an option closed or full that day can't be picked (unknown = closed).
+		let options: DayAvailability['options'] = null;
+		if (d.options && typeof d.options === 'object') {
+			options = {};
+			for (const [opt, o] of Object.entries(d.options)) options[opt] = o?.status === 'open' || o?.status === 'full' ? o.status : 'closed';
+		}
+		days[str(d.date)] = { status, priceFrom: status === 'open' ? money(d.priceFrom) : null, prices, options };
 	}
 	return { month: str(r.month, month), currency: /^[A-Z]{3}$/.test(str(r.currency)) ? str(r.currency) : 'EUR', days };
 }

@@ -10,7 +10,7 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionDay, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	cardFrom, chosenVehicle, fits, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
@@ -560,6 +560,8 @@ function TrustLines({ product, draft, pay }: { product: Product; draft: Draft; p
 
 /** The price lines (people, then the paid add-ons): the receipt and the price details of step 3. */
 function priceLines(product: Product, draft: Draft, day: DayAvailability | null) {
+	// An option closed or sold out that day: no price lines (step 1 says why).
+	if (day?.status === 'open' && optionDay(draft.optionId, day) !== 'open') return [];
 	const money = moneyFmt(product.currency);
 	const rule = vehicleRule(draft, product);
 	const v = rule ? chosenVehicle(draft, product, day) : null;
