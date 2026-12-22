@@ -11,8 +11,8 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionDay, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	cardFrom, chosenVehicle, fits, rangeOf, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, leadType, maxSeats, optionDay, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+	capOf, cardFrom, chosenVehicle, fits, rangeOf, seatCount, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -33,7 +33,7 @@ const peopleLine = (d: Draft, product: Product, day: DayAvailability | null = nu
 		const n = seatCount(d), v = chosenVehicle(d, product, day);
 		return `${rule.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)}${v ? ` · ${v.name}` : ''}`;
 	}
-	return product.peopleTypes.filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
+	return typesOf(product, d.optionId).filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
 };
 const duration = (product: Product, d: Draft) => { const m = optionOf(d, product)?.durationMinutes; return m ? T.hours(m) : null; };
 
@@ -73,7 +73,7 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
 		<div className="tkr" data-k={type.code}>
 			<span className="two"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}{T.notCounted}</>}</small></span>
 			<span className="cnt">
-				<button type="button" className="cb" disabled={disabled || value <= type.minCount} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
+				<button type="button" className="cb" disabled={disabled || value <= 0} aria-label={T.fewer(label)} onClick={() => onChange(value - 1)}><Ic n="Minus" v="Linear" size={14.5} /></button>
 				<b className="num" aria-live="polite">{value}</b>
 				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 			</span>
@@ -189,11 +189,15 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const shut = st !== 'open';
 						const from = shut ? null : dayLead(product, o.id, day).price;
 						const unit = leadLabel(product, o.id);
+						// The back office's "was" price of the option's lead row, struck through when higher.
+						const was = o.oldPrices?.[leadType(product, o.id)?.code ?? ''] ?? null;
 						const list = o.included.length + o.notIncluded.length > 0;
 						const pick = (time?: string) => {
 							if (o.id === draft.optionId) { if (time !== undefined) { up({ time }); touch('time'); } return; }
-							// A vehicle option counts seats ({"traveler": N}), the others count by people type: switching between them starts the count again.
-							const kind = !!o.vehicles !== !!option?.vehicles;
+							// Each option has its own people rows (vehicle seats, travelers, its age types): when the rows differ
+							// (or no option was picked yet), the count starts again for the new option.
+							const rows = (id: string) => (product.options.find((x) => x.id === id)?.vehicles ? TRAVELER : typesOf(product, id).map((p) => p.code).join());
+							const kind = !option || rows(o.id) !== rows(option.id);
 							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', ...(kind ? { tickets: startTickets(product, o.id) } : {}) });
 							touch('option');
 							if (time !== undefined) touch('time');
@@ -221,7 +225,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											</span>
 											<span className="oc-r">
 												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{st === 'full' ? T.optionFull : T.optionClosed}</span>
-													: from !== null && <span className="oc-p"><small>{T.from}</small><b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
+													: from !== null && <span className="oc-p"><small>{T.from}</small>{was !== null && was > from && <s className="num">{money(was)}</s>}<b className="num">{money(from)}</b><small>{T.per(unit)}</small></span>}
 												<span className="oc-m">
 													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
 													{o.durationMinutes && <span><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
@@ -370,23 +374,35 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis }
 export function TicketFields({ draft, up, touch, errors, product, settings, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'>) {
 	const money = moneyFmt(product.currency);
 	const t = draft.tickets;
-	const max = maxSeats(product, settings);
+	// Sync with the back office (22 Dec): the option's own people per booking and rows; no count per row.
+	const max = maxSeats(product, settings, draft.optionId);
 	const option = optionOf(draft, product);
 	// Batch 15: travelers price ranges: no more tickets than the last range.
 	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
 	const lastTo = ranges ? ranges[ranges.length - 1].to : Infinity;
-	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max) && (p.code !== TRAVELER || (t[p.code] ?? 0) < lastTo);
+	const canAdd = (p: PeopleType) => (!p.countsInSeats || countedTickets(t, product, draft.optionId) < max) && (p.code !== TRAVELER || (t[p.code] ?? 0) < lastTo);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
+	// Several options and none picked yet: the rows depend on the option.
+	if (!option && product.options.length > 1) {
+		return (
+			<section className="sec-b" id="s-tickets" data-field="tickets">
+				<h2>{T.selectTickets}</h2>
+				<p className="sub">{T.ticketsAfterOption}</p>
+			</section>
+		);
+	}
 	if (option?.vehicles) return <SeatFields {...{ draft, up, touch, errors, product, settings, day, dis }} />;
 	return (
 		<>
 			<section className="sec-b" id="s-tickets" data-field="tickets">
 				<h2>{T.selectTickets}</h2>
 				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
-					{product.peopleTypes.map((p) => {
+					{typesOf(product, draft.optionId).map((p) => {
 						const u = unitPrice(product, draft.optionId, p.code, day, t[p.code] ?? 0);
-						// With price ranges, the struck "was" price is the range's own price (the day price may be lower).
-						const base = ranges && p.code === TRAVELER ? rangeOf(ranges, Math.max(1, t[p.code] ?? 0))?.price ?? null : option?.prices[p.code] ?? null;
+						// The struck "was" price: the back office's old price (oldPrice), else the product price when the day
+						// price is lower. With price ranges: the range's own old price, else its price.
+						const r = ranges && p.code === TRAVELER ? rangeOf(ranges, Math.max(1, t[p.code] ?? 0)) : null;
+						const base = r ? r.oldPrice ?? r.price : option?.oldPrices?.[p.code] ?? option?.prices[p.code] ?? null;
 						return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
 							old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
 					})}
@@ -418,8 +434,8 @@ function SeatFields({ draft, up, touch, errors, product, settings, day, dis }: P
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const seat = rule.mode === 'bySeat';
-	const most = Math.min(maxSeats(product, settings), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))));
-	const least = Math.max(1, product.capacity.minPeople);
+	const most = Math.min(maxSeats(product, settings, draft.optionId), Math.max(...rule.vehicles.map((v) => seatsOf(rule, v))));
+	const least = Math.max(1, capOf(product, draft.optionId).minPeople);
 	const chosen = chosenVehicle(draft, product, day);
 	const label = seat ? T.seatsLabel : T.travelersLabel;
 	const count = (x: number) => (seat ? T.seatsN(x) : T.travelersN(x));
@@ -622,7 +638,7 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
 		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
 			k: l.key, label: l.label, each: l.perVehicle ? T.travelersN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
-		: product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
+		: typesOf(product, draft.optionId).filter((p) => draft.tickets[p.code]).map((p) => {
 			const n = draft.tickets[p.code];
 			const u = unitPrice(product, draft.optionId, p.code, day, n);
 			// Batch 15: a price range: "Travelers × 4 (€90 each)", like the back office.

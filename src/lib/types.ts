@@ -24,6 +24,14 @@ export interface ProductOption {
 	durationMinutes: number | null;
 	startTimes: string[]; // "HH:mm", the times the client can pick
 	prices: Record<string, number>; // people type code → product price (the day price comes from availability)
+	/** The "was" price per code (options[].prices[].oldPrice), struck through next to the price. */
+	oldPrices?: Record<string, number>;
+	/** Sync with the back office (22 Dec): the option's own people (options[].people): its age types (byType), or one
+	 *  "Travelers" row with code "traveler" (travelers). Empty for vehicle options. The product's peopleTypes are
+	 *  legacy and only a fallback for an option that sends none. */
+	types?: PeopleType[];
+	/** The option's people per booking (options[].capacity); left out = the product's. */
+	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
 	notIncluded: string[];
 	/** Batch 12: the add-ons this option offers (server `perkIds`). Left out = every product add-on. */

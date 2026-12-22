@@ -30,6 +30,7 @@ export interface ServerForm {
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
+			capacity?: { minPeople?: number; maxPeople?: number } | null;
 			perkIds?: string[] | null;
 			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
 				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
@@ -50,6 +51,7 @@ export interface ServerForm {
 
 /** options[].people (V42, batch 6, batch 13): only the vehicle modes are read here. */
 type ServerPeople = { mode?: string; seatRule?: string | null;
+	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
 	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
 		seatRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
@@ -86,8 +88,12 @@ export function mapBrand(b: ServerBrand | undefined | null, apiBase = ''): Brand
 
 function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>[number]): ProductOption | null {
 	if (!o || !str(o.id)) return null;
-	const prices: Record<string, number> = {};
-	for (const p of o.prices ?? []) { const v = money(p?.price); if (str(p?.peopleType) && v !== null) prices[str(p.peopleType)] = v; }
+	const prices: Record<string, number> = {}, oldPrices: Record<string, number> = {};
+	for (const p of o.prices ?? []) {
+		const v = money(p?.price), was = money(p?.oldPrice);
+		if (str(p?.peopleType) && v !== null) { prices[str(p.peopleType)] = v; if (was !== null && was > v) oldPrices[str(p.peopleType)] = was; }
+	}
+	const minP = num(o.capacity?.minPeople, 0, 0, 500), maxP = num(o.capacity?.maxPeople, 0, 0, 500);
 	return {
 		id: str(o.id),
 		name: str(o.name, T.optionDefault),
@@ -95,6 +101,9 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		durationMinutes: typeof o.durationMinutes === 'number' && o.durationMinutes > 0 ? o.durationMinutes : null,
 		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
 		prices,
+		oldPrices,
+		types: optionTypes(o.people),
+		capacity: minP >= 1 && maxP >= minP ? { minPeople: minP, maxPeople: maxP } : null,
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),
 		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
@@ -108,6 +117,19 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 }
 
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+/** The option's people rows (sync with the back office, 22 Dec): travelers = one "Travelers" row, code "traveler";
+ *  byType = its age types; vehicle modes = none (they ask "Seats: N"). No counts per type: only the option's
+ *  capacity applies (owner, 22 Dec). Unknown or missing: [] (the product's legacy list is the fallback). */
+function optionTypes(p: ServerPeople | null | undefined): PeopleType[] {
+	if (p?.mode === 'travelers') return [{ code: 'traveler', label: T.travelersRow, minAge: null, maxAge: null, minCount: 0, maxCount: 500, countsInSeats: true }];
+	if (p?.mode !== 'byType') return [];
+	const out: PeopleType[] = [];
+	for (const t of p.types ?? []) {
+		if (!t || !/^[a-z0-9_-]{1,32}$/i.test(str(t.code)) || out.some((x) => x.code === str(t.code))) continue;
+		out.push({ code: str(t.code), label: str(t.label, str(t.code)), minAge: typeof t.minAge === 'number' ? t.minAge : null, maxAge: typeof t.maxAge === 'number' ? t.maxAge : null, minCount: 0, maxCount: 500, countsInSeats: t.countsInSeats !== false });
+	}
+	return out;
+}
 /** Price ranges (by-seat seatRanges, batch 15 travelers priceRanges): sorted, from 1, no gaps; else null. */
 function mapRanges(raw: ServerPeople['priceRanges'] | undefined): SeatRange[] | null {
 	const ranges = (raw ?? []).filter((r) => r && whole(r.from) && whole(r.to) && money(r.price) !== null && r.to! >= r.from!)
@@ -189,8 +211,10 @@ export function mapProduct(p: ServerForm['product'], linkName: string | null = n
 	if (!p || !str(p.ref)) return null;
 	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && o.startTimes.length > 0);
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
-	// Nothing to book: "This product is not available". A vehicle option needs no people types (it asks "Seats: N").
-	if (!options.length || (!peopleTypes.length && options.some((o) => !o.vehicles))) return null;
+	// Sync with the back office (22 Dec): an option is booked with its own people (types, travelers or seats); the
+	// product's list is only a fallback. An option with none of them can't be booked; no option left: "not available".
+	const bookable = options.filter((o) => o.vehicles || o.types?.length || peopleTypes.length);
+	if (!bookable.length) return null;
 	const minPeople = num(p.capacity?.minPeople, 1, 1, 500);
 	return {
 		id: str(p.ref),
@@ -200,7 +224,7 @@ export function mapProduct(p: ServerForm['product'], linkName: string | null = n
 		verified: p.verified === true,
 		currency: /^[A-Z]{3}$/.test(str(p.currency)) ? str(p.currency) : 'EUR',
 		priceFrom: money(p.priceFrom),
-		options,
+		options: bookable,
 		peopleTypes,
 		capacity: { minPeople, maxPeople: num(p.capacity?.maxPeople, 500, minPeople, 500) },
 		freeCancellationHours: typeof p.freeCancellationHours === 'number' && p.freeCancellationHours > 0 ? p.freeCancellationHours : null,

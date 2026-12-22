@@ -173,6 +173,8 @@ export const EN = {
 	vehiclePrice: 'Vehicle',
 	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
+	travelersRow: 'Travelers',
+	ticketsAfterOption: 'Choose an option first: the tickets depend on it.',
 	rangeNext: (from: number, price: string) => `From ${from} tickets: ${price} each`,
 	rangeNow: (from: number, price: string) => `Group price from ${from} tickets: ${price} each`,
 	lineTravelersX: (n: number) => `Travelers × ${n}`,
