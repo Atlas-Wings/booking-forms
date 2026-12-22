@@ -633,3 +633,22 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 }
 /* Batch 14: Stripe test mode (the server's key is pk_test_…): a small badge, so nobody thinks money was taken. */
 .test-b { display: inline-flex; align-items: center; height: 1.375rem; margin-left: .625rem; padding: 0 .5rem; border-radius: 99px; background: #fff4e5; color: var(--warn); font-size: .75rem; font-weight: 700; vertical-align: middle; }
+
+/* Owner, 22 Dec (correction): the 3 parts of an option ticket side by side in one row: the option (radio, name,
+   description, Free cancellation, price) | What's included / not included | the start times. The image stub is a
+   narrow strip now, and the option's own lines stack again (no room for the name and the price on one line). */
+@media (min-width: 768px) {
+	.ocard.has-t { --stub: 4.5rem; --tw: 8.75rem; }
+	.ocard.has-t .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr) minmax(10.5rem, .8fr) var(--tw); }
+	.ocard.has-t.one .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr) var(--tw); }
+	.ocard.has-t .oc-img { grid-row: auto; }
+	.ocard.has-t .oc-inc { grid-column: auto; border-top: 0; border-left: 1px solid var(--line); background: #fcfcfc; padding: 1.125rem 1rem; }
+	.ocard.has-t.on .oc-inc { background: #fbfdfc; }
+	.ocard.has-t.shut .oc-inc { background: var(--line-2); }
+	.ocard.has-t .oc-t { grid-column: auto; grid-row: auto; }
+	.ocard.has-t .oc-l { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "d" "m" "p"; align-content: start; gap: .5rem; padding: 1.125rem 1rem 1.125rem 1.125rem; }
+	.ocard.has-t .oc-l .oc-m, .ocard.has-t .oc-p, .ocard.has-t .oc-x { justify-self: start; padding-left: 1.875rem; }
+	.ocard.has-t .oc-l .oc-m { flex-wrap: wrap; white-space: normal; row-gap: .25rem; }
+	.ocard.has-t .tk-check { left: .5rem; }
+	.ocard.has-t .oc-img svg { width: 1.375rem; height: 1.375rem; }
+}
