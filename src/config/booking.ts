@@ -18,6 +18,10 @@ export const DEFAULT_SETTINGS: FormSettings = {
 };
 
 export const BOOKING_CONFIG = {
+	/** Owner, 22 Dec: "Add a note" at the end of the details. The booking request has no note field yet
+	 *  (Backend to add `note`), so it shows only in the dev mock until then, and is never sent. */
+	noteBox: import.meta.env.PUBLIC_USE_MOCK === 'true',
+	noteMax: 500,
 	/** Payment fields ("When to pay", "Payment method") are shown disabled with "Coming soon". */
 	paymentComingSoon: true,
 	/** OWNER DECIDES: read a readable product name from the link (aw_product_name, max 120, unverified).

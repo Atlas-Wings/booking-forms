@@ -2,7 +2,7 @@
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { PayOnPage, type CardPay } from './PayOnPage';
+import { PayOnPage, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
@@ -147,9 +147,9 @@ export interface ColumnProps {
 	draft: Draft; set: Set; settings: FormSettings; product: Product; brand: Brand; day: DayAvailability | null;
 	months: Record<string, MonthState>; onMonth: (month: string) => void; look: DayLookup; win: { min: Date; minDay: Date; max: Date }; stripStart: Date;
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
-	ui?: { cal?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
+	ui?: { cal?: boolean; cc?: boolean; pastehint?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
 	/** Owner, 22 Dec: the card fields on the page (null = the old way, Stripe's page). */
-	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean } | null;
+	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean; method: PayMethod; onMethod: (m: PayMethod) => void; wallet: Wallet } | null;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
@@ -541,6 +541,12 @@ export function FormColumn(props: ColumnProps) {
 	useEffect(() => { if (ui?.cal) setCal(true); }, [ui?.cal]);
 	const emailsMatch = !errors.email && !errors.email2 && draft.email2.trim() !== '' && draft.email2.trim().toLowerCase() === draft.email.trim().toLowerCase() && /@.+\./.test(draft.email);
 	const fp = { draft, up, touch, errors, product, settings, day, months, onMonth, look, win, stripStart, dis, onMore: () => setCal(true) };
+	// Owner, 22 Dec: "Please type it again" for a moment after a paste (or drop) into "Confirm email address".
+	const [typeAgain, setTypeAgain] = useState(false);
+	const typeAgainT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const blockedPaste = () => { setTypeAgain(true); clearTimeout(typeAgainT.current); typeAgainT.current = setTimeout(() => setTypeAgain(false), 3200); };
+	useEffect(() => () => clearTimeout(typeAgainT.current), []);
+	useEffect(() => { if (ui?.pastehint) setTypeAgain(true); }, [ui?.pastehint]);
 
 	return (
 		<div className={`form${loading ? ' loadf' : ''}`} aria-busy={loading || undefined}>
@@ -574,19 +580,37 @@ export function FormColumn(props: ColumnProps) {
 								</Field>
 								<Field id="f-email" label={T.email} name="email" note={T.emailNote} err={errors.email}>
 									<TextInput id="f-email" type="email" inputMode="email" value={draft.email} onChange={(v) => up({ email: v })} onBlur={() => touch('email')}
-										placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} describedBy={errors.email ? 'f-email-err' : 'f-email-note'} />
+										placeholder={T.emailPh} err={!!errors.email} autoComplete="email" maxLength={120} noCopy describedBy={errors.email ? 'f-email-err' : 'f-email-note'} />
 								</Field>
 								<Field id="f-email2" label={T.email2} name="email2" note={T.email2Note} err={errors.email2}>
-									<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => up({ email2: v })} onBlur={() => touch('email2')}
-										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste={!settings.allowPasteConfirmEmail}
+									<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => { up({ email2: v }); setTypeAgain(false); }} onBlur={() => touch('email2')}
+										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste onBlocked={blockedPaste}
 										describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
 										right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={16} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
+									{typeAgain && !errors.email2 && <span className="type-again" role="status"><Ic n="Edit2" size={11.5} />{T.email2TypeAgain}</span>}
 								</Field>
 							</div>
+							{BOOKING_CONFIG.noteBox && (
+								<div className={`note-f${draft.noteOn ? ' on' : ''}`}>
+									<label className="note-c">
+										<input type="checkbox" className="sr-only" checked={!!draft.noteOn} disabled={dis} onChange={(e) => up({ noteOn: e.target.checked })} aria-controls="f-note-w" />
+										<span className={`cb${draft.noteOn ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+										<b>{T.noteAdd}</b>
+									</label>
+									{draft.noteOn && (
+										<div className="note-w" id="f-note-w">
+											<label htmlFor="f-note" className="note-l">{T.noteLabel}</label>
+											<textarea id="f-note" rows={3} value={draft.note ?? ''} maxLength={BOOKING_CONFIG.noteMax} placeholder={T.notePh} disabled={dis}
+												onChange={(e) => up({ note: e.target.value.slice(0, BOOKING_CONFIG.noteMax) })} aria-describedby="f-note-n" />
+											<small id="f-note-n" className={`note-n${(draft.note ?? '').length >= BOOKING_CONFIG.noteMax ? ' max' : ''}`}>{T.noteCount((draft.note ?? '').length, BOOKING_CONFIG.noteMax)}</small>
+										</div>
+									)}
+								</div>
+							)}
 						</section>
 
 						{pay && onPayChoice && (card
-							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} />
+							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} method={card.method} onMethod={card.onMethod} wallet={card.wallet} />
 							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
 						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}

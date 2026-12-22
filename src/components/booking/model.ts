@@ -16,6 +16,9 @@ export interface Draft {
 	email: string;
 	email2: string;
 	language: string;
+	/** Owner, 22 Dec: "Add a note" ticked, and the note (not sent until the booking request has a note field). */
+	noteOn?: boolean;
+	note?: string;
 	/** Batch 12: the optional add-ons the client added (ids). Required ones are always in, not listed here. */
 	addOns: string[];
 	/** Sync with the back office (22 Dec): the client added the option's guide (sold per booking). */

@@ -10,7 +10,7 @@ import { onPagePay } from '../../lib/stripe';
 import type { HoldBody } from '../../lib/types';
 import { HoldBar } from './HoldBar';
 import { useHold } from './useHold';
-import { minor, type CardPay } from './PayOnPage';
+import { minor, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
@@ -114,10 +114,13 @@ export default function BookingApp() {
 	const attemptKey = useRef<{ sig: string; key: string } | null>(null); // the Idempotency-Key of this booking attempt
 	const [done, setDone] = useState<{ reference: string; draft: Draft } | null>(null);
 	const [choice, setChoice] = useState<PayChoice>('deposit');
+	// Owner, 22 Dec: the way to pay on this page (card fields, or Google Pay with its own button).
+	const [method, setMethod] = useState<PayMethod>('card');
+	const gpayRef = useRef<CardPay>(null);
 	const back = useRef<Back>(null);
 	const [paid, setPaid] = useState<{ ref: string; state: PaidState } | null>(null);
 	const [payCancelled, setPayCancelled] = useState(false);
-	const [ui, setUi] = useState<{ cal?: boolean; cc?: boolean }>({});
+	const [ui, setUi] = useState<{ cal?: boolean; cc?: boolean; pastehint?: boolean }>({});
 	const arrival = useRef<Arrival>({ brand: null, product: null, productName: null, channel: {} });
 	const [months, setMonths] = useState<Record<string, MonthState>>({}); // GET /api/public/availability, per month
 	const [year, setYear] = useState(BUILD_YEAR); // the real year after hydration
@@ -291,17 +294,35 @@ export default function BookingApp() {
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
 	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
+	// Google Pay: its sheet opens only when the form is right and the spot is held; its approval runs send().
+	const wallet: Wallet = {
+		ref: gpayRef,
+		canStart: () => {
+			if (!settings || !product || sending || inFlight.current || payBlocked) return false;
+			if (Object.keys(allErrors).length) { void send(true); return false; } // shows the errors, as Pay does
+			setCardError(null);
+			return true;
+		},
+		pay: async () => (await send(true)) === true,
+	};
 
-	const send = async () => {
+	const send = async (fromWallet = false): Promise<boolean> => {
 		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
 		// a second button in the same moment can't get through before React shows the button as locked.
-		if (!settings || !product || sending || inFlight.current || payBlocked) return;
+		if (!settings || !product || sending || inFlight.current || payBlocked) return false;
+		// Google Pay chosen: the Pay buttons point to its button (only a tap on it may open Google Pay).
+		const payRef = pay && method === 'gpay' ? gpayRef : cardRef;
+		if (pay && method === 'gpay' && !fromWallet && !Object.keys(allErrors).length) {
+			setCardError(T.payGpayUse);
+			document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			return false;
+		}
 		setSubmitted(true);
 		if (Object.keys(allErrors).length) {
 			const first = FIELD_ORDER.find((k) => allErrors[k]);
 			if (first && stepOfField(first) < 3) goStep(stepOfField(first));
 			setAttempt((a) => a + 1);
-			return;
+			return false;
 		}
 		inFlight.current = true;
 		setSending(true);
@@ -314,8 +335,8 @@ export default function BookingApp() {
 		try {
 			// Pay on this page: the card fields must be complete before the booking is sent.
 			if (pay && onPage) {
-				const msg = cardRef.current ? await cardRef.current.check() : T.cardNotReady;
-				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+				const msg = payRef.current ? await payRef.current.check() : T.cardNotReady;
+				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
 			}
 			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null, ...(pay && hold.token ? { holdToken: hold.token } : {}) };
 			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
@@ -328,7 +349,7 @@ export default function BookingApp() {
 				: await sendRequest(req, attemptKey.current.key);
 			held.current = null;
 			hold.done(); // the booking now has the spots (never released on leaving)
-			if (res.payment?.clientSecret && cardRef.current) {
+			if (res.payment?.clientSecret && payRef.current) {
 				// Pay here (owner, 22 Dec). The way back (3-D Secure at the bank, or after paying) is this page with
 				// ?paid=REF: the "Booked" page, which waits for the payment status, like the way back from Stripe's page.
 				saveDraft(product.id, draft);
@@ -336,7 +357,7 @@ export default function BookingApp() {
 				const back = new URL(window.location.href);
 				back.searchParams.set('paid', res.reference);
 				const billing = { name: draft.fullName.trim(), email: draft.email.trim(), phone: toE164(draft.phoneCountry, draft.phone) ?? '', country: draft.phoneCountry };
-				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), billing, minor(res.payment.amount || 0, res.payment.currency || product.currency));
+				const msg = await payRef.current.confirm(res.payment.clientSecret, back.toString(), billing, minor(res.payment.amount || 0, res.payment.currency || product.currency));
 				if (msg) {
 					const exp = Date.parse(res.payment.expiresAt);
 					held.current = { sig, reference: res.reference, clientSecret: res.payment.clientSecret, amount: res.payment.amount, expiresAt: Number.isFinite(exp) ? exp : Date.now() + (settings.payment?.timeToPayMinutes ?? 30) * 60_000 };
@@ -345,11 +366,11 @@ export default function BookingApp() {
 					keepKey = true;
 					setCardError(msg + T.cardHeld);
 					document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-					return;
+					return false;
 				}
 				leaving = true;
 				window.location.assign(back.toString());
-				return;
+				return true;
 			}
 			if (res.payment?.checkoutUrl) {
 				// The key is kept: "Back" from Stripe and Pay again with the same data gets this booking (and its
@@ -360,7 +381,7 @@ export default function BookingApp() {
 				// Stays locked while the browser leaves for Stripe (that can take seconds): no second booking.
 				leaving = true;
 				window.location.assign(res.payment.checkoutUrl);
-				return;
+				return false;
 			}
 			attemptKey.current = null; // booked: a next booking is a new attempt
 			clearDraft(product.id);
@@ -402,7 +423,9 @@ export default function BookingApp() {
 			if (answered && !leaving && !keepKey) attemptKey.current = null;
 			if (!leaving) { inFlight.current = false; setSending(false); }
 		}
+		return false;
 	};
+	const onSend = () => { void send(); };
 
 	// Dev only: open a state straight from the URL (?mock_ui=…), for checks and screenshots.
 	useEffect(() => {
@@ -433,7 +456,10 @@ export default function BookingApp() {
 		const dc = dropoffRule(draft, product)?.center;
 		const dpin = m.includes('dropfree') ? 0.027 : m.includes('drop10') ? 0.072 : m.includes('dropout') ? 0.18 : null;
 		if (dc && dpin !== null) setDraft((d) => ({ ...d, dropoff: { lat: dc.lat + dpin, lng: dc.lng - 0.004, ...(m.includes('drop10') ? { address: 'Hotel Les Jardins de la Palmeraie' } : {}) } }));
-		setUi({ cal: m.includes('cal'), cc: m.includes('cc') });
+		setUi({ cal: m.includes('cal'), cc: m.includes('cc'), pastehint: m.includes('pastehint') });
+		// The way to pay (mock_ui=gpay) and the optional note (mock_ui=note: ticked, with a note).
+		if (m.includes('gpay')) setMethod('gpay');
+		if (m.includes('note')) setDraft((d) => ({ ...d, noteOn: true, note: 'We are staying at Riad Dar Sara. One of us is vegetarian, and we may be 10 minutes late.' }));
 		// The card error under the card fields (mock_ui=carderr).
 		if (m.includes('carderr')) setCardError(T.cardDeclined + T.cardHeld);
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -514,18 +540,18 @@ export default function BookingApp() {
 							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="phone-only hold-ph" />}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
-								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
+								sending={sending} failed={failed} onSend={onSend} helpWa={settings?.helpWhatsapp ?? null}
 								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
-								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test' } : null} />
+								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallet } : null} />
 						</div>
 						<div className="side">
 							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="desk-only" />}
-							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay} blocked={payBlocked}
+							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2} />
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={send} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

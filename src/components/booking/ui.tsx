@@ -1,4 +1,4 @@
-import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { T } from '../../config/copy';
 import type { Brand } from '../../lib/types';
 import { Ic } from './Icon';
@@ -42,9 +42,11 @@ export function Field({ id, label, children, note, err, soon, name, className = 
 }
 
 /** A text input in the field style. Long values are cut with "…"; the full value shows in the tooltip. */
-export function TextInput({ id, value, onChange, onBlur, placeholder, err, type = 'text', autoComplete, inputMode, describedBy, maxLength = 200, right, noPaste, disabled }: {
+export function TextInput({ id, value, onChange, onBlur, placeholder, err, type = 'text', autoComplete, inputMode, describedBy, maxLength = 200, right, noPaste, noCopy, onBlocked, disabled }: {
 	id: string; value: string; onChange: (v: string) => void; onBlur?: () => void; placeholder?: string; err?: boolean;
 	type?: string; autoComplete?: string; inputMode?: 'text' | 'email' | 'tel'; describedBy?: string; maxLength?: number; right?: ReactNode; noPaste?: boolean; disabled?: boolean;
+	/** Owner, 22 Dec: no copy / cut out of it (the email the client must type twice). */ noCopy?: boolean;
+	/** A paste or drop was stopped (noPaste): the page shows a hint. */ onBlocked?: () => void;
 }) {
 	return (
 		<div className={`in${err ? ' err' : ''}${disabled ? ' dis' : ''}`}>
@@ -52,7 +54,10 @@ export function TextInput({ id, value, onChange, onBlur, placeholder, err, type 
 				id={id} type={type} value={value} placeholder={placeholder} title={value || undefined} autoComplete={autoComplete} disabled={disabled}
 				inputMode={inputMode} maxLength={maxLength} aria-invalid={err || undefined} aria-describedby={describedBy}
 				onChange={(e) => onChange(e.target.value)} onBlur={onBlur}
-				onPaste={noPaste ? (e: ClipboardEvent) => e.preventDefault() : undefined}
+				onPaste={noPaste ? (e: ClipboardEvent) => { e.preventDefault(); onBlocked?.(); } : undefined}
+				onDrop={noPaste ? (e: DragEvent) => { e.preventDefault(); onBlocked?.(); } : undefined}
+				onCopy={noCopy ? (e: ClipboardEvent) => e.preventDefault() : undefined}
+				onCut={noCopy ? (e: ClipboardEvent) => e.preventDefault() : undefined}
 			/>
 			{right}
 		</div>
