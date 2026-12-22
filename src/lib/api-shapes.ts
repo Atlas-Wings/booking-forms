@@ -50,6 +50,7 @@ export interface ServerForm {
 
 /** options[].people (V42, batch 6, batch 13): only the vehicle modes are read here. */
 type ServerPeople = { mode?: string; seatRule?: string | null;
+	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
 	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
 		seatRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
 
@@ -101,25 +102,33 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		// The same rules and shape as a pickup by radius; the other drop-off modes have nothing to choose.
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people),
+		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
+		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
 	};
 }
 
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+/** Price ranges (by-seat seatRanges, batch 15 travelers priceRanges): sorted, from 1, no gaps; else null. */
+function mapRanges(raw: ServerPeople['priceRanges'] | undefined): SeatRange[] | null {
+	const ranges = (raw ?? []).filter((r) => r && whole(r.from) && whole(r.to) && money(r.price) !== null && r.to! >= r.from!)
+		.map((r) => ({ from: r.from!, to: r.to!, price: money(r.price)!, oldPrice: money(r.oldPrice) }))
+		.sort((a, b) => a.from - b.from);
+	if (!ranges.length || ranges[0].from !== 1 || ranges.some((r, i) => i > 0 && r.from !== ranges[i - 1].to + 1)) return null;
+	return ranges;
+}
 /** byVehicle / bySeat → the vehicle cards; null = booked by people type (travelers, byType). A card the form can't
  *  price (no capacity; bySeat ranges that don't start at 1 or have gaps) is left out; none left = null. */
 export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | null {
 	if (!p || (p.mode !== 'byVehicle' && p.mode !== 'bySeat')) return null;
 	const seat = p.mode === 'bySeat';
-	const seatRule = seat ? (p.seatRule === 'STEPPED' ? 'STEPPED' : 'ALL_SEATS') : null;
+	const seatRule = seat ? 'ALL_SEATS' : null; // batch 15: one rule only (an old "STEPPED" is read the same)
 	const vehicles: VehicleCard[] = [];
 	for (const v of p.vehicles ?? []) {
 		if (!v || !str(v.vehicleClassId) || vehicles.some((x) => x.id === str(v.vehicleClassId))) continue;
 		let ranges: SeatRange[] = [];
 		if (seat) {
-			ranges = (v.seatRanges ?? []).filter((r) => r && whole(r.from) && whole(r.to) && money(r.price) !== null && r.to! >= r.from!)
-				.map((r) => ({ from: r.from!, to: r.to!, price: money(r.price)!, oldPrice: money(r.oldPrice) }))
-				.sort((a, b) => a.from - b.from);
-			if (!ranges.length || ranges[0].from !== 1 || ranges.some((r, i) => i > 0 && r.from !== ranges[i - 1].to + 1)) continue;
+			ranges = mapRanges(v.seatRanges) ?? [];
+			if (!ranges.length) continue;
 		}
 		const cap = seat ? ranges[ranges.length - 1].to : whole(v.maxPeople) && v.maxPeople > 0 ? v.maxPeople : 0;
 		const price = seat ? Math.min(...ranges.map((r) => r.price)) : money(v.price);

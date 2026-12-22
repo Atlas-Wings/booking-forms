@@ -172,7 +172,11 @@ export const EN = {
 	seatPrice: 'Seat',
 	vehiclePrice: 'Vehicle',
 	lineSeats: (v: string) => `Seats (${v})`,
-	lineSeatsRange: (a: number, b: number, v: string) => (a === b ? `Seat ${a} (${v})` : `Seats ${a}–${b} (${v})`),
+	// Batch 15: travelers price ranges.
+	rangeNext: (from: number, price: string) => `From ${from} tickets: ${price} each`,
+	rangeNow: (from: number, price: string) => `Group price from ${from} tickets: ${price} each`,
+	lineTravelersX: (n: number) => `Travelers × ${n}`,
+	eachPrice: (price: string) => `(${price} each)`,
 	lineTravelers: (v: string) => `Travelers (${v})`,
 	errNoVehicle: 'No vehicle has that many seats. Choose fewer seats.',
 	errVehicleGone: 'This vehicle is no longer offered. Please choose another one.',

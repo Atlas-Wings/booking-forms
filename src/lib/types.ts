@@ -39,13 +39,16 @@ export interface ProductOption {
 	/** Batch 6/13: the option is booked by vehicle (server options[].people mode byVehicle / bySeat): the client
 	 *  asks "Seats: N" (tickets {"traveler": N}) and picks one vehicle card that holds N. null = by people type. */
 	vehicles?: VehicleRule | null;
+	/** Batch 15: travelers price ranges (people.priceRanges, mode travelers). The range holding the TOTAL ticket count
+	 *  prices all the tickets; null = one price (prices.traveler). Sorted, from 1, no gaps. */
+	priceRanges?: SeatRange[] | null;
 }
 
-/** byVehicle: one price for the whole vehicle. bySeat (batch 13): seat prices by ranges of seats;
- *  ALL_SEATS = the range of N gives one price for every seat, STEPPED = seat by seat through the ranges. */
+/** byVehicle: one price for the whole vehicle. bySeat (batch 13): seat prices by ranges of seats; the range of N
+ *  gives one price for every seat (ALL_SEATS; batch 15: "STEPPED" was removed, old data is read as ALL_SEATS). */
 export interface VehicleRule {
 	mode: 'byVehicle' | 'bySeat';
-	seatRule: 'ALL_SEATS' | 'STEPPED' | null; // bySeat only
+	seatRule: 'ALL_SEATS' | null; // bySeat only
 	vehicles: VehicleCard[]; // cheapest first
 }
 export interface VehicleCard {

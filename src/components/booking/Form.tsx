@@ -6,13 +6,13 @@ import { PayOnPage, type CardPay } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, SeatRange } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, leadLabel, maxSeats, optionDay, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	cardFrom, chosenVehicle, fits, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
+	cardFrom, chosenVehicle, fits, rangeOf, seatCount, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
 import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -356,7 +356,10 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 	const t = draft.tickets;
 	const max = maxSeats(product, settings);
 	const option = optionOf(draft, product);
-	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max);
+	// Batch 15: travelers price ranges: no more tickets than the last range.
+	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
+	const lastTo = ranges ? ranges[ranges.length - 1].to : Infinity;
+	const canAdd = (p: PeopleType) => (t[p.code] ?? 0) < p.maxCount && (!p.countsInSeats || countedTickets(t, product) < max) && (p.code !== TRAVELER || (t[p.code] ?? 0) < lastTo);
 	const setTicket = (code: string, v: number) => { up({ tickets: { ...t, [code]: Math.max(0, v) } }); touch('tickets'); };
 	// Owner, 22 Dec: the pickup point and the drop-off point are on this step (after the tickets), then the add-ons.
 	const after = (
@@ -373,18 +376,31 @@ export function TicketFields({ draft, up, touch, errors, product, settings, day,
 				<h2>{T.selectTickets}</h2>
 				<div className={`tks${errors.tickets ? ' err' : ''}`} role="group" aria-label={T.secTickets}>
 					{product.peopleTypes.map((p) => {
-						const u = unitPrice(product, draft.optionId, p.code, day);
-						const base = option?.prices[p.code] ?? null;
+						const u = unitPrice(product, draft.optionId, p.code, day, t[p.code] ?? 0);
+						// With price ranges, the struck "was" price is the range's own price (the day price may be lower).
+						const base = ranges && p.code === TRAVELER ? rangeOf(ranges, Math.max(1, t[p.code] ?? 0))?.price ?? null : option?.prices[p.code] ?? null;
 						return <TicketRow key={p.code} type={p} value={t[p.code] ?? 0} price={u === null ? null : u === 0 ? T.free : money(u)}
 							old={u !== null && base !== null && u < base && base > 0 ? money(base) : null} canAdd={canAdd(p)} disabled={dis} onChange={(v) => setTicket(p.code, v)} />;
 					})}
 				</div>
+				{ranges && <RangeHint ranges={ranges} n={t[TRAVELER] ?? 0} optionId={draft.optionId} day={day} money={money} />}
 				{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
-					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
+					: <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, Math.min(max, lastTo))}</small>}
 			</section>
 			{after}
 		</>
 	);
+}
+
+/** Batch 15: under the travelers count: the next range's price ("From 3 tickets: €90 each"), or, in the last
+ *  cheaper range, the group price now applied. Day prices ("traveler:<from>") when the day is known. */
+function RangeHint({ ranges, n, optionId, day, money }: { ranges: SeatRange[]; n: number; optionId: string; day: DayAvailability | null; money: (x: number) => string }) {
+	const price = (r: SeatRange) => day?.prices?.[optionId]?.[`${TRAVELER}:${r.from}`] ?? r.price;
+	const cur = rangeOf(ranges, Math.max(1, n));
+	const next = ranges.find((r) => r.from > Math.max(1, n) && price(r) < (cur ? price(cur) : Infinity));
+	const text = next ? T.rangeNext(next.from, money(price(next))) : cur && cur.from > 1 ? T.rangeNow(cur.from, money(price(cur))) : null;
+	if (!text) return null;
+	return <p className="range-h" role="status"><Ic n="Verify" size={14.5} />{text}</p>;
 }
 
 /** byVehicle / bySeat (batch 13): "Seats: N" (a stepper, like the tickets), then the vehicle cards, cheapest first.
@@ -594,13 +610,16 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	const money = moneyFmt(product.currency);
 	const rule = vehicleRule(draft, product);
 	const v = rule ? chosenVehicle(draft, product, day) : null;
-	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, one per range for STEPPED, "Travelers (Van)").
+	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, "Travelers (Van)").
+	const ranged = !rule && !!optionOf(draft, product)?.priceRanges?.length;
 	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
 		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
 			k: l.key, label: l.label, each: l.perVehicle ? T.travelersN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
 		: product.peopleTypes.filter((p) => draft.tickets[p.code]).map((p) => {
 			const n = draft.tickets[p.code];
-			const u = unitPrice(product, draft.optionId, p.code, day);
+			const u = unitPrice(product, draft.optionId, p.code, day, n);
+			// Batch 15: a price range: "Travelers × 4 (€90 each)", like the back office.
+			if (ranged && p.code === TRAVELER) return { k: p.code, label: T.lineTravelersX(n), each: u === null ? null : T.eachPrice(money(u)), sum: u === null ? null : money(u * n) };
 			return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : `× ${money(u)}`, sum: u === null ? null : money(u * n) };
 		});
 	if (lines.length) {

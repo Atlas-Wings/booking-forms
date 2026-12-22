@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { AddOn, BookingRequest, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule } from '../../lib/types';
+import type { AddOn, BookingRequest, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -166,10 +166,18 @@ export const countedTickets = (t: Tickets, product: Product) => product.peopleTy
 /** The most seats one booking can take: the product's max people and the Form settings max. */
 export const maxSeats = (product: Product, s: FormSettings) => Math.min(product.capacity.maxPeople, s.maxTickets);
 
-/** The day price per person for a people type: the day's price (availability) if known, else the product price. */
-export function unitPrice(product: Product, optionId: string, code: string, day: DayAvailability | null): number | null {
+/** Batch 15: the travelers price range holding N tickets (null = more than the last range, or no ranges). */
+export const rangeOf = (ranges: SeatRange[] | null | undefined, n: number): SeatRange | null => ranges?.find((r) => n >= r.from && n <= r.to) ?? null;
+/** The day price per person for a people type: the day's price (availability) if known, else the product price.
+ *  Batch 15: with travelers price ranges, `n` (the tickets) picks the range, like the server: the day price
+ *  "traveler:<from>", else the range price; null when N is past the last range. */
+export function unitPrice(product: Product, optionId: string, code: string, day: DayAvailability | null, n = 1): number | null {
 	const o = product.options.find((x) => x.id === optionId) ?? (product.options.length === 1 ? product.options[0] : null);
 	if (!o) return null;
+	if (code === TRAVELER && o.priceRanges?.length) {
+		const r = rangeOf(o.priceRanges, Math.max(1, n));
+		return r ? day?.prices?.[o.id]?.[`${TRAVELER}:${r.from}`] ?? r.price : null;
+	}
 	return day?.prices?.[o.id]?.[code] ?? o.prices[code] ?? null;
 }
 /** An estimate only: the server sets the price. null when a price is missing. */
@@ -226,7 +234,7 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	} else for (const p of product.peopleTypes) {
 		const n = d.tickets[p.code] ?? 0;
 		if (!n) continue;
-		const u = unitPrice(product, d.optionId, p.code, day);
+		const u = unitPrice(product, d.optionId, p.code, day, n);
 		if (u === null) return null;
 		sum += u * n;
 	}
@@ -278,6 +286,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	else if (over) e.tickets = T.errTypeMax(over.maxCount, over.label);
 	else if (seats < product.capacity.minPeople) e.tickets = T.errPeopleMin(product.capacity.minPeople);
 	else if (seats > maxSeats(product, s)) e.tickets = T.errTicketsMax;
+	// Batch 15: more tickets than the last price range (the server answers over_max).
+	else if (option?.priceRanges?.length && (d.tickets[TRAVELER] ?? 0) > option.priceRanges[option.priceRanges.length - 1].to) e.tickets = T.errTicketsMax;
 	const name = d.fullName.trim();
 	if (name.length < 2) e.fullName = T.errName;
 	else if (name.length > 100) e.fullName = T.errNameLong;
@@ -413,9 +423,8 @@ export interface VehicleLine { key: string; label: string; count: number; unit: 
 
 /** The price lines of N seats in a card, like the server (BookingPricing), with the day prices of availability
  *  (bySeat: "<vehicleClassId>:<from>" per range; byVehicle: "<vehicleClassId>"), else the product prices.
- *  ALL_SEATS: one line "Seats (Van)", N × the price of the range holding N. STEPPED: one line per range used,
- *  "Seats 1–4 (Van)" 4 × €15 + "Seats 5–6 (Van)" 2 × €12. byVehicle: "Travelers (Van)", the vehicle price once.
- *  null = the card can't hold N. */
+ *  bySeat: one line "Seats (Van)", N × the price of the range holding N (batch 15: the only rule). byVehicle:
+ *  "Travelers (Van)", the vehicle price once. null = the card can't hold N. */
 export function vehicleLines(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): VehicleLine[] | null {
 	if (!fits(rule, v, n)) return null;
 	const dayMap = day?.prices?.[optionId];
@@ -424,12 +433,6 @@ export function vehicleLines(rule: VehicleRule, v: VehicleCard, n: number, optio
 		return [{ key: v.id, label: T.lineTravelers(v.name), count: n, unit, amount: unit, perVehicle: true }];
 	}
 	const unitOf = (from: number, base: number) => round2(dayMap?.[`${v.id}:${from}`] ?? base);
-	if (rule.seatRule === 'STEPPED') {
-		return v.ranges.filter((r) => r.from <= n).map((r) => {
-			const count = Math.min(n, r.to) - r.from + 1, unit = unitOf(r.from, r.price);
-			return { key: `${v.id}:${r.from}`, label: T.lineSeatsRange(r.from, Math.min(n, r.to), v.name), count, unit, amount: round2(unit * count), perVehicle: false };
-		});
-	}
 	const r = v.ranges.find((x) => n >= x.from && n <= x.to)!;
 	const unit = unitOf(r.from, r.price);
 	return [{ key: `${v.id}:${r.from}`, label: T.lineSeats(v.name), count: n, unit, amount: round2(unit * n), perVehicle: false }];

@@ -667,3 +667,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .bf .in input:-webkit-autofill, .bf .in input:-webkit-autofill:hover, .bf .in input:-webkit-autofill:focus, .bf .in input:-webkit-autofill:active {
 	-webkit-box-shadow: 0 0 0 1000px #fff inset; box-shadow: 0 0 0 1000px #fff inset; -webkit-text-fill-color: var(--ink); caret-color: var(--ink); transition: background-color 9999s ease-out 0s; }
 .bf .in input:autofill { box-shadow: 0 0 0 1000px #fff inset; -webkit-text-fill-color: var(--ink); caret-color: var(--ink); }
+
+/* Batch 15: travelers price ranges: the next range's price under the count ("From 3 tickets: €90 each"). */
+.range-h { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; padding: 9px 12.5px; border-radius: 11px; background: var(--good-soft); color: var(--good); font-size: 12.5px; font-weight: 600; }
+.range-h svg { flex: none; }

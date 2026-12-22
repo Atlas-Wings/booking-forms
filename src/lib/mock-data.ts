@@ -13,7 +13,8 @@
 //   aw_product=prd_old (or unknown, or none): "This product is not available"
 //   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required)
 //   aw_product=prd_shuttle (batch 13): vehicle options; "Seats: N" + a vehicle card. Option 1 bySeat ALL_SEATS,
-//     option 2 bySeat STEPPED, option 3 byVehicle (whole vehicle). Car 4 seats, Van 8, Minibus 16.
+//     option 2 travelers with price ranges (batch 15: 1–2 €15, 3–6 €12, 7–12 €10), option 3 byVehicle (whole
+//     vehicle). Car 4 seats, Van 8, Minibus 16.
 //   Batch 13 drop-off by radius: every shuttle option, and prd_ourika's group tour (after its pickup).
 //   ?mock_ui=dropfree | drop10 | dropout: a drop-off pin about 3, 8 and 20 km north of the center.
 //   Batch 11 payments: prd_ourika = 30 % deposit (full allowed), prd_rak_airport = €10 deposit (no full).
@@ -22,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, SendError } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -75,17 +76,18 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_allseats', name: 'Shared shuttle — one price per seat', description: 'The more seats you book, the lower the price for every seat.',
 				durationMinutes: 40, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Bags included'], notIncluded: ['Tips'],
 				vehicles: mapVehicles(SHUTTLE('ALL_SEATS')) },
-			{ id: 'opt_stepped', name: 'Shared shuttle — seat by seat', description: 'The first seats cost more; each seat after them costs less.',
-				durationMinutes: 40, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Bags included'], notIncluded: ['Tips'],
-				vehicles: mapVehicles(SHUTTLE('STEPPED')) },
+			// Batch 15: travelers price ranges: the range holding the ticket count prices every ticket.
+			{ id: 'opt_group', name: 'Shared shuttle — group price', description: 'Book for more people and every ticket costs less.',
+				durationMinutes: 40, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: { traveler: 10 }, included: ['Meet and greet at arrivals', 'Bags included'], notIncluded: ['Tips'],
+				vehicles: null, priceRanges: [{ from: 1, to: 2, price: 15, oldPrice: null }, { from: 3, to: 6, price: 12, oldPrice: 14 }, { from: 7, to: 12, price: 10, oldPrice: null }] },
 			{ id: 'opt_whole', name: 'Private vehicle', description: 'The whole vehicle for your group, one price.',
 				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
 				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [
 					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40 },
 					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80 },
 					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
-		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: Object.fromEntries((o.vehicles?.vehicles ?? []).map((v) => [v.id, v.price])) })),
-		peopleTypes: [], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
+		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: (o.vehicles ? Object.fromEntries(o.vehicles.vehicles.map((v) => [v.id, v.price])) : o.prices) as Record<string, number> })) as ProductOption[],
+		peopleTypes: [{ code: 'traveler', label: 'Traveler', minAge: null, maxAge: null, minCount: 1, maxCount: 16, countsInSeats: true }], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
 	prd_ourika: {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
@@ -115,7 +117,7 @@ const PRODUCTS: Record<string, Product> = {
 };
 
 /** The shuttle's vehicle cards (server shape, mapped like the real API). Van 1–4 €15, 5–8 €12; Minibus 1–8 €14, 9–16 €10; Car 1–4 €18. */
-function SHUTTLE(seatRule: 'ALL_SEATS' | 'STEPPED') {
+function SHUTTLE(seatRule: 'ALL_SEATS') {
 	return { mode: 'bySeat', seatRule, vehicles: [
 		{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, seatRanges: [{ from: 1, to: 4, price: 18 }] },
 		{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, seatRanges: [{ from: 1, to: 4, price: 15 }, { from: 5, to: 8, price: 12, oldPrice: 14 }] },
@@ -167,13 +169,15 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		// bySeat "<vehicleClassId>:<from>" = each range's seat price that day.
 		const prices = Object.fromEntries(product.options.map((o) => [o.id, o.vehicles
 			? Object.fromEntries(o.vehicles.vehicles.flatMap((v) => [[v.id, r2(v.price)], ...v.ranges.map((r) => [`${v.id}:${r.from}`, r2(r.price)])]))
-			: Object.fromEntries(Object.entries(o.prices).map(([c, v]) => [c, r2(v)]))]));
+			: Object.fromEntries([...Object.entries(o.prices).map(([c, v]) => [c, r2(v)]),
+				// Batch 15: "traveler:<from>" = each price range's day price.
+				...(o.priceRanges ?? []).map((r) => [`traveler:${r.from}`, r2(r.price)])])]));
 		// Like the live bug (23 Dec): on the 23rd the first option of a product with several options is closed that day
 		// (options[id].status "closed", no price for it); the others stay open.
 		const shut = d.getDate() === 23 && product.options.length > 1 ? product.options[0].id : null;
 		if (shut) delete prices[shut];
 		const options = Object.fromEntries(product.options.map((o) => [o.id, o.id === shut ? 'closed' as const : 'open' as const]));
-		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? Infinity));
+		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? p.traveler ?? Infinity));
 		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices, options };
 	}
 	return { month, currency: product?.currency ?? 'EUR', days };
