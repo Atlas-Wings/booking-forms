@@ -68,7 +68,8 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled }: {
 	type: PeopleType; value: number; price: string | null; old: string | null; canAdd: boolean; onChange: (v: number) => void; disabled?: boolean;
 }) {
 	const age = T.ageRange(type.minAge, type.maxAge);
-	const label = type.label;
+	// The travelers row reads "Travelers" (its people word stays "2 travelers").
+	const label = type.code === TRAVELER ? T.travelersRow : type.label;
 	return (
 		<div className="tkr" data-k={type.code}>
 			<span className="two"><b>{label}</b><small>{age}{!type.countsInSeats && <>{age && ' · '}{T.notCounted}</>}</small></span>

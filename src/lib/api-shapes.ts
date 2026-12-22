@@ -129,7 +129,7 @@ const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInt
  *  byType = its age types; vehicle modes = none (they ask "Seats: N"). No counts per type: only the option's
  *  capacity applies (owner, 22 Dec). Unknown or missing: [] (the product's legacy list is the fallback). */
 function optionTypes(p: ServerPeople | null | undefined): PeopleType[] {
-	if (p?.mode === 'travelers') return [{ code: 'traveler', label: T.travelersRow, minAge: null, maxAge: null, minCount: 0, maxCount: 500, countsInSeats: true }];
+	if (p?.mode === 'travelers') return [{ code: 'traveler', label: T.travelerUnit, minAge: null, maxAge: null, minCount: 0, maxCount: 500, countsInSeats: true }];
 	if (p?.mode !== 'byType') return [];
 	const out: PeopleType[] = [];
 	for (const t of p.types ?? []) {

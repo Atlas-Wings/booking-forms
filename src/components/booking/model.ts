@@ -462,7 +462,9 @@ export const fits = (rule: VehicleRule, v: VehicleCard, n: number) => n >= 1 && 
 /** The price unit shown on option cards and the calendar: "Seat", "Vehicle", else the lead people type ("Adult"). */
 export const leadLabel = (product: Product, optionId: string) => {
 	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
-	return o?.vehicles ? (o.vehicles.mode === 'bySeat' ? T.seatPrice : T.vehiclePrice) : leadType(product, o?.id ?? '')?.label ?? T.adult;
+	const lead = leadType(product, o?.id ?? '');
+	// The travelers row is "Travelers"; its unit is one traveler ("€35 / traveler").
+	return o?.vehicles ? (o.vehicles.mode === 'bySeat' ? T.seatPrice : T.vehiclePrice) : lead?.code === TRAVELER ? T.travelerUnit : lead?.label ?? T.adult;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

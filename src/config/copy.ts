@@ -174,6 +174,7 @@ export const EN = {
 	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
+	travelerUnit: 'Traveler',
 	// The option's guide for sale (per booking).
 	guideT: (type: string | null) => ({ driver: 'Driver-guide', local: 'Local guide', certified: 'Certified guide', cookingInstructor: 'Cooking instructor' } as Record<string, string>)[type ?? ''] ?? 'Private guide',
 	guideLangs: (codes: string[]) => codes.map((c) => ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] ?? c).join(', '),
