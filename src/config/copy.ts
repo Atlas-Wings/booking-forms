@@ -318,6 +318,8 @@ export const EN = {
 	payS: 'Secure payment by Stripe · card, Apple Pay, Google Pay',
 	// Owner, 22 Dec: pay on this page (Stripe Payment Element).
 	payWith: 'Pay with',
+	payTestMode: 'Test mode',
+	payTestModeS: 'Stripe test mode: no real money is taken. Use a Stripe test card.',
 	payCheckout: 'Checkout',
 	payCard: 'Credit or debit card',
 	payPaypal: 'PayPal',

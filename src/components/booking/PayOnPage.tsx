@@ -5,7 +5,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { Stripe, StripeElements, StripePaymentElement } from '@stripe/stripe-js';
 import { T } from '../../config/copy';
-import { APPEARANCE, getStripe, MOCK_CARD } from '../../lib/stripe';
+import { APPEARANCE, getStripe } from '../../lib/stripe';
 import type { PayChoice } from '../../lib/types';
 import { moneyFmt, type PayInfo } from './Form';
 import { Ic } from './Icon';
@@ -14,17 +14,20 @@ import { Ic } from './Icon';
 export interface CardPay {
 	/** Before the booking is sent: are the card fields complete and valid? */
 	check(): Promise<string | null>;
-	/** After the server answered with a PaymentIntent: pay it here (3-D Secure may leave for the bank and come back to `returnUrl`). */
-	confirm(clientSecret: string, returnUrl: string, country: string): Promise<string | null>;
+	/** After the server answered with a PaymentIntent: pay it here (3-D Secure may leave for the bank and come back to
+	 *  `returnUrl`). `amount` (cents) is the PaymentIntent's: the fields are set to it first if the form showed another. */
+	confirm(clientSecret: string, returnUrl: string, country: string, amount: number): Promise<string | null>;
 }
 
 /** Stripe amounts are in the smallest unit (cents); a few currencies have none. */
 const ZERO_DECIMAL = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
-const minor = (n: number, currency: string) => Math.round(n * (ZERO_DECIMAL.has(currency.toUpperCase()) ? 1 : 100));
+export const minor = (n: number, currency: string) => Math.round(n * (ZERO_DECIMAL.has(currency.toUpperCase()) ? 1 : 100));
 
-export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled }: {
+export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled, stripeKey, testMode }: {
 	pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean; cardError: string | null; onCardError: (m: string | null) => void;
 	cardRef: Ref<CardPay>; disabled: boolean;
+	/** The server's publishable key (null in the dev mock: lookalike fields). */
+	stripeKey: string | null; testMode: boolean;
 }) {
 	const money = moneyFmt(pay.currency);
 	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
@@ -52,7 +55,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 				</div>
 			)}
 
-			<div className="pw-h"><h3>{T.payWith}</h3><span className="pw-l"><Ic n="Lock1" size={15} />{T.payCheckout}</span></div>
+			<div className="pw-h"><h3>{T.payWith}{testMode && <span className="test-b" title={T.payTestModeS}>{T.payTestMode}</span>}</h3><span className="pw-l"><Ic n="Lock1" size={15} />{T.payCheckout}</span></div>
 			<div className="pm" role="radiogroup" aria-label={T.payWith}>
 				<div className="pm-r on">
 					<label className="pm-t">
@@ -62,8 +65,8 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 						<b>{T.payCard}</b>
 					</label>
 					<div className="pm-b">
-						{MOCK_CARD ? <MockCard cardRef={cardRef} disabled={disabled} onEdit={() => onCardError(null)} />
-							: <StripeCard cardRef={cardRef} amount={minor(pay.now, pay.currency)} currency={pay.currency} disabled={disabled} onEdit={() => onCardError(null)} />}
+						{stripeKey ? <StripeCard stripeKey={stripeKey} cardRef={cardRef} amount={minor(pay.now, pay.currency)} currency={pay.currency} disabled={disabled} onEdit={() => onCardError(null)} />
+							: <MockCard cardRef={cardRef} disabled={disabled} onEdit={() => onCardError(null)} />}
 						{cardError && <p className="card-err" role="alert"><Ic n="Danger" size={16} /><span>{cardError}</span></p>}
 						<small className="pm-sec"><Ic n="Lock1" size={13} />{T.payS}</small>
 					</div>
@@ -84,7 +87,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 }
 
 /** The real card fields: Stripe's Payment Element (deferred PaymentIntent: no intent until the booking is sent). */
-function StripeCard({ cardRef, amount, currency, disabled, onEdit }: { cardRef: Ref<CardPay>; amount: number; currency: string; disabled: boolean; onEdit: () => void }) {
+function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: { stripeKey: string; cardRef: Ref<CardPay>; amount: number; currency: string; disabled: boolean; onEdit: () => void }) {
 	const box = useRef<HTMLDivElement>(null);
 	const stripe = useRef<Stripe | null>(null);
 	const els = useRef<StripeElements | null>(null);
@@ -92,7 +95,7 @@ function StripeCard({ cardRef, amount, currency, disabled, onEdit }: { cardRef: 
 	const [state, setState] = useState<'load' | 'ok' | 'fail'>('load');
 	useEffect(() => {
 		let live = true;
-		getStripe().then((s) => {
+		getStripe(stripeKey).then((s) => {
 			if (!live) return;
 			if (!s || !box.current) { setState('fail'); return; }
 			stripe.current = s;
@@ -107,7 +110,8 @@ function StripeCard({ cardRef, amount, currency, disabled, onEdit }: { cardRef: 
 		return () => { live = false; el.current?.destroy(); el.current = null; els.current = null; };
 	}, []); // eslint-disable-line react-hooks/exhaustive-deps
 	// The amount follows Deposit / Full price.
-	useEffect(() => { els.current?.update({ amount }); }, [amount]);
+	const shown = useRef(amount);
+	useEffect(() => { shown.current = amount; els.current?.update({ amount }); }, [amount]);
 	useEffect(() => { el.current?.update({ readOnly: disabled }); }, [disabled]);
 	useImperativeHandle(cardRef, () => ({
 		async check() {
@@ -115,8 +119,15 @@ function StripeCard({ cardRef, amount, currency, disabled, onEdit }: { cardRef: 
 			const { error } = await els.current.submit();
 			return error ? error.message ?? T.cardCheck : null;
 		},
-		async confirm(clientSecret, returnUrl, country) {
+		async confirm(clientSecret, returnUrl, country, amt) {
 			if (!stripe.current || !els.current) return T.cardNotReady;
+			// The contract: the PaymentIntent's amount wins (the server sets the price).
+			if (amt > 0 && amt !== shown.current) {
+				shown.current = amt;
+				els.current.update({ amount: amt });
+				const { error } = await els.current.submit(); // Stripe: submit again after an update
+				if (error) return error.message ?? T.cardCheck;
+			}
 			const { error } = await stripe.current.confirmPayment({
 				elements: els.current, clientSecret, redirect: 'if_required',
 				confirmParams: { return_url: returnUrl, payment_method_data: { billing_details: { address: { country } } } },
@@ -133,7 +144,7 @@ function StripeCard({ cardRef, amount, currency, disabled, onEdit }: { cardRef: 
 	);
 }
 
-/** Dev mock only (no Stripe key): lookalike card fields, so the page and the flow can be checked without Stripe.
+/** Dev mock only (no key from the server): lookalike card fields, so the page and the flow can be checked without Stripe.
  *  4000 0000 0000 0002 is declined, like Stripe's test card; any other full number is paid. */
 function MockCard({ cardRef, disabled, onEdit }: { cardRef: Ref<CardPay>; disabled: boolean; onEdit: () => void }) {
 	const [num, setNum] = useState(''), [exp, setExp] = useState(''), [cvc, setCvc] = useState('');

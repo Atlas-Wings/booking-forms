@@ -1,25 +1,28 @@
 // Owner, 22 Dec: pay on the form's own page (Stripe Payment Element), no trip to Stripe's checkout page.
-// The publishable key comes from the PUBLIC_STRIPE_PUBLISHABLE_KEY env var (Vercel); it is never in the repo.
+// Batch 14 (design/batch-14/onpage-payment-contract.md): the publishable key comes from the API
+// (GET /api/public/form → formSettings.payment.publishableKey), never from the repo or a build variable.
 // Without a key the form keeps the old way (the server's checkoutUrl, Stripe's page). The dev mock has a
 // lookalike card form instead (no Stripe at all).
 import type { Appearance, Stripe } from '@stripe/stripe-js';
 import { USE_MOCK } from './api';
+import type { FormSettings } from './types';
 
-export const STRIPE_KEY: string = (import.meta.env.PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '').trim();
-/** Card fields on the page: with a Stripe key, or in the dev mock. */
-export const ON_PAGE_PAY = !!STRIPE_KEY || USE_MOCK;
-/** The mock's lookalike card fields instead of Stripe's (dev only, no key). */
-export const MOCK_CARD = USE_MOCK && !STRIPE_KEY;
+/** The card fields on the page: the server gave a publishable key (or the dev mock). */
+export const onPagePay = (s: FormSettings | null | undefined): boolean => !!s?.payment?.available && (!!s.payment.publishableKey || USE_MOCK);
 
-let loading: Promise<Stripe | null> | null = null;
-/** Stripe.js, loaded once, only when the card fields are shown. */
-export function getStripe(): Promise<Stripe | null> {
-	if (!STRIPE_KEY) return Promise.resolve(null);
-	loading ??= import('@stripe/stripe-js').then((m) => m.loadStripe(STRIPE_KEY)).catch(() => { loading = null; return null; });
-	return loading;
+const loading = new Map<string, Promise<Stripe | null>>();
+/** Stripe.js, loaded once per key, only when the card fields are shown. */
+export function getStripe(key: string): Promise<Stripe | null> {
+	if (!key) return Promise.resolve(null);
+	let p = loading.get(key);
+	if (!p) {
+		p = import('@stripe/stripe-js').then((m) => m.loadStripe(key)).catch(() => { loading.delete(key); return null; });
+		loading.set(key, p);
+	}
+	return p;
 }
 
-/** The Payment Element styled like the form's own fields (booking.css): font, 8px radius, field line, teal ring. */
+/** The Payment Element styled like the form's own fields (booking.css): 8px radius, field line, teal ring. */
 export const APPEARANCE: Appearance = {
 	theme: 'stripe',
 	variables: {

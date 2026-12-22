@@ -148,7 +148,7 @@ export interface ColumnProps {
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
 	ui?: { cal?: boolean; cc?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
 	/** Owner, 22 Dec: the card fields on the page (null = the old way, Stripe's page). */
-	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void } | null;
+	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean } | null;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
@@ -509,7 +509,7 @@ export function FormColumn(props: ColumnProps) {
 						</section>
 
 						{pay && onPayChoice && (card
-							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} />
+							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} />
 							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
 						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={20} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}

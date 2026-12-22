@@ -154,7 +154,9 @@ export interface FormSettings {
 	allowPasteConfirmEmail: boolean; // contact.allowPasteConfirmEmail
 	helpWhatsapp: string | null; // help.whatsappNumber (digits). null: no WhatsApp buttons
 	/** Batch 11: online payment (Stripe) on and set up on the server. Left out = "Send request", as before. */
-	payment?: { available: boolean; timeToPayMinutes: number } | null;
+	/** Batch 14 (design/batch-14/onpage-payment-contract.md): `publishableKey` (pk_…) to pay on the page with Stripe's
+	 *  Payment Element, and Stripe's `mode`. No key: the old way (Stripe's own page). */
+	payment?: { available: boolean; timeToPayMinutes: number; publishableKey?: string | null; mode?: 'test' | 'live' | null } | null;
 }
 
 /** GET /api/public/form?product=…&brand=… */

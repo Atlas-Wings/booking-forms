@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
-import { ON_PAGE_PAY } from '../../lib/stripe';
-import type { CardPay } from './PayOnPage';
+import { onPagePay } from '../../lib/stripe';
+import { minor, type CardPay } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
@@ -95,6 +95,9 @@ export default function BookingApp() {
 	const inFlight = useRef(false); // a send is on its way (or the page is leaving for Stripe)
 	const cardRef = useRef<CardPay>(null); // the card fields on the page (owner, 22 Dec)
 	const [cardError, setCardError] = useState<string | null>(null);
+	// Batch 14: a booking whose card was refused: Pay again confirms the same PaymentIntent (no new request) until
+	// it expires, as long as the booking data is the same.
+	const held = useRef<{ sig: string; reference: string; clientSecret: string; amount: number; expiresAt: number } | null>(null);
 	// "Back" from Stripe can restore this page as it was (back/forward cache), locked: unlock it.
 	useEffect(() => {
 		const show = (e: PageTransitionEvent) => { if (e.persisted) { inFlight.current = false; setSending(false); } };
@@ -162,10 +165,10 @@ export default function BookingApp() {
 					if (!live) return;
 					if (r.status === 'CONFIRMED') { setPaid({ ref: waitRef, state: 'ok' }); if (product) clearDraft(product.id); }
 					else if (r.status === 'CANCELLED') setPaid({ ref: waitRef, state: 'failed' });
-					else if (n >= 30) setPaid({ ref: waitRef, state: 'late' });
+					else if (n >= 15) setPaid({ ref: waitRef, state: 'late' }); // every 2 s, up to about 30 s (batch 14)
 					else setTimeout(tick, 2000);
 				},
-				() => { if (!live) return; if (n >= 30) setPaid({ ref: waitRef, state: 'late' }); else setTimeout(tick, 2000); }
+				() => { if (!live) return; if (n >= 15) setPaid({ ref: waitRef, state: 'late' }); else setTimeout(tick, 2000); }
 			);
 		};
 		tick();
@@ -177,6 +180,8 @@ export default function BookingApp() {
 	}, [load, payCancelled]);
 
 	const settings = cfg?.settings;
+	// Batch 14: pay on this page when the server gives a Stripe publishable key (or in the dev mock).
+	const onPage = onPagePay(settings);
 	const product = cfg?.product;
 	const brand = cfg?.brand ?? stateBrand ?? DEFAULT_BRAND;
 
@@ -288,7 +293,7 @@ export default function BookingApp() {
 		let keepKey = false; // the card was refused: Pay again is the same booking (same key)
 		try {
 			// Pay on this page: the card fields must be complete before the booking is sent.
-			if (pay && ON_PAGE_PAY) {
+			if (pay && onPage) {
 				const msg = cardRef.current ? await cardRef.current.check() : T.cardNotReady;
 				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
 			}
@@ -296,7 +301,12 @@ export default function BookingApp() {
 			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
 			const sig = JSON.stringify(req);
 			if (attemptKey.current?.sig !== sig) attemptKey.current = { sig, key: newKey() };
-			const res = await sendRequest(req, attemptKey.current.key);
+			// The card was refused a moment ago for this same booking: pay the same PaymentIntent again (no new request).
+			const h = held.current;
+			const res = h && h.sig === sig && h.expiresAt > Date.now() + 15_000
+				? { reference: h.reference, payment: { checkoutUrl: '', clientSecret: h.clientSecret, amount: h.amount, currency: product.currency, choice: req.payment ?? 'deposit', expiresAt: '' } }
+				: await sendRequest(req, attemptKey.current.key);
+			held.current = null;
 			if (res.payment?.clientSecret && cardRef.current) {
 				// Pay here (owner, 22 Dec). The way back (3-D Secure at the bank, or after paying) is this page with
 				// ?paid=REF: the "Booked" page, which waits for the payment status, like the way back from Stripe's page.
@@ -304,8 +314,10 @@ export default function BookingApp() {
 				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
 				const back = new URL(window.location.href);
 				back.searchParams.set('paid', res.reference);
-				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), draft.phoneCountry);
+				const msg = await cardRef.current.confirm(res.payment.clientSecret, back.toString(), draft.phoneCountry, minor(res.payment.amount || 0, res.payment.currency || product.currency));
 				if (msg) {
+					const exp = Date.parse(res.payment.expiresAt);
+					held.current = { sig, reference: res.reference, clientSecret: res.payment.clientSecret, amount: res.payment.amount, expiresAt: Number.isFinite(exp) ? exp : Date.now() + (settings.payment?.timeToPayMinutes ?? 30) * 60_000 };
 					// Declined (or another card error): shown under the card. The booking stays held; Pay again with the
 					// same data sends the same key, so the server gives back this booking and its PaymentIntent.
 					keepKey = true;
@@ -480,7 +492,7 @@ export default function BookingApp() {
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={send} helpWa={settings?.helpWhatsapp ?? null}
 								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep}
-								card={ON_PAGE_PAY ? { ref: cardRef, error: cardError, onError: setCardError } : null} />
+								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test' } : null} />
 						</div>
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={send} pay={pay}

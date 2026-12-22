@@ -631,3 +631,5 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.pm-t { padding: .875rem 1rem; } .pm-b { padding: 0 1rem 1rem; }
 	.cardf { gap: .75rem; }
 }
+/* Batch 14: Stripe test mode (the server's key is pk_test_…): a small badge, so nobody thinks money was taken. */
+.test-b { display: inline-flex; align-items: center; height: 1.375rem; margin-left: .625rem; padding: 0 .5rem; border-radius: 99px; background: #fff4e5; color: var(--warn); font-size: .75rem; font-weight: 700; vertical-align: middle; }
