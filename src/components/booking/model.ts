@@ -300,8 +300,11 @@ export function payNow(d: Draft, product: Product, day: DayAvailability | null, 
  *  whole total (tickets + extras), after the day price. */
 export function promoOff(total: number, p: Promo | null | undefined): number {
 	if (!p || !(total > 0)) return 0;
-	const off = p.type === 'percent' ? Math.round(total * Math.min(100, Math.max(0, p.value))) / 100 : Math.max(0, p.value);
-	return Math.min(total, Math.round(off * 100) / 100);
+	// The server's discount while the total is the one it was checked with.
+	if (p.discount != null && p.forTotal != null && Math.abs(p.forTotal - total) < 0.005) return Math.min(total, p.discount);
+	// Else like the server: percent of the total, half-up to cents; a fixed amount, at most the total.
+	const off = p.type === 'percent' ? Math.round(total * Math.min(100, Math.max(0, p.value)) + 1e-6) / 100 : Math.round(Math.max(0, p.value) * 100) / 100;
+	return Math.min(total, off);
 }
 export const afterPromo = (total: number, p: Promo | null | undefined): number => Math.round((total - promoOff(total, p)) * 100) / 100;
 

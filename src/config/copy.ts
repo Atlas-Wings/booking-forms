@@ -331,14 +331,15 @@ export const EN = {
 	promoRemove: 'Remove the promo code',
 	promoPh: 'e.g. SUMMER10',
 	/** The error under the field: the text before and after the code (shown in bold). */
-	promoErr: (r: string, x: { until?: string | null; min?: string | null; total?: string | null; appliesTo?: string | null; email?: string | null }): [string, string] => {
+	promoErr: (r: string, x: { until?: string | null; from?: string | null; min?: string | null; total?: string | null; appliesTo?: string | null; email?: string | null }): [string, string] => {
 		switch (r) {
+			case 'not_started': return ['', x.from ? ` starts on ${x.from}.` : " isn't active yet."];
+			case 'too_many': return ['Too many tries. Wait a few minutes, then try ', ' again.'];
 			case 'expired': return ['', x.until ? ` ended on ${x.until}.` : ' has ended.'];
 			case 'not_for_this_trip': return ['', ` is not for this trip.${x.appliesTo ? ` It works on ${x.appliesTo} only.` : ''}`];
 			case 'minimum_not_reached': return ['', x.min ? ` needs a total of ${x.min} or more.${x.total ? ` Your total is ${x.total}.` : ''}` : ' needs a higher total.'];
 			case 'already_used': return ['', ` was already used${x.email ? ` with ${x.email}` : ''}. It works once per email.`];
-			case 'used_up': return ['', ' has been used as many times as it can be.'];
-			case 'inactive': return ['', ' is not active right now.'];
+			case 'used_up': return ['', ' has been used up.'];
 			case 'failed': return ['We could not check ', '. Check your connection and try again.'];
 			default: return ["We don't know the code ", '. Check the spelling.'];
 		}

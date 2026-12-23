@@ -873,7 +873,7 @@ function PromoField({ ui, money, total }: { ui: PromoUi; money: (n: number) => s
 		if (!e) { setOpen(false); setCode(''); }
 	};
 	if (!open) return <div className="pc"><button type="button" className="pc-link" disabled={ui.disabled} onClick={() => setOpen(true)}><Ic n="TicketDiscount" size={16} />{T.promoAsk}</button></div>;
-	const [pre, post] = shown ? T.promoErr(shown.reason, { until: shown.until ? promoDate(shown.until) : null, min: shown.min ? money(shown.min) : null, total: total !== null ? money(total) : null, appliesTo: shown.appliesTo, email: shown.email }) : ['', ''];
+	const [pre, post] = shown ? T.promoErr(shown.reason, { until: shown.until ? promoDate(shown.until) : null, from: shown.from ? promoDate(shown.from) : null, min: shown.min ? money(shown.min) : null, total: total !== null ? money(total) : null, appliesTo: shown.appliesTo, email: shown.email }) : ['', ''];
 	return (
 		<div className="pc">
 			<div className="pc-l"><label htmlFor="pc-in">{T.promoLabel}</label><button type="button" className="lnk" onClick={() => { setOpen(false); setShown(null); setCode(''); }}>{T.promoCancel}</button></div>

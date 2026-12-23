@@ -325,10 +325,9 @@ export default function BookingApp() {
 	const [promoErr, setPromoErr] = useState<PromoError | null>(null);
 	const promoBody = (code: string, d: Draft = draft): PromoCheck | null => {
 		if (!product) return null;
+		// Final API: {code, kind, productId, total (before the promo), email?}.
 		const email = stepNo === 3 && !allErrors.email ? d.email.trim() : '';
-		return { code, kind: 'booking', productId: product.id, ...(d.optionId ? { optionId: d.optionId } : {}), ...(d.date ? { date: d.date } : {}),
-			...(d.optionId && !isOpenHours(optionOf(d, product)) && d.time ? { time: d.time } : {}), ...(d.optionId ? { tickets: requestTickets(d, product) } : {}),
-			extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })), ...(email ? { email } : {}), total: estimateTotal(d, product, day) ?? 0 };
+		return { code, kind: 'booking', productId: product.id, total: estimateTotal(d, product, day) ?? 0, ...(email ? { email } : {}) };
 	};
 	const applyPromo = async (code: string): Promise<PromoError | null> => {
 		const body = promoBody(code);
@@ -339,7 +338,8 @@ export default function BookingApp() {
 		return r.error;
 	};
 	const removePromo = () => { setDraft((d) => ({ ...d, promo: null })); setPromoErr(null); };
-	const promoKey = draft.promo && product ? JSON.stringify([draft.promo.code, draft.optionId, draft.date, draft.time, draft.tickets, draft.addOns, draft.guide, stepNo === 3 && !allErrors.email ? draft.email.trim().toLowerCase() : '']) : '';
+	// Checked again on any change of the total, and of the email on step 3.
+	const promoKey = draft.promo && product ? JSON.stringify([draft.promo.code, estimateTotal(draft, product, day), stepNo === 3 && !allErrors.email ? draft.email.trim().toLowerCase() : '']) : '';
 	useEffect(() => {
 		if (!promoKey || !draft.promo) return;
 		const code = draft.promo.code;
