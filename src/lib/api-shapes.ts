@@ -55,11 +55,11 @@ export interface ServerForm {
 }
 
 /** options[].people (V42, batch 6, batch 13): only the vehicle modes are read here. */
-type ServerPeople = { mode?: string; seatRule?: string | null;
+type ServerPeople = { mode?: string;
 	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
 	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
-		seatRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
+		priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
 
 const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim() : d);
 const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
@@ -149,28 +149,30 @@ function mapRanges(raw: ServerPeople['priceRanges'] | undefined): SeatRange[] | 
 	if (!ranges.length || ranges[0].from !== 1 || ranges.some((r, i) => i > 0 && r.from !== ranges[i - 1].to + 1)) return null;
 	return ranges;
 }
-/** byVehicle / bySeat → the vehicle cards; null = booked by people type (travelers, byType). A card the form can't
- *  price (no capacity; bySeat ranges that don't start at 1 or have gaps) is left out; none left = null. */
+/** Batch 18: byVehicle → the vehicle cards; null = booked by people type (travelers, byType). Each vehicle's rows (whole
+ *  vehicle for that group size): sorted, no gaps, inside 1..capacity; the first may start above 1. A vehicle with only
+ *  "price" = one row 1..capacity. A vehicle the form can't price is left out; none left = null. ("bySeat" is gone.) */
 export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | null {
-	if (!p || (p.mode !== 'byVehicle' && p.mode !== 'bySeat')) return null;
-	const seat = p.mode === 'bySeat';
-	const seatRule = seat ? 'ALL_SEATS' : null; // batch 15: one rule only (an old "STEPPED" is read the same)
+	if (!p || p.mode !== 'byVehicle') return null;
 	const vehicles: VehicleCard[] = [];
 	for (const v of p.vehicles ?? []) {
 		if (!v || !str(v.vehicleClassId) || vehicles.some((x) => x.id === str(v.vehicleClassId))) continue;
-		let ranges: SeatRange[] = [];
-		if (seat) {
-			ranges = mapRanges(v.seatRanges) ?? [];
-			if (!ranges.length) continue;
+		const cap = whole(v.maxPeople) && v.maxPeople > 0 ? v.maxPeople : 0;
+		if (!cap) continue;
+		let ranges: SeatRange[] = (v.priceRanges ?? []).filter((r) => r && whole(r.from) && whole(r.to) && r.from! >= 1 && r.to! >= r.from! && r.to! <= cap && (money(r.price) ?? 0) > 0)
+			.map((r) => { const price = money(r.price)!, old = money(r.oldPrice); return { from: r.from!, to: r.to!, price, oldPrice: old !== null && old > price ? old : null }; })
+			.sort((a, b) => a.from - b.from);
+		if (ranges.some((r, i) => i > 0 && r.from !== ranges[i - 1].to + 1)) continue; // gaps or overlaps: not priced
+		if (!ranges.length) {
+			const price = money(v.price);
+			if (price === null || !(price > 0)) continue;
+			ranges = [{ from: 1, to: cap, price, oldPrice: null }];
 		}
-		const cap = seat ? ranges[ranges.length - 1].to : whole(v.maxPeople) && v.maxPeople > 0 ? v.maxPeople : 0;
-		const price = seat ? Math.min(...ranges.map((r) => r.price)) : money(v.price);
-		if (!cap || price === null) continue;
-		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: seat && whole(v.maxPeople) ? v.maxPeople : cap, price, ranges });
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, price: Math.min(...ranges.map((r) => r.price)), ranges });
 	}
 	if (!vehicles.length) return null;
 	vehicles.sort((a, b) => a.price - b.price);
-	return { mode: seat ? 'bySeat' : 'byVehicle', seatRule, vehicles };
+	return { mode: 'byVehicle', vehicles };
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -326,7 +328,7 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	date: { field: 'date', text: { required: T.errDate, invalid: T.errDate, too_soon: T.errDateSoon, too_far: T.errDateFar, closed: T.errDayClosed, full: T.errDayFull } },
 	time: { field: 'time', text: { required: T.errTime, invalid: T.errTime, not_offered: T.errTimeList } },
 	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle } },
-	// byVehicle / bySeat: the chosen vehicle card (shown under the seats and vehicles, like tickets).
+	// Batch 18: the chosen vehicle (shown under the people and the vehicles, like tickets).
 	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	note: { field: 'note', text: { too_long: T.errNoteLong } },

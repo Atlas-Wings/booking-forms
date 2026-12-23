@@ -59,19 +59,19 @@ export interface ProductOption {
 	priceRanges?: SeatRange[] | null;
 }
 
-/** byVehicle: one price for the whole vehicle. bySeat (batch 13): seat prices by ranges of seats; the range of N
- *  gives one price for every seat (ALL_SEATS; batch 15: "STEPPED" was removed, old data is read as ALL_SEATS). */
+/** Batch 18 (design/batch-18/vehicle-ranges-contract.md): one "By vehicle" pricing. Each vehicle has rows "from X to Y
+ *  people → one price for the whole vehicle"; a group size with no row = the vehicle is not offered for it. ("By seat"
+ *  was removed: old data was moved to rows by the server.) */
 export interface VehicleRule {
-	mode: 'byVehicle' | 'bySeat';
-	seatRule: 'ALL_SEATS' | null; // bySeat only
+	mode: 'byVehicle';
 	vehicles: VehicleCard[]; // cheapest first
 }
 export interface VehicleCard {
 	id: string; // vehicleClassId
 	name: string;
 	maxPeople: number; // the vehicle class capacity
-	price: number; // byVehicle: the whole vehicle; bySeat: the card's cheapest seat price
-	ranges: SeatRange[]; // bySeat only: from 1, no gaps, sorted
+	price: number; // the cheapest row (the whole vehicle)
+	ranges: SeatRange[]; // the price rows: whole vehicle for that group size; sorted, no gaps (the first may start above 1)
 }
 export interface SeatRange { from: number; to: number; price: number; oldPrice: number | null }
 

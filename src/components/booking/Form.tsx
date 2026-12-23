@@ -12,7 +12,7 @@ import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, cardFrom, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff } from './model';
+	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -31,7 +31,7 @@ const peopleLine = (d: Draft, product: Product, day: DayAvailability | null = nu
 	const rule = vehicleRule(d, product);
 	if (rule) {
 		const n = seatCount(d), v = chosenVehicle(d, product, day);
-		return `${rule.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)}${v ? ` · ${v.name}` : ''}`;
+		return `${T.travelersN(n)}${v ? ` · ${v.name}` : ''}`;
 	}
 	return typesOf(product, d.optionId).filter((p) => d.tickets[p.code]).map((p) => peopleWord(d.tickets[p.code], p.label)).join(', ');
 };
@@ -572,42 +572,43 @@ function RangeHint({ ranges, n, optionId, day, money }: { ranges: SeatRange[]; n
 	return <p className="range-h" role="status"><Ic n="Verify" size={14.5} />{text}</p>;
 }
 
-/** byVehicle / bySeat (batch 13; owner, 22 Dec: the count is the group size above): the vehicle cards, cheapest
- *  first. A card that can't hold N is disabled with the reason; the cheapest that fits is shown as chosen until the
- *  client picks another. Prices are the day prices: "from €12 / seat" (bySeat) or "€80 / vehicle", and the total. */
+/** byVehicle (batch 13; batch 18): the vehicles that have a price row for the group size (the people stepper in the
+ *  receipt), cheapest first, each with that row's price for the whole vehicle: "€100 for 1–4 people" (old price
+ *  struck if set). The cheapest is shown as chosen until the client picks another. No vehicle for N: says so. */
 function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'day' | 'dis'>) {
 	const rule = optionOf(draft, product)!.vehicles!;
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
-	const seat = rule.mode === 'bySeat';
 	const chosen = chosenVehicle(draft, product, day);
-	const count = (x: number) => (seat ? T.seatsN(x) : T.travelersN(x));
+	const offered = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day) })).filter((x) => x.r)
+		.sort((a, b) => a.r!.price - b.r!.price || seatsOf(rule, a.v) - seatsOf(rule, b.v));
 	return (
 		<section className="sec-b" id="s-vehicles">
 			<h2>{T.chooseVehicle}</h2>
-			<div className={`vehs${errors.tickets ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle}>
-				{rule.vehicles.map((v) => {
-					const ok = fits(rule, v, n);
-					const on = chosen?.id === v.id;
-					const t = vehicleTotal(rule, v, n, draft.optionId, day);
-					const from = cardFrom(rule, v, draft.optionId, day);
-					return (
-						<label key={v.id} className={`vcard${on ? ' on' : ''}${ok ? '' : ' dis'}`} title={ok ? undefined : T.vehicleTooSmall(n)}>
-							<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || !ok}
-								aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
-							<span className={`radio${on ? ' on' : ''}`} />
-							<span className="two grow">
-								<b className="ell" title={v.name}>{v.name}</b>
-								<small><Ic n="People" size={11.5} />{T.upToSeats(seatsOf(rule, v))}</small>
-							</span>
-							<span className="vc-p">
-								<span className="num">{seat && <small>{T.from} </small>}<b>{money(from)}</b> <small>{seat ? T.perSeat : T.perVehicle}</small></span>
-								<small id={`veh-${v.id}`} className={ok ? 'vc-t num' : 'vc-x'}>{ok && t !== null ? T.vehicleFor(money(t), count(n)) : T.vehicleTooSmall(n)}</small>
-							</span>
-						</label>
-					);
-				})}
-			</div>
+			{offered.length ? (
+				<div className={`vehs${errors.tickets ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle}>
+					{offered.map(({ v, r }) => {
+						const on = chosen?.id === v.id;
+						return (
+							<label key={v.id} className={`vcard${on ? ' on' : ''}`}>
+								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
+									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
+								<span className={`radio${on ? ' on' : ''}`} />
+								<span className="two grow">
+									<b className="ell" title={v.name}>{v.name}</b>
+									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
+								</span>
+								<span className="vc-p">
+									<span className="num">{r!.old !== null && <s>{money(r!.old)}</s>}<b>{money(r!.price)}</b></span>
+									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r!.from, r!.to)}</small>
+								</span>
+							</label>
+						);
+					})}
+				</div>
+			) : (
+				<p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}</span></p>
+			)}
 		</section>
 	);
 }
@@ -812,7 +813,7 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
 				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
 			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
-				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? (option.vehicles.mode === 'bySeat' ? T.seatsN(n) : T.travelersN(n)) : T.ticketsN(n)) : people) : T.noTickets}</span></li>}
+				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : people) : T.noTickets}</span></li>}
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
 		</ul>

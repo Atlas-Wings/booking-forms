@@ -29,7 +29,7 @@ export interface Draft {
 	pickup: PickupChoice | null;
 	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
 	dropoff: PickupChoice | null;
-	/** byVehicle / bySeat options: the vehicle card the client picked ('' = the cheapest that fits). */
+	/** byVehicle options: the vehicle the client picked ('' = the cheapest for the group). */
 	vehicleId: string;
 	/** Owner, 22 Dec: the group size, asked before the option ("How many people?"); the option's rows add up to it. */
 	people: number;
@@ -123,7 +123,11 @@ export function optionFit(product: Product, s: FormSettings, optionId: string, n
 	const left = seatsLeftOf(optionId, day);
 	if (left !== null && n > left) return T.seatsLeft(left);
 	const max = optionMax(product, s, optionId, null);
-	return n > max ? T.fitMax(max) : null;
+	if (n > max) return T.fitMax(max);
+	// Batch 18: a vehicle option with no vehicle row for N.
+	const o = product.options.find((x) => x.id === optionId);
+	if (o?.vehicles && !o.vehicles.vehicles.some((v) => rowOf(v, n))) return T.fitNoVehicle(n);
+	return null;
 }
 /** The largest group the product takes (the options open that day, or all of them before a day is chosen). */
 export function maxGroup(product: Product, s: FormSettings, day: DayAvailability | null): number {
@@ -517,7 +521,7 @@ export function dayLead(product: Product, optionId: string, day: DayAvailability
 	// Sync with the back office (22 Dec): the option is closed or full that day: no price.
 	if (day && optionDay(o.id, day) !== 'open') return { price: null, low: false, high: false };
 	if (o.vehicles) {
-		// The cheapest card that day: for bySeat the day map's "<vehicleClassId>" = its cheapest seat price that day.
+		// The cheapest vehicle that day: the day map's "<vehicleClassId>" = its cheapest row's day price.
 		const vs = o.vehicles.vehicles;
 		const base = Math.min(...vs.map((v) => v.price));
 		const price = day ? Math.min(...vs.map((v) => day.prices?.[o.id]?.[v.id] ?? v.price)) : base;
@@ -544,49 +548,47 @@ export function freeUntil(d: Draft, product: Product): string | null {
 	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
-// ---------------------------------------------------------------- byVehicle / bySeat (batch 13)
+// ---------------------------------------------------------------- byVehicle (batch 13; batch 18: price rows)
 
 /** The people code of a vehicle option: tickets {"traveler": N}. */
 export const TRAVELER = 'traveler';
 export const vehicleRule = (d: Draft, product: Product): VehicleRule | null => optionOf(d, product)?.vehicles ?? null;
 export const seatCount = (d: Draft) => Math.max(0, Math.floor(Number(d.tickets[TRAVELER]) || 0));
-/** The seats a card holds: bySeat = its last range's end, byVehicle = the class capacity. */
-export const seatsOf = (rule: VehicleRule, v: VehicleCard) => (rule.mode === 'bySeat' ? v.ranges[v.ranges.length - 1]?.to ?? 0 : v.maxPeople);
-export const fits = (rule: VehicleRule, v: VehicleCard, n: number) => n >= 1 && n <= seatsOf(rule, v);
-/** The price unit shown on option cards and the calendar: "Seat", "Vehicle", else the lead people type ("Adult"). */
+/** Batch 18: the most people a vehicle takes (its last row; rows end inside its capacity). */
+export const seatsOf = (_rule: VehicleRule, v: VehicleCard) => v.ranges[v.ranges.length - 1]?.to ?? v.maxPeople;
+/** Batch 18: the vehicle's row for N people (null = not offered for N). */
+export const rowOf = (v: VehicleCard, n: number) => v.ranges.find((r) => n >= r.from && n <= r.to) ?? null;
+export const fits = (_rule: VehicleRule, v: VehicleCard, n: number) => n >= 1 && !!rowOf(v, n);
+/** The price unit shown on option cards and the calendar: "Vehicle", else the lead people type ("Adult"). */
 export const leadLabel = (product: Product, optionId: string) => {
 	const o = product.options.find((x) => x.id === optionId) ?? product.options[0];
 	const lead = leadType(product, o?.id ?? '');
 	// The travelers row is "Travelers"; its unit is one traveler ("€35 / traveler").
-	return o?.vehicles ? (o.vehicles.mode === 'bySeat' ? T.seatPrice : T.vehiclePrice) : lead?.code === TRAVELER ? T.travelerUnit : lead?.label ?? T.adult;
+	return o?.vehicles ? T.vehiclePrice : lead?.code === TRAVELER ? T.travelerUnit : lead?.label ?? T.adult;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 /** One price line, like the server's price.people[] (code "traveler"). */
 export interface VehicleLine { key: string; label: string; count: number; unit: number; amount: number; perVehicle: boolean }
 
-/** The price lines of N seats in a card, like the server (BookingPricing), with the day prices of availability
- *  (bySeat: "<vehicleClassId>:<from>" per range; byVehicle: "<vehicleClassId>"), else the product prices.
- *  bySeat: one line "Seats (Van)", N × the price of the range holding N (batch 15: the only rule). byVehicle:
- *  "Travelers (Van)", the vehicle price once. null = the card can't hold N. */
-export function vehicleLines(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): VehicleLine[] | null {
-	if (!fits(rule, v, n)) return null;
-	const dayMap = day?.prices?.[optionId];
-	if (rule.mode === 'byVehicle') {
-		const unit = round2(dayMap?.[v.id] ?? v.price);
-		return [{ key: v.id, label: T.lineTravelers(v.name), count: n, unit, amount: unit, perVehicle: true }];
-	}
-	const unitOf = (from: number, base: number) => round2(dayMap?.[`${v.id}:${from}`] ?? base);
-	const r = v.ranges.find((x) => n >= x.from && n <= x.to)!;
-	const unit = unitOf(r.from, r.price);
-	return [{ key: `${v.id}:${r.from}`, label: T.lineSeats(v.name), count: n, unit, amount: round2(unit * n), perVehicle: false }];
+/** Batch 18: the vehicle's price for N people, like the server: the row holding N, its day price
+ *  (availability "<vehicleClassId>:<from>"), else the row price; old = the row's old price (struck). null = no row. */
+export function vehicleRow(v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): { price: number; old: number | null; from: number; to: number } | null {
+	const r = rowOf(v, n);
+	if (!r) return null;
+	return { price: round2(day?.prices?.[optionId]?.[`${v.id}:${r.from}`] ?? r.price), old: r.oldPrice, from: r.from, to: r.to };
+}
+/** The price line of N people in a vehicle, like the server: "Travelers (Van)", the row price once. null = not offered. */
+export function vehicleLines(_rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): VehicleLine[] | null {
+	const r = vehicleRow(v, n, optionId, day);
+	return r ? [{ key: `${v.id}:${r.from}`, label: T.lineTravelers(v.name), count: n, unit: r.price, amount: r.price, perVehicle: true }] : null;
 }
 export function vehicleTotal(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): number | null {
 	const lines = vehicleLines(rule, v, n, optionId, day);
 	return lines ? round2(lines.reduce((s, l) => s + l.amount, 0)) : null;
 }
-/** The card with the lowest total for N that fits, at the day prices (the form always sends it, so the server books
- *  it). Two cards with the same total: the one with fewer seats (the bigger one stays free). */
+/** The vehicle with the lowest price for N (the form always sends it, so the server books it). Two at the same
+ *  price: the smaller one (the bigger one stays free). */
 export function bestVehicle(rule: VehicleRule, n: number, optionId: string, day: DayAvailability | null): VehicleCard | null {
 	let best: VehicleCard | null = null, bestTotal = Infinity;
 	for (const v of rule.vehicles) {
@@ -596,17 +598,11 @@ export function bestVehicle(rule: VehicleRule, n: number, optionId: string, day:
 	}
 	return best;
 }
-/** The card shown as chosen: the client's pick if it still holds N, else the cheapest that fits. */
+/** The vehicle shown as chosen: the client's pick if it still has a row for N, else the cheapest for N. */
 export function chosenVehicle(d: Draft, product: Product, day: DayAvailability | null): VehicleCard | null {
 	const rule = vehicleRule(d, product);
 	if (!rule) return null;
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
 	return picked && fits(rule, picked, n) ? picked : bestVehicle(rule, n, d.optionId, day);
-}
-/** A card's "from" price that day: its cheapest seat price (bySeat) or its vehicle price (byVehicle). */
-export function cardFrom(rule: VehicleRule, v: VehicleCard, optionId: string, day: DayAvailability | null): number {
-	const dayMap = day?.prices?.[optionId];
-	if (rule.mode === 'byVehicle') return dayMap?.[v.id] ?? v.price;
-	return Math.min(...v.ranges.map((r) => dayMap?.[`${v.id}:${r.from}`] ?? r.price));
 }

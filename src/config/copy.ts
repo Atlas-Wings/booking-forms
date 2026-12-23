@@ -154,7 +154,7 @@ export const EN = {
 	noProductP: 'It may be sold out or no longer offered. Please choose another product on our website.',
 	backToSite: 'Back to the website',
 	yourBooking: 'Your booking',
-	// byVehicle / bySeat options (batch 13): "Seats: N", then one vehicle card
+	// byVehicle options (batch 13; batch 18: price rows per vehicle)
 	vehicleDefault: 'Vehicle',
 	seatsT: 'Select number of seats',
 	travelersT: 'Select number of travelers',
@@ -167,13 +167,15 @@ export const EN = {
 	travelersN: (n: number) => `${n} traveler${n === 1 ? '' : 's'}`,
 	chooseVehicle: 'Choose a vehicle',
 	upToSeats: (n: number) => `Up to ${n} seats`,
-	perSeat: '/ seat',
 	perVehicle: '/ vehicle',
 	vehicleFor: (total: string, seats: string) => `${total} for ${seats}`,
 	vehicleTooSmall: (n: number) => `Too small for ${n} seats`,
-	seatPrice: 'Seat',
+	/** Batch 18: the row the price is for: "for 1–4 people". */
+	rowFor: (from: number, to: number) => (from === to ? `for ${from} ${from === 1 ? 'person' : 'people'}` : `for ${from}–${to} people`),
+	noVehicleT: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
+	noVehicleP: 'Choose fewer or more people, or another option.',
+	fitNoVehicle: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	vehiclePrice: 'Vehicle',
-	lineSeats: (v: string) => `Seats (${v})`,
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
 	// Batch 16: the spot hold on the last step.
@@ -221,9 +223,9 @@ export const EN = {
 	lineTravelersX: (n: number) => `Travelers × ${n}`,
 	eachPrice: (price: string) => `(${price} each)`,
 	lineTravelers: (v: string) => `Travelers (${v})`,
-	errNoVehicle: 'No vehicle has that many seats. Choose fewer seats.',
+	errNoVehicle: 'No vehicle takes this many people. Choose fewer or more people.',
 	errVehicleGone: 'This vehicle is no longer offered. Please choose another one.',
-	errVehicleSmall: 'This vehicle has too few seats. Choose a bigger one or fewer seats.',
+	errVehicleSmall: 'This vehicle is not offered for this many people. Please choose another one.',
 
 	// v3 layout (design/booking-form/v3-headout-style, owner approved 9 Dec 2026)
 	steps: ['Date & tickets', 'Pickup & extras', 'Your details'], // owner, 22 Dec: the tickets are on step 1

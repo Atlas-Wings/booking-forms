@@ -855,3 +855,6 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .tot b s, .ptg-a s, .pbar b s { margin-right: calc(6 * var(--u)); font-weight: 500; font-size: .72em; color: var(--muted); text-decoration-thickness: 1.5px; }
 .ptg-a s { display: block; margin: 0 0 calc(1 * var(--u)); text-align: right; }
 .pbar b s { display: block; margin: 0; font-size: calc(12 * var(--u)); }
+/* Batch 18: a vehicle's row price, the old one struck; no vehicle for the group size. */
+.vc-p .num s { margin-right: calc(5.5 * var(--u)); font-size: .8em; font-weight: 500; color: var(--faint); }
+.novh { align-items: flex-start; } .novh b { font-weight: 700; }
