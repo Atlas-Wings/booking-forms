@@ -1,6 +1,6 @@
 // Batch 16: the spot hold, as one plain line of text (owner, 22 Dec: no box, no background), centered under the
 // receipt (desktop), just above the Pay bar and under the receipt in the "View details" sheet (phone):
-// "⏱ Holding your spot for 14:57 minutes ⓘ". The (i) opens "How the hold works" (a small dark popover like the back
+// "⏱ Holding your spot for 14:57 minutes ⓘ". The (i) opens "How the hold works" (a small light popover, owner 23 Dec; was dark like the back
 // office's calendar legend). States: making the hold, the countdown (red under 2 minutes), "New hold started" (after a
 // change), "Your time ran out" (Hold again), not enough spots / full, too many holds, a failed hold (Try again).
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';

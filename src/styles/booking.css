@@ -719,7 +719,7 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 @supports (-moz-appearance: none) { * { scrollbar-width: thin; scrollbar-color: var(--aw-scroll-thumb) transparent; } }
 
 /* Batch 16: the spot hold, one plain line of text (owner, 22 Dec: no box, no background), centered under the receipt:
-   ⏱ "Holding your spot for 15:00 minutes" ⓘ (a small dark popover like the back office's calendar legend).
+   ⏱ "Holding your spot for 15:00 minutes" ⓘ (a small light popover: white, the form's border and a soft shadow; owner, 23 Dec).
    Red under 2 minutes; a new hold (after a change) pulses once; time ran out / not enough spots in red. */
 .hold { position: relative; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: calc(3.5 * var(--u)) calc(5.5 * var(--u)); margin: 0; padding: 0 calc(4 * var(--u)); color: #8f1747; font-size: calc(13 * var(--u)); line-height: 1.4; text-align: center; }
 .hold-i { flex: none; display: grid; place-items: center; color: #c2185b; }
@@ -735,11 +735,11 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .hold-info { position: relative; flex: none; display: inline-flex; }
 .hold-btn { display: grid; place-items: center; width: calc(24 * var(--u)); height: calc(24 * var(--u)); border: 0; border-radius: calc(6 * var(--u)); background: none; color: #c2185b; cursor: pointer; }
 .hold-btn:hover, .hold-btn[aria-expanded="true"] { background: #f9d3e1; }
-.hold-pop { position: absolute; z-index: 45; top: calc(100% + calc(7 * var(--u))); right: calc(-6 * var(--u)); width: calc(270 * var(--u)); max-width: calc(100vw - calc(32 * var(--u))); display: flex; flex-direction: column; gap: calc(9 * var(--u)); padding: calc(12.5 * var(--u)) calc(14.5 * var(--u)) calc(14.5 * var(--u)); border-radius: calc(11 * var(--u)); background: #1d1d1f; color: #f4f4f5; box-shadow: 0 calc(14.5 * var(--u)) calc(36 * var(--u)) calc(-11 * var(--u)) rgba(0, 0, 0, .55); text-align: left; }
+.hold-pop { position: absolute; z-index: 45; top: calc(100% + calc(7 * var(--u))); right: calc(-6 * var(--u)); width: calc(270 * var(--u)); max-width: calc(100vw - calc(32 * var(--u))); display: flex; flex-direction: column; gap: calc(9 * var(--u)); padding: calc(12.5 * var(--u)) calc(14.5 * var(--u)) calc(14.5 * var(--u)); border-radius: calc(11 * var(--u)); background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: 0 calc(9 * var(--u)) calc(27 * var(--u)) calc(-9 * var(--u)) rgba(0, 0, 0, .18), 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, .05); text-align: left; }
 .hold-pop.up { top: auto; bottom: calc(100% + calc(7 * var(--u))); }
-.hold-pop-h { font-size: calc(13 * var(--u)); font-weight: 600; color: #fff; margin-bottom: calc(2 * var(--u)); }
+.hold-pop-h { font-size: calc(13 * var(--u)); font-weight: 600; color: var(--ink); margin-bottom: calc(2 * var(--u)); }
 .hold-row { display: flex; align-items: flex-start; gap: calc(9 * var(--u)); font-size: calc(12 * var(--u)); line-height: 1.4; }
-.hold-row i { flex: none; display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(17 * var(--u)); color: #f7a1c2; font-style: normal; }
+.hold-row i { flex: none; display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(17 * var(--u)); color: #c2185b; font-style: normal; }
 /* Desktop: under the receipt (the Why card keeps its distance from the line). */
 .side > .rshape + .hold { margin-top: calc(-3.5 * var(--u)); }
 /* Phone: inside the sticky Pay bar, above its row; and under the receipt in the "View details" sheet. */
@@ -785,7 +785,7 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .note-w textarea::placeholder { color: var(--faint); opacity: 1; }
 .note-f.err textarea { border-color: var(--bad); }
 /* In the Pay bar, its own bold-text rule (the total) must not reach the hold line or its popover. */
-.pbar .hold b { font-size: inherit; } .pbar .hold b.num { font-size: calc(13.5 * var(--u)); } .pbar .hold-pop-h { color: #fff; font-size: calc(13 * var(--u)); }
+.pbar .hold b { font-size: inherit; } .pbar .hold b.num { font-size: calc(13.5 * var(--u)); } .pbar .hold-pop-h { color: var(--ink); font-size: calc(13 * var(--u)); }
 /* Red states: the icon runs inline with the text (it never wraps onto its own line). */
 .hold-x { display: block; } .hold-x .hold-i { display: inline-grid; vertical-align: calc(-2.5 * var(--u)); margin: 0 calc(4 * var(--u)) 0 0; }
 /* The Pay bar is taller with the hold line (two lines when the time ran out): the page ends above it. */
