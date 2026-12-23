@@ -322,6 +322,29 @@ export const EN = {
 	/** Owner, 22 Dec: no paste into "Confirm email address" (and no copy from "Email address"). */
 	email2TypeAgain: 'Please type it again',
 	/** Owner, 22 Dec: an optional note at the end of the details. */
+	/** Batch 17 (design/batch-17/promo-codes, f21–f29): the promo code in the receipt. */
+	promoAsk: 'Have a promo code?',
+	promoLabel: 'Promo code',
+	promoApply: 'Apply',
+	promoCancel: 'Cancel',
+	promoLine: 'Promo',
+	promoRemove: 'Remove the promo code',
+	promoPh: 'e.g. SUMMER10',
+	/** The error under the field: the text before and after the code (shown in bold). */
+	promoErr: (r: string, x: { until?: string | null; min?: string | null; total?: string | null; appliesTo?: string | null; email?: string | null }): [string, string] => {
+		switch (r) {
+			case 'expired': return ['', x.until ? ` ended on ${x.until}.` : ' has ended.'];
+			case 'not_for_this_trip': return ['', ` is not for this trip.${x.appliesTo ? ` It works on ${x.appliesTo} only.` : ''}`];
+			case 'minimum_not_reached': return ['', x.min ? ` needs a total of ${x.min} or more.${x.total ? ` Your total is ${x.total}.` : ''}` : ' needs a higher total.'];
+			case 'already_used': return ['', ` was already used${x.email ? ` with ${x.email}` : ''}. It works once per email.`];
+			case 'used_up': return ['', ' has been used as many times as it can be.'];
+			case 'inactive': return ['', ' is not active right now.'];
+			case 'failed': return ['We could not check ', '. Check your connection and try again.'];
+			default: return ["We don't know the code ", '. Check the spelling.'];
+		}
+	},
+	promoSendT: 'Your promo code no longer works',
+	promoSendP: 'We took it off the total. Check the new price, then send again.',
 	noteAdd: 'Add a note',
 	noteHint: 'Hotel name, food needs, anything else',
 	noteLabel: 'Anything we should know?',

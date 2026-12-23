@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
+import { cancelPayment, checkPromo, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
 import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
-import type { HoldBody } from '../../lib/types';
+import type { HoldBody, PromoCheck, PromoError } from '../../lib/types';
 import { HoldBar } from './HoldBar';
 import { useHold } from './useHold';
 import { applyLook, DEFAULT_LOOK, devLook } from '../../lib/appearance';
@@ -16,10 +16,10 @@ import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
 import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
-import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type SendNotice } from './Form';
+import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { buildRequest, chosenAddOns, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -319,6 +319,44 @@ export default function BookingApp() {
 	});
 	const wallets = { apay: walletFor(apayRef), gpay: walletFor(gpayRef) };
 
+	// Batch 17: the promo code. Applied = draft.promo (kept across the steps and the way back from paying); checked
+	// again (debounced) when the trip changes, and with the email on step 3 (one use per email). A code that no longer
+	// works comes off, with why under the field.
+	const [promoErr, setPromoErr] = useState<PromoError | null>(null);
+	const promoBody = (code: string, d: Draft = draft): PromoCheck | null => {
+		if (!product) return null;
+		const email = stepNo === 3 && !allErrors.email ? d.email.trim() : '';
+		return { code, kind: 'booking', productId: product.id, ...(d.optionId ? { optionId: d.optionId } : {}), ...(d.date ? { date: d.date } : {}),
+			...(d.optionId && !isOpenHours(optionOf(d, product)) && d.time ? { time: d.time } : {}), ...(d.optionId ? { tickets: requestTickets(d, product) } : {}),
+			extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })), ...(email ? { email } : {}), total: estimateTotal(d, product, day) ?? 0 };
+	};
+	const applyPromo = async (code: string): Promise<PromoError | null> => {
+		const body = promoBody(code);
+		if (!body) return null;
+		const r = await checkPromo(brand.id, body);
+		if (r.ok) { setDraft((d) => ({ ...d, promo: r.promo })); setPromoErr(null); return null; }
+		setPromoErr(r.error);
+		return r.error;
+	};
+	const removePromo = () => { setDraft((d) => ({ ...d, promo: null })); setPromoErr(null); };
+	const promoKey = draft.promo && product ? JSON.stringify([draft.promo.code, draft.optionId, draft.date, draft.time, draft.tickets, draft.addOns, draft.guide, stepNo === 3 && !allErrors.email ? draft.email.trim().toLowerCase() : '']) : '';
+	useEffect(() => {
+		if (!promoKey || !draft.promo) return;
+		const code = draft.promo.code;
+		const t = setTimeout(() => {
+			const body = promoBody(code);
+			if (!body) return;
+			void checkPromo(brand.id, body).then((r) => {
+				if (r.ok) { setDraft((d) => (d.promo?.code === code ? { ...d, promo: r.promo } : d)); return; }
+				if (r.error.reason === 'failed') return; // no answer: keep it (the server checks it again on send)
+				setDraft((d) => (d.promo?.code === code ? { ...d, promo: null } : d));
+				setPromoErr(r.error);
+			});
+		}, 500);
+		return () => clearTimeout(t);
+	}, [promoKey]); // eslint-disable-line react-hooks/exhaustive-deps
+	const promoUi: PromoUi | null = product && !done ? { promo: draft.promo ?? null, err: promoErr, onApply: applyPromo, onRemove: removePromo, disabled: sending } : null;
+
 	const send = async (fromWallet = false): Promise<boolean> => {
 		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
 		// a second button in the same moment can't get through before React shows the button as locked.
@@ -419,6 +457,11 @@ export default function BookingApp() {
 			} else if (err.kind === 'reasons') {
 				// A reason with no field on the form: said in plain words (never a bare "Could not send").
 				setFailed({ t: T.checkT, p: err.text });
+			} else if (err.kind === 'promo') {
+				// Batch 17: the code no longer works: it comes off, the field says why, the client sends again.
+				setDraft((d) => ({ ...d, promo: null }));
+				setPromoErr(err.error);
+				setFailed({ t: T.promoSendT, p: T.promoSendP });
 			} else if (err.kind === 'holdExpired') {
 				// The bar says "Your time ran out" with "Hold again"; the choices and details stay.
 				hold.expire();
@@ -568,12 +611,13 @@ export default function BookingApp() {
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
+								promo={promoUi}
 								tickets={stepNo < 3 && s ? { up: (x) => setDraft((d) => ({ ...d, ...x })), touch, errors, settings: s, dis: !!(sending || loading) } : null} />
 							{holdLine(false, 'desk-only')}
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} promo={promoUi} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

@@ -6,13 +6,13 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, SeatRange } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, cardFrom, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
+	capOf, cardFrom, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -94,7 +94,9 @@ const Legal = ({ brand, request }: { brand: Brand; request?: boolean }) => (
 );
 
 /** Batch 11: online payment for this booking (null = "Send request", as before). `now` = the amount of `choice`. */
-export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice; now: number; minutes: number; currency: string };
+export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice; now: number; minutes: number; currency: string;
+	/** Batch 17: the total before the promo (null: no promo): the full price shows it struck. */
+	before?: number | null };
 
 const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string; pay?: PayInfo | null }) => (
 	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
@@ -450,7 +452,7 @@ export function GroupSize({ draft, up, touch, errors, product, settings, day, di
  *  filters and prices the options); after: the option's rows (each age type, or one travelers row; a vehicle option:
  *  the people, then its vehicle lines). Same rules as before: min/max, seats left, price ranges, infants. Phone: the
  *  same block is a card in step 1 (`card`); the View details sheet shows the receipt read-only. */
-export function TicketsBox({ draft, up, touch, errors, product, settings, day, dis, card }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'> & { card?: boolean }) {
+export function TicketsBox({ draft, up, touch, errors, product, settings, day, dis, card, extra }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'> & { card?: boolean; extra?: ReactNode }) {
 	const money = moneyFmt(product.currency);
 	const option = optionOf(draft, product);
 	const n = draft.people;
@@ -510,6 +512,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 			{rest.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
 			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
+			{extra}
 			{errors.tickets ? <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.tickets}</span>
 				: !option && <small className="note"><Ic n="InfoCircle" size={12.5} />{T.pricesFor(draft.date ? longDate(draft.date) : null, max)}</small>}
 		</div>
@@ -830,6 +833,61 @@ function Perks({ product, draft, day }: { product: Product; draft: Draft; day: D
 	);
 }
 
+/** Batch 17: the promo code UI the page gives the receipt (desktop) and the "Your booking" sheet (phone). */
+export interface PromoUi {
+	promo: Promo | null;
+	/** Why the code didn't work (Apply, or a check after the trip changed): shown under the field. */
+	err: PromoError | null;
+	onApply: (code: string) => Promise<PromoError | null>;
+	onRemove: () => void;
+	disabled?: boolean;
+}
+const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+
+/** Batch 17 (f23): the applied promo, one of the receipt's lines: "Promo SUMMER10 −10%  ×   −€7.44". */
+function PromoLine({ promo, off, money, onRemove, disabled }: { promo: Promo; off: number; money: (n: number) => string; onRemove: () => void; disabled?: boolean }) {
+	return (
+		<div className="ln pc-ln">
+			<span className="pc-tag"><Ic n="TicketDiscount" size={16} />{T.promoLine} <b>{promo.code}</b> <small>{promo.type === 'percent' ? `−${promo.value}%` : `−${money(promo.value)}`}</small>
+				<button type="button" className="pc-x" aria-label={T.promoRemove} title={T.promoRemove} disabled={disabled} onClick={onRemove}>×</button></span>
+			<span className="num pc-amt">−{money(off)}</span>
+		</div>
+	);
+}
+
+/** Batch 17 (f21, f22, f24–f28): "Have a promo code?" → the field and Apply (Cancel closes it); why a code doesn't
+ *  work under it. The code is kept as typed in upper case (letters, numbers, "-", up to 20). */
+function PromoField({ ui, money, total }: { ui: PromoUi; money: (n: number) => string; total: number | null }) {
+	const [open, setOpen] = useState(!!ui.err);
+	const [code, setCode] = useState(ui.err?.code ?? '');
+	const [busy, setBusy] = useState(false);
+	const [shown, setShown] = useState<PromoError | null>(ui.err);
+	useEffect(() => { setShown(ui.err); if (ui.err) { setOpen(true); setCode(ui.err.code); } }, [ui.err]);
+	const apply = async () => {
+		const c = code.trim().toUpperCase();
+		if (c.length < 1 || busy) return;
+		setBusy(true);
+		const e = await ui.onApply(c);
+		setBusy(false);
+		setShown(e);
+		if (!e) { setOpen(false); setCode(''); }
+	};
+	if (!open) return <div className="pc"><button type="button" className="pc-link" disabled={ui.disabled} onClick={() => setOpen(true)}><Ic n="TicketDiscount" size={16} />{T.promoAsk}</button></div>;
+	const [pre, post] = shown ? T.promoErr(shown.reason, { until: shown.until ? promoDate(shown.until) : null, min: shown.min ? money(shown.min) : null, total: total !== null ? money(total) : null, appliesTo: shown.appliesTo, email: shown.email }) : ['', ''];
+	return (
+		<div className="pc">
+			<div className="pc-l"><label htmlFor="pc-in">{T.promoLabel}</label><button type="button" className="lnk" onClick={() => { setOpen(false); setShown(null); setCode(''); }}>{T.promoCancel}</button></div>
+			<div className="pc-row">
+				<input id="pc-in" className={`pc-in${shown ? ' err' : ''}`} value={code} autoFocus={!shown} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} placeholder={T.promoPh}
+					aria-invalid={!!shown || undefined} aria-describedby={shown ? 'pc-err' : undefined} disabled={ui.disabled || busy}
+					onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')); setShown(null); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }} />
+				<button type="button" className={`pc-apply${busy ? ' busy' : ''}`} disabled={ui.disabled || busy || !code.trim()} onClick={() => void apply()}>{busy ? <span className="spin sm" aria-hidden /> : T.promoApply}</button>
+			</div>
+			{shown && <p className="pc-err" id="pc-err" role="alert"><Ic n="Danger" size={15} /><span>{pre}<b>{shown.code}</b>{post}</span></p>}
+		</div>
+	);
+}
+
 function FreeLine({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
 	const h = product.freeCancellationHours;
 	if (!h) return null;
@@ -892,17 +950,22 @@ function AddOns({ draft, product, disabled, onToggle, onGuide }: { draft: Draft;
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;
 	/** Owner, 23 Dec: steps 1–2 (desktop): the people are chosen here (the Tickets block with − N +). */
 	tickets?: Pick<StepFieldProps, 'up' | 'touch' | 'errors' | 'settings' | 'dis'> | null;
+	/** Batch 17: the promo code (desktop receipt and the phone sheet). */
+	promo?: PromoUi | null;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
 	const base = loading ? null : estimateTotal(draft, product, null);
 	const lines = loading ? [] : priceLines(product, draft, day);
 	const edit = stepNo === 3 && onEdit && !loading;
+	// Batch 17: the applied promo: what it takes off the total, and its line among the receipt's lines.
+	const off = est !== null && draft.promo ? promoOff(est, draft.promo) : 0;
+	const promoLine = promo?.promo && est !== null ? <PromoLine promo={promo.promo} off={off} money={money} onRemove={promo.onRemove} disabled={promo.disabled} /> : null;
 	return (
 		<div className={`rshape${inSheet ? ' in-sheet' : ''}${loading ? ' loadf' : ''}`}>
 			<aside className="sum" aria-label={T.summary}>
@@ -911,13 +974,15 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} day={day} />
 						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={12.5} />{T.edit}</button>}
 					</div>
-					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} /> : lines.length > 0 && (
+					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
 							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{promoLine}
 						</div>
 					)}
-					<div className="tot"><span>{T.estTotal}</span><b className="num">{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</b></div>
+					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
+					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
@@ -970,7 +1035,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
 				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><GroupSize {...fp} /><PeopleRows {...fp} /><ExtraFields {...fp} /></>}</div>
 				<div className="edit-f">
-					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? money(est) : '—'}</b></span>
+					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}{money(afterPromo(est, tmp.promo))}</> : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
 					<button type="button" className="btn-main" onClick={save}>{T.save}</button>
 				</div>
@@ -1021,11 +1086,13 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 	/** Batch 16: the spot hold line (up = its popover opens upward). */
 	hold?: (up: boolean) => ReactNode;
+	/** Batch 17: the promo code lives in the "Your booking" sheet on phone. */
+	promo?: PromoUi | null;
 }) {
 	const [sheet, setSheet] = useState(false);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -1041,7 +1108,8 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 			<div className="pbar">
 				{hold?.(true)}
 				<span className="two">
-					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
+					{/* Batch 17: after the promo, the old total struck above the new one (f23). */}
+					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</> : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
 				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>
@@ -1053,7 +1121,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} />
 						{hold?.(false)}
 					</div>
 				</>

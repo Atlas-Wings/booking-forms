@@ -252,6 +252,8 @@ export interface BookingRequest {
 	holdToken?: string;
 	/** Owner, 22 Dec: the client's note ("Add a note"), trimmed, max 500; left out when empty or not ticked. */
 	note?: string;
+	/** Batch 17: the promo code (the server checks it again and works out the price itself). */
+	promoCode?: string;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
 	dropoff?: PickupChoice;
 }
@@ -271,6 +273,7 @@ export type SendError =
 	| { kind: 'reasons'; text: string } // 400 with reasons the form has no field for: shown in plain words
 	| { kind: 'duplicate' } // 409 duplicate_request without the booking in the body: "We already got your booking"
 	| { kind: 'holdExpired' } // batch 16: 409 hold_expired: the spot hold ran out ("Your time ran out")
+	| { kind: 'promo'; error: PromoError } // batch 17: 409 promo_invalid {reason}: the code no longer works
 	| { kind: 'holdMismatch' } // batch 16: 409 hold_mismatch: the hold is of other choices (a new hold, then Pay again)
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
@@ -286,3 +289,10 @@ export interface HoldBody { productId: string; optionId: string; date: string; t
 export interface Hold { token: string; expiresAt: string; serverNow: string; holdMinutes: number; seatsLeft: number | null }
 /** Why a hold was not made: 409 not_enough (seatsLeft) / full, 429 too_many_holds, or no answer. */
 export type HoldError = { kind: 'notEnough'; seatsLeft: number } | { kind: 'full' } | { kind: 'tooMany' } | { kind: 'failed' };
+
+/** Batch 17 (design/batch-17/promo-codes-contract.md): a promo code the server accepted for this trip. */
+export interface Promo { code: string; type: 'percent' | 'fixed'; value: number }
+/** POST /api/public/promo/check body (kind "booking"; the transfer form sends kind "transfer"). */
+export interface PromoCheck { code: string; kind: 'booking' | 'transfer'; productId?: string; optionId?: string; date?: string; time?: string; tickets?: Record<string, number>; extras?: { id: string; quantity: number }[]; email?: string; total: number }
+/** Why a code doesn't work (the server's reason), with what the message needs. "failed" = no answer. */
+export type PromoError = { reason: 'unknown' | 'expired' | 'not_for_this_trip' | 'minimum_not_reached' | 'already_used' | 'used_up' | 'inactive' | 'failed'; code: string; min?: number | null; until?: string | null; appliesTo?: string | null; email?: string | null };

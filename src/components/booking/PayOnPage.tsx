@@ -61,7 +61,8 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 								<input type="radio" name="pay" className="sr-only" checked={on} disabled={disabled} onChange={() => onChoice(k)} />
 								<span className={`radio${on ? ' on' : ''}`} />
 								<span className="two grow"><b>{k === 'full' ? T.payFull : T.payDeposit}</b><small>{r > 0 ? T.payRest(money(r)) : T.payNoRest}</small></span>
-								<b className="num ptg-a">{money(amt)}</b>
+								{/* Batch 17 (f29): the full price after a promo, the old one struck above it. */}
+								<b className="num ptg-a">{k === 'full' && pay.before ? <s>{money(pay.before)}</s> : null}{money(amt)}</b>
 							</label>
 						);
 					})}

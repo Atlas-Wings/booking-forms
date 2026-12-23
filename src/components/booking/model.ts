@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule } from '../../lib/types';
+import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -17,6 +17,8 @@ export interface Draft {
 	email2: string;
 	language: string;
 	/** Owner, 22 Dec: "Add a note" ticked, and the note (not sent until the booking request has a note field). */
+	/** Batch 17: the applied promo code (kept across the steps; checked again when the trip changes). */
+	promo?: Promo | null;
 	noteOn?: boolean;
 	note?: string;
 	/** Batch 12: the optional add-ons the client added (ids). Required ones are always in, not listed here. */
@@ -281,15 +283,27 @@ export function unitPrice(product: Product, optionId: string, code: string, day:
 /** An estimate only: the server sets the price. null when a price is missing. */
 /** Batch 11: what the client can pay online now, from the estimated total (the server sets the real amount).
  *  null = no online payment (off on the server, no rule, or no total yet) → "Send request". */
-export function payNow(d: Draft, product: Product, day: DayAvailability | null, s: FormSettings): { deposit: number; full: number; fullOk: boolean } | null {
+export function payNow(d: Draft, product: Product, day: DayAvailability | null, s: FormSettings): { deposit: number; full: number; fullOk: boolean; before: number | null } | null {
 	const r = product.payment;
 	if (!s.payment?.available || !r || r.depositType === 'none') return null;
-	const t = estimateTotal(d, product, day);
-	if (t === null || t <= 0) return null;
+	const t0 = estimateTotal(d, product, day);
+	if (t0 === null || t0 <= 0) return null;
+	// Batch 17: the deposit is worked out on the total after the promo.
+	const t = afterPromo(t0, d.promo);
+	if (t <= 0) return null;
 	const deposit = r.depositType === 'fixed' ? Math.min(t, r.depositValue ?? 0) : Math.round(t * (r.depositValue ?? 0)) / 100;
 	if (!(deposit > 0)) return null;
-	return { deposit, full: t, fullOk: r.allowFullPayment && t > deposit };
+	return { deposit, full: t, fullOk: r.allowFullPayment && t > deposit, before: t !== t0 ? t0 : null };
 }
+
+/** Batch 17: what the promo takes off a total (percent of it, or a fixed amount; never below €0). Like the server: the
+ *  whole total (tickets + extras), after the day price. */
+export function promoOff(total: number, p: Promo | null | undefined): number {
+	if (!p || !(total > 0)) return 0;
+	const off = p.type === 'percent' ? Math.round(total * Math.min(100, Math.max(0, p.value))) / 100 : Math.max(0, p.value);
+	return Math.min(total, Math.round(off * 100) / 100);
+}
+export const afterPromo = (total: number, p: Promo | null | undefined): number => Math.round((total - promoOff(total, p)) * 100) / 100;
 
 /** Batch 12: the add-ons the chosen option offers (option `addOnIds`; left out = all). */
 export function addOnsOf(product: Product, optionId: string): AddOn[] {
@@ -437,6 +451,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		...(guideOf(d, product) ? { guide: true } : {}),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
+		// Batch 17: the promo code (the server checks it again and works out the price itself).
+		...(d.promo ? { promoCode: d.promo.code } : {}),
 		// The note only when "Add a note" is ticked and it has text (the server trims; blank = none).
 		...(d.noteOn && d.note?.trim() ? { note: d.note.trim().slice(0, 500) } : {}),
 	};

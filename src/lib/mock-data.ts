@@ -23,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -286,4 +286,25 @@ export async function mockGetHold(token: string): Promise<{ status: string; expi
 export function mockReleaseHold(token: string): void {
 	const h = mockHolds.get(token);
 	if (h) h.released = true;
+}
+
+/** Batch 17 (dev mock): the design's codes. SUMMER10 = −10 %, TENOFF = −€10; WINTER5 unknown, XMAS25 expired, DESERT15
+ *  not for this trip, BIG20 minimum €100, WELCOME10 already used (once the email is known), FULL used up, PAUSED off.
+ *  ?mock_promo=<reason> makes every code fail with that reason. */
+export async function mockCheckPromo(b: PromoCheck): Promise<{ ok: true; promo: Promo } | { ok: false; error: PromoError }> {
+	await wait(400);
+	const code = b.code.trim().toUpperCase();
+	const fail = (reason: PromoError['reason'], x: Partial<PromoError> = {}) => ({ ok: false as const, error: { reason, code, ...x } });
+	const forced = mockValue('mock_promo');
+	if (forced) return fail(forced as PromoError['reason'], { until: '2026-12-26', min: 100, appliesTo: 'desert tours', email: b.email ?? null });
+	if (code === 'WINTER5') return fail('unknown');
+	if (code === 'XMAS25') return fail('expired', { until: '2026-12-26' });
+	if (code === 'DESERT15') return fail('not_for_this_trip', { appliesTo: 'desert tours' });
+	if (code === 'BIG20' && b.total < 100) return fail('minimum_not_reached', { min: 100 });
+	if (code === 'WELCOME10' && b.email) return fail('already_used', { email: b.email });
+	if (code === 'FULL') return fail('used_up');
+	if (code === 'PAUSED') return fail('inactive');
+	if (code === 'TENOFF') return { ok: true, promo: { code, type: 'fixed', value: 10 } };
+	if (['SUMMER10', 'BIG20', 'WELCOME10'].includes(code)) return { ok: true, promo: { code, type: 'percent', value: 10 } };
+	return fail('unknown');
 }

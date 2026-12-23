@@ -6,8 +6,8 @@
 // shapes only touches that file. Errors: { error, message, ...extra }.
 import { T } from '../config/copy';
 import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
-import { mockCancelPayment, mockCreateHold, mockGetAvailability, mockGetForm, mockGetHold, mockPaymentStatus, mockReleaseHold, mockSendRequest } from './mock-data';
-import type { BookingRequest, BookingResult, Brand, Checkout, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentState, SendError } from './types';
+import { mockCancelPayment, mockCheckPromo, mockCreateHold, mockGetAvailability, mockGetForm, mockGetHold, mockPaymentStatus, mockReleaseHold, mockSendRequest } from './mock-data';
+import type { BookingRequest, BookingResult, Brand, Checkout, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentState, Promo, PromoCheck, PromoError, SendError } from './types';
 
 /**
  * The real back office by default. Local dev can use the mock with PUBLIC_USE_MOCK=true
@@ -107,6 +107,8 @@ export async function sendRequest(req: BookingRequest, idempotencyKey: string): 
 	// Batch 16: the spot hold ran out, or is of other choices than the request.
 	if (res.status === 409 && code === 'hold_expired') throw { kind: 'holdExpired' } satisfies SendError;
 	if (res.status === 409 && code === 'hold_mismatch') throw { kind: 'holdMismatch' } satisfies SendError;
+	// Batch 17: the promo code no longer works (the server checks it again).
+	if (code === 'promo_invalid') throw { kind: 'promo', error: promoError(b, req.promoCode ?? '', req.email) } satisfies SendError;
 	if (res.status === 429) {
 		const header = Number(res.headers.get('Retry-After'));
 		const extra = Number(b?.retryAfterSeconds);
@@ -192,3 +194,32 @@ export async function cancelPayment(reference: string, token: string): Promise<b
 }
 
 export const isSendError = (e: unknown): e is SendError => typeof e === 'object' && e !== null && 'kind' in e;
+
+/** Batch 17: the server's reason a code doesn't work ({error: reason} or {error: "promo_invalid", reason}), with what
+ *  the message needs (min, until, appliesTo, when the server sends them). */
+export function promoError(b: Record<string, unknown> | null, code: string, email?: string | null): PromoError {
+	const REASONS = ['unknown', 'expired', 'not_for_this_trip', 'minimum_not_reached', 'already_used', 'used_up', 'inactive'] as const;
+	const raw = String(b?.error === 'promo_invalid' ? b?.reason : b?.error ?? '');
+	const reason = (REASONS as readonly string[]).includes(raw) ? (raw as PromoError['reason']) : raw ? 'unknown' : 'failed';
+	const min = Number(b?.min ?? b?.minimum ?? b?.minOrderTotal);
+	const until = typeof (b?.until ?? b?.validUntil) === 'string' ? String(b?.until ?? b?.validUntil) : null;
+	const appliesTo = typeof b?.appliesTo === 'string' ? String(b.appliesTo).slice(0, 80) : null;
+	return { reason, code: String(b?.code ?? code).toUpperCase(), min: Number.isFinite(min) && min > 0 ? min : null, until, appliesTo, email: email ?? null };
+}
+
+/** Batch 17: POST /api/public/promo/check?brand=… → the promo (its type and value) or why it doesn't work. */
+export async function checkPromo(brandId: string, body: PromoCheck): Promise<{ ok: true; promo: Promo } | { ok: false; error: PromoError }> {
+	if (USE_MOCK) return mockCheckPromo(body);
+	let res: Response;
+	try {
+		res = await call(`/api/public/promo/check?brand=${encodeURIComponent(brandId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	} catch {
+		return { ok: false, error: { reason: 'failed', code: body.code } };
+	}
+	const b = await body0(res);
+	if (res.ok && b && (b.type === 'percent' || b.type === 'fixed') && Number(b.value) > 0) {
+		return { ok: true, promo: { code: String(b.code ?? body.code).toUpperCase(), type: b.type, value: Number(b.value) } };
+	}
+	if (res.status === 409 || res.status === 400 || res.status === 404) return { ok: false, error: promoError(b, body.code, body.email) };
+	return { ok: false, error: { reason: 'failed', code: body.code } };
+}
