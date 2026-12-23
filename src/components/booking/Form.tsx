@@ -296,7 +296,6 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.time}</span>}
 			</section>
 			{/* Owner, 22 Dec: after the option: its ages (age types) or its vehicles. */}
-			<PeopleRows draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} day={day} dis={dis} vehiclesOnly />
 		</>
 	);
 }
@@ -475,9 +474,11 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 }
 
 /** Owner, 22 Dec: step 2 "Pickup & extras": the pickup / drop-off point, then the Experience add-ons. */
-export function ExtraFields({ draft, up, touch, errors, product, settings, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'dis'>) {
+export function ExtraFields({ draft, up, touch, errors, product, settings, dis, day }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'dis' | 'day'>) {
 	return (
 		<>
+			{/* Owner, 23 Dec: step 2 starts with the car of a vehicle option. */}
+			{optionOf(draft, product)?.vehicles && <VehicleCards draft={draft} up={up} touch={touch} errors={errors} product={product} day={day} dis={dis} />}
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<Safety draft={draft} product={product} errors={errors} disabled={dis} onChange={(kind, n) => { up({ safety: { ...(draft.safety ?? {}), [kind]: n } }); touch('safety'); }} />
@@ -531,7 +532,9 @@ export function GroupSize({ draft, up, touch, errors, product, settings, day, di
  *  filters and prices the options); after: the option's rows (each age type, or one travelers row; a vehicle option:
  *  the people, then its vehicle lines). Same rules as before: min/max, seats left, price ranges, infants. Phone: the
  *  same block is a card in step 1 (`card`); the View details sheet shows the receipt read-only. */
-export function TicketsBox({ draft, up, touch, errors, product, settings, day, dis, card, extra }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'> & { card?: boolean; extra?: ReactNode }) {
+export function TicketsBox({ draft, up, touch, errors, product, settings, day, dis, card, extra, cars }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'> & { card?: boolean; extra?: ReactNode;
+	/** Owner, 23 Dec: step 2 on (a vehicle option's car is chosen there): its car line shows; step 1: "from €X". */
+	cars?: boolean }) {
 	const money = moneyFmt(product.currency);
 	const option = optionOf(draft, product);
 	const n = draft.people;
@@ -555,7 +558,8 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 	const lines = priceLines(product, draft, day);
 	const codes = new Set(types.map((p) => p.code));
 	const ticketLine = lines.find((l) => codes.has(l.k));
-	const rest = lines.filter((l) => !codes.has(l.k));
+	// The car line only once the car is chosen (step 2 on).
+	const rest = lines.filter((l) => !codes.has(l.k) && (cars || !option?.vehicles?.vehicles.some((v) => l.k.startsWith(`${v.id}:`))));
 	const gp = option ? groupPrice(product, option.id, n, day) : null;
 	const rows: { k: string; label: string; each: string | null; sum: string | null; value: number; down: boolean; upOk: boolean; set: (v: number) => void; name: string }[] = [];
 	if (option && types.length > 1) {
@@ -568,10 +572,11 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 		}
 	} else {
 		// One row: the group (no option yet, a travelers option, a single type, or a vehicle option).
-		const label = option && ticketLine ? ticketLine.label : option?.vehicles ? cap(T.travelersN(n)) : T.groupRow;
+		// A vehicle option: "People" only (owner, 23 Dec), "from €X" on step 1; the car line follows from step 2.
+		const label = option && ticketLine ? ticketLine.label : T.groupRow;
 		const each = option && ticketLine ? ticketLine.each : null;
-		const sum = option && ticketLine ? ticketLine.sum : gp ? `${gp.from ? `${T.from} ` : ''}${money(gp.price)}` : '';
-		rows.push({ k: 'people', name: T.groupRow, label, each, sum: option?.vehicles ? '' : sum, value: n, down: n > least, upOk: n < max, set: setGroup });
+		const sum = option && ticketLine ? ticketLine.sum : option?.vehicles && cars ? '' : gp ? `${gp.from || option?.vehicles ? `${T.from} ` : ''}${money(gp.price)}` : '';
+		rows.push({ k: 'people', name: T.groupRow, label, each, sum, value: n, down: n > least, upOk: n < max, set: setGroup });
 	}
 	const ranges = option?.priceRanges?.length ? option.priceRanges : null;
 	return (
@@ -603,7 +608,8 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 export function PeopleRows({ draft, up, touch, errors, product, settings, day, dis, vehiclesOnly }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'day' | 'dis'> & { vehiclesOnly?: boolean }) {
 	const option = optionOf(draft, product);
 	if (!option) return null;
-	if (option.vehicles) return <VehicleCards {...{ draft, up, touch, errors, product, day, dis }} />;
+	// Owner, 23 Dec: the car is chosen on step 2 (ExtraFields), never here.
+	if (option.vehicles) return null;
 	// Step 1 (owner, 23 Dec): the ages are chosen in the Tickets block; this split stays for the Edit sheet.
 	if (vehiclesOnly) return null;
 	const types = typesOf(product, option.id);
@@ -827,7 +833,7 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	const ranged = !rule && !!optionOf(draft, product)?.priceRanges?.length;
 	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
 		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
-			k: l.key, label: l.label, each: l.perVehicle ? T.travelersN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
+			k: l.key, label: l.label, each: l.perVehicle ? T.peopleN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
 		: typesOf(product, draft.optionId).filter((p) => draft.tickets[p.code]).map((p) => {
 			const n = draft.tickets[p.code];
 			const u = unitPrice(product, draft.optionId, p.code, day, n);
@@ -1112,7 +1118,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} day={day} />
 						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={12.5} />{T.edit}</button>}
 					</div>
-					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} /> : lines.length > 0 && (
+					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} cars={stepNo >= 2} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
 							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}

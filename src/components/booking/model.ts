@@ -57,7 +57,8 @@ export function stepProgress(n: StepNo, errors: Errors, withPickup = false, with
 }
 /** Step 2 ("Pickup & extras") has something to choose: a pickup or drop-off point, a guide or a paid add-on. None: skipped. */
 export function hasExtras(d: Draft, product: Product): boolean {
-	return !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || !!optionOf(d, product)?.safety?.length || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
+	// Owner, 23 Dec: a vehicle option always has step 2 (its car is chosen there).
+	return !!optionOf(d, product)?.vehicles || !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || !!optionOf(d, product)?.safety?.length || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
 /** The option's guide, when the client added it and the option sells one. */
 export const guideOf = (d: Draft, product: Product) => (d.guide ? optionOf(d, product)?.guide ?? null : null);
@@ -603,7 +604,8 @@ export function vehicleRow(v: VehicleCard, n: number, optionId: string, day: Day
 /** The price line of N people in a vehicle, like the server: "Travelers (Van)", the row price once. null = not offered. */
 export function vehicleLines(_rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): VehicleLine[] | null {
 	const r = vehicleRow(v, n, optionId, day);
-	return r ? [{ key: `${v.id}:${r.from}`, label: T.lineTravelers(v.name), count: n, unit: r.price, amount: r.price, perVehicle: true }] : null;
+	// Owner, 23 Dec: the car line is the car ("Van · 5 people"), never a per-traveler ticket line.
+	return r ? [{ key: `${v.id}:${r.from}`, label: v.name, count: n, unit: r.price, amount: r.price, perVehicle: true }] : null;
 }
 export function vehicleTotal(rule: VehicleRule, v: VehicleCard, n: number, optionId: string, day: DayAvailability | null): number | null {
 	const lines = vehicleLines(rule, v, n, optionId, day);
