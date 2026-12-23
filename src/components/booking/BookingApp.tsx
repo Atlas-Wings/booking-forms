@@ -277,8 +277,10 @@ export default function BookingApp() {
 	// After Send with errors: scroll to the first wrong field and focus it.
 	useEffect(() => {
 		if (!attempt) return;
-		const first = FIELD_ORDER.find((k) => allErrors[k] && document.querySelector(`[data-field="${k}"]`));
-		const el = first && document.querySelector<HTMLElement>(`[data-field="${first}"]`);
+		// The visible one (owner, 23 Dec: "tickets" is in the receipt on desktop and a card on phone, one of them hidden).
+		const field = (k: string) => [...document.querySelectorAll<HTMLElement>(`[data-field="${k}"]`)].find((e) => e.offsetParent !== null) ?? null;
+		const first = FIELD_ORDER.find((k) => allErrors[k] && field(k));
+		const el = first ? field(first) : null;
 		if (!el) return;
 		el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 		el.querySelector<HTMLElement>('input:not([type=radio]), button:not([disabled]), select, textarea')?.focus({ preventScroll: true });
@@ -565,7 +567,8 @@ export default function BookingApp() {
 						</div>
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
-								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2} />
+								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
+								tickets={stepNo < 3 && s ? { up: (x) => setDraft((d) => ({ ...d, ...x })), touch, errors, settings: s, dis: !!(sending || loading) } : null} />
 							{holdLine(false, 'desk-only')}
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>

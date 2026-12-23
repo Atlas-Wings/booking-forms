@@ -764,9 +764,9 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 /* The optional note. */
 .note-f { margin-top: calc(18 * var(--u)); }
 .note-c { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); cursor: pointer; user-select: none; } .note-c b { font-size: calc(14.5 * var(--u)); font-weight: 600; color: var(--ink); }
-.cb { width: calc(18 * var(--u)); height: calc(18 * var(--u)); flex: none; display: grid; place-items: center; border: 1.5px solid var(--field-line); border-radius: calc(5 * var(--u)); background: #fff; color: #fff; transition: background .15s, border-color .15s; }
-.cb.on { background: var(--brand); border-color: var(--brand); }
-.note-c:has(input:focus-visible) .cb { outline: calc(2 * var(--u)) solid var(--brand); outline-offset: calc(2 * var(--u)); }
+.ncb { width: calc(18 * var(--u)); height: calc(18 * var(--u)); flex: none; display: grid; place-items: center; border: 1.5px solid var(--field-line); border-radius: calc(5 * var(--u)); background: #fff; color: #fff; transition: background .15s, border-color .15s; }
+.ncb.on { background: var(--brand); border-color: var(--brand); }
+.note-c:has(input:focus-visible) .ncb { outline: calc(2 * var(--u)) solid var(--brand); outline-offset: calc(2 * var(--u)); }
 .note-w { margin-top: calc(12 * var(--u)); display: flex; flex-direction: column; }
 .note-l { font-size: calc(13 * var(--u)); font-weight: 600; color: var(--ink); margin-bottom: calc(7 * var(--u)); }
 .note-w textarea { width: 100%; box-sizing: border-box; min-height: calc(88 * var(--u)); resize: vertical; padding: calc(11 * var(--u)) calc(13 * var(--u)); border: 1px solid var(--field-line); border-radius: var(--r-in); background: #fff; font: inherit; font-size: calc(14.5 * var(--u)); color: var(--ink); line-height: 1.45; }
@@ -816,3 +816,16 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 :where(svg.ic) { width: calc(var(--ic) * var(--u)); height: calc(var(--ic) * var(--u)); }
 /* Batch 16c: the counters' normal state in the accent (amber near the limit, red at it). */
 .note-n { color: var(--brand); }
+/* Owner, 23 Dec: the people in the receipt's Tickets: "1 Adult × €18  [−] 1 [+]  €18" (steps 1–2); phone: the same
+   block as a card in step 1. */
+.tbx { display: flex; flex-direction: column; gap: calc(7 * var(--u)); }
+.tbx .tln { display: grid; grid-template-columns: minmax(0, 1fr) auto calc(56 * var(--u)); align-items: center; gap: calc(9 * var(--u)); }
+.tbx .tl { min-width: 0; } .tbx .tls { text-align: right; }
+.cnt.sm { gap: calc(7 * var(--u)); } .cnt.sm .cb { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.cnt.sm b { min-width: calc(14 * var(--u)); font-size: calc(13 * var(--u)); }
+.tbx .range-h, .tbx .seats-left { margin: calc(2 * var(--u)) 0 0; }
+.tbx.err { padding: calc(9 * var(--u)); margin: calc(-9 * var(--u)); border-radius: calc(9 * var(--u)); box-shadow: 0 0 0 1px var(--bad); }
+.tbx-card { padding: calc(14.5 * var(--u)) calc(16 * var(--u)); margin-top: calc(18 * var(--u)); border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; font-size: calc(13 * var(--u)); }
+.tbx-card .lines-h b { font-size: calc(14.5 * var(--u)); }
+/* The phone rules for the old picker rows (.cnt / .tkp grid areas) don't reach the Tickets rows. */
+.tbx .tln .cnt.sm { grid-area: auto; justify-self: center; }
