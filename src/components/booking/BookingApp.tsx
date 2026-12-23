@@ -382,14 +382,6 @@ export default function BookingApp() {
 		};
 	};
 	const tripKey = stepNo === 3 && !done ? JSON.stringify(leadTrip()) : '';
-	useEffect(() => {
-		if (!tripKey || tripKey === 'null' || tripKey === leadTripKey.current) return;
-		const body = leadTrip();
-		if (!body) return;
-		leadTripKey.current = tripKey;
-		leadContactKey.current = '';
-		void createLead(brand.id, { ...body, step: 2 }).then((t) => { if (t) leadToken.current = t; });
-	}, [tripKey]); // eslint-disable-line react-hooks/exhaustive-deps
 	const e164 = toE164(draft.phoneCountry, draft.phone);
 	const contact: LeadBody = stepNo === 3 && !done ? {
 		...(!allErrors.fullName && draft.fullName.trim() ? { fullName: draft.fullName.trim().slice(0, 100) } : {}),
@@ -398,11 +390,21 @@ export default function BookingApp() {
 		...(draft.language ? { language: draft.language } : {}),
 	} : {};
 	const contactKey = contact.fullName || contact.email || contact.phone ? JSON.stringify(contact) : '';
+	// The trip (again after a change on step 3: the server answers with the same lead). With valid contact details
+	// already typed, they go along and the lead stays at step 3 (a step-2 save would move it back).
+	useEffect(() => {
+		if (!tripKey || tripKey === 'null' || tripKey === leadTripKey.current) return;
+		const body = leadTrip();
+		if (!body) return;
+		leadTripKey.current = tripKey;
+		leadContactKey.current = contactKey;
+		void createLead(brand.id, { ...body, ...(contactKey ? { ...contact, step: 3 } : { step: 2 }) }).then((t) => { if (t) leadToken.current = t; });
+	}, [tripKey]); // eslint-disable-line react-hooks/exhaustive-deps
 	useEffect(() => {
 		if (!contactKey || contactKey === leadContactKey.current) return;
 		const t = setTimeout(() => {
 			const token = leadToken.current;
-			if (!token) return;
+			if (!token || contactKey === leadContactKey.current) return; // none yet, or already sent with the trip
 			leadContactKey.current = contactKey;
 			const trip = leadTrip();
 			void updateLead(token, { ...contact, ...(trip?.estimatedTotal !== undefined ? { estimatedTotal: trip.estimatedTotal } : {}), step: 3 }).then((ok) => {
