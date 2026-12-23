@@ -670,7 +670,7 @@ function Success({ reference, draft, product, brand, day, paid, onRetry }: { ref
 		<section className="done" aria-live="polite">
 			<span className="d-ic"><Ic n="TickCircle" v="Bold" size={50.5} /></span>
 			<h1>{booked ? T.bookedT : T.okTitle}</h1>
-			<p>{booked ? (paid === 'late' ? T.bookedLateP(first) : T.bookedP(first)) : T.okThanks(first)}</p>
+			<p>{booked ? T.bookedP(first, paidAmount ? moneyFmt(product.currency)(paidAmount) : null) : T.okThanks(first)}</p>
 			<div className="ref">
 				<small>{T.ref}</small><b className="mono">{reference}</b>
 				<button type="button" className="copy" onClick={copy} aria-live="polite"><Ic n="Copy" size={14.5} />{copied ? T.copied : T.copy}</button>
