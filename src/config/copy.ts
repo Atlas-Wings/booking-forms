@@ -258,6 +258,8 @@ export const EN = {
 	errPickupBad: 'This pickup point is not valid. Choose it again.',
 	errPickupOut: 'This pickup point is outside our pickup area',
 	errPickupLong: 'The address is too long (200 characters at most)',
+	/** Backend V70: reasons.pickup "not_offered" (the option has no pickup). */
+	errPickupGone: 'This option no longer has a pickup. Check your trip.',
 	// The drop-off point (batch 13: an option with drop-off zones by radius). Same picker as pickup.
 	dropoffT: 'Drop-off point',
 	dropoffS: 'Where should we drop you off? Search a hotel, riad or address, or tap the map to drop a pin.',

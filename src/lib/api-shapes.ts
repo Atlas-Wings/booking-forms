@@ -340,7 +340,7 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
-	pickup: { field: 'pickup', text: { required: T.errPickup, invalid: T.errPickupBad, out_of_zone: T.errPickupOut, too_long: T.errPickupLong } },
+	pickup: { field: 'pickup', text: { required: T.errPickup, invalid: T.errPickupBad, out_of_zone: T.errPickupOut, too_long: T.errPickupLong, not_offered: T.errPickupGone } },
 	dropoff: { field: 'dropoff', text: { required: T.errDropoff, invalid: T.errDropoffBad, out_of_zone: T.errDropoffOut, too_long: T.errPickupLong } },
 };
 
