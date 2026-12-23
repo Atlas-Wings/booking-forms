@@ -945,3 +945,45 @@ html[data-bg=grey] { --page: #f3f4f6; }
    a real radio for keyboards and screen readers, with its focus ring). The phone's room for the tick goes too. */
 @media (max-width: 767px) { .oc-h { padding-right: 0; } }
 .oc-d, .ocard.has-t .oc-l .oc-m, .ocard.has-t .oc-p, .ocard.has-t .oc-x { padding-left: 0; } /* the text lined up after the radio */
+
+/* Owner, 23 Dec (phone): the options in a sideways scroller, one card and about a quarter of the next (snap per
+   card, equal heights), with position dots. Each card is a ticket again: option | included | times stacked, a
+   dashed cut with a notch at both ends between the parts (the cut heights come from Form.tsx: --y1, --y2). */
+@media (max-width: 767px) {
+	.opts { flex-direction: row; align-items: stretch; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+		margin: 0 calc(-14.5 * var(--u)); padding: calc(4.5 * var(--u)) calc(14.5 * var(--u)) calc(6 * var(--u)); scroll-padding-inline: calc(14.5 * var(--u)); scrollbar-width: none; }
+	.opts::-webkit-scrollbar { display: none; }
+	.opts > .ocard { flex: 0 0 76vw; scroll-snap-align: start; display: flex; flex-direction: column; }
+	.ocard > .tk-in { flex: 1; align-content: start; }
+	/* the parts in this order: option, what's included, the start times (the times part takes any extra height) */
+	.ocard .oc-l { order: 0; } .ocard .oc-inc, .ocard.has-t .oc-inc { order: 1; border-top: 0; background: #fff; } .ocard .oc-t { order: 2; border-top: 0; align-self: stretch; }
+	.ocard.on .oc-t { background: #f6fbf9; } .ocard.shut .oc-inc, .ocard.shut .oc-t { background: var(--line-2); }
+	.ocard .tk-in { grid-auto-rows: auto; } .ocard.has-t .tk-in { grid-template-rows: auto auto 1fr; } .ocard.has-t.one .tk-in { grid-template-rows: auto 1fr; }
+	/* the notches: real holes on both sides at each cut (the edge layer and the white layer, as on a computer) */
+	.ocard, .ocard.has-t {
+		-webkit-mask: radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		mask-composite: intersect; }
+	.ocard .tk-in, .ocard.has-t .tk-in {
+		-webkit-mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		mask-composite: intersect; }
+	/* the dashed cuts, between the notches */
+	.tk-perf, .tk-perf.r { display: block; left: calc(var(--nr) + calc(4.5 * var(--u))); right: calc(var(--nr) + calc(4.5 * var(--u))); bottom: auto; top: calc(var(--y1) - calc(1 * var(--u))); border-left: 0; border-top: calc(2 * var(--u)) dashed #d4d4da; }
+	.tk-perf.r { top: calc(var(--y2) - calc(1 * var(--u))); }
+	.ocard[data-cuts="0"] .tk-perf, .ocard:not([data-cuts]) .tk-perf, .ocard[data-cuts="1"] .tk-perf.r { display: none; }
+	.ocard.on .tk-perf { border-top-color: var(--brand-line); }
+	/* the narrow card: name, description, Free cancellation · length, then the price, each on its own line */
+	.ocard .oc-l, .ocard.has-t .oc-l { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "d" "m" "p"; gap: calc(5.5 * var(--u)); align-content: start; }
+	.ocard .oc-l .oc-m { justify-self: start; flex-wrap: wrap; white-space: nowrap; row-gap: calc(3.5 * var(--u)); }
+	.ocard .oc-p, .ocard .oc-x { justify-self: start; text-align: left; }
+	.opt-dots { display: flex; justify-content: center; gap: calc(5.5 * var(--u)); margin-top: calc(7 * var(--u)); }
+	.opt-dots i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); border-radius: 99px; background: #d4d4da; transition: width .2s, background-color .2s; }
+	.opt-dots i.on { width: calc(16 * var(--u)); background: var(--brand); }
+}

@@ -15,7 +15,7 @@ import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
-import { Field, TextInput, waLink } from './ui';
+import { Field, TextInput, useIsPhone, waLink } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
 
@@ -180,6 +180,44 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	const money = moneyFmt(product.currency);
 	const option = optionOf(draft, product);
 	const pickDate = (v: string) => { up({ date: v }); touch('date'); };
+	// Owner, 23 Dec (phone): the option tickets side by side in a sideways scroller (one card and a quarter of the
+	// next), each a ticket again: the parts stacked (option | included | times) with a dashed cut and two notches
+	// between them. The cut heights differ per card, so they are measured here and given to the CSS (--y1, --y2).
+	const phone = useIsPhone();
+	const optsRef = useRef<HTMLDivElement>(null);
+	const [optAt, setOptAt] = useState(0);
+	useEffect(() => {
+		const box = optsRef.current;
+		if (!box) return;
+		const cards = [...box.querySelectorAll<HTMLElement>('.ocard')];
+		const measure = () => cards.forEach((c) => {
+			const top = c.getBoundingClientRect().top;
+			const parts = ['.oc-l', '.oc-inc', '.oc-t'].map((q) => c.querySelector<HTMLElement>(q)).filter((x): x is HTMLElement => !!x)
+				.map((x) => x.getBoundingClientRect().top - top).sort((a, b) => a - b);
+			const cuts = parts.slice(1);
+			c.style.setProperty('--y1', phone && cuts[0] ? `${cuts[0]}px` : '-99px');
+			c.style.setProperty('--y2', phone && cuts[1] ? `${cuts[1]}px` : '-99px');
+			c.dataset.cuts = String(phone ? cuts.length : 0);
+		});
+		measure();
+		const ro = new ResizeObserver(measure);
+		cards.forEach((c) => ro.observe(c));
+		return () => ro.disconnect();
+	}, [phone, product.options.length, draft.optionId, draft.date, draft.people]);
+	// The position dots: the card nearest the scroller's left edge.
+	const onOptsScroll = () => {
+		const box = optsRef.current;
+		const first = box?.querySelector<HTMLElement>('.ocard');
+		if (!box || !first) return;
+		setOptAt(Math.round(box.scrollLeft / (first.offsetWidth + parseFloat(getComputedStyle(box).columnGap || '0'))));
+	};
+	// On a phone, the chosen option's card is in view when the step opens.
+	useEffect(() => {
+		const box = optsRef.current;
+		const on = box?.querySelector<HTMLElement>('.ocard.on');
+		if (phone && box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - parseFloat(getComputedStyle(box).paddingLeft || '0');
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [phone]);
 	return (
 		<>
 			<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
@@ -197,7 +235,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			    chosen day is greyed and can't be picked. Shown for one option too (its times are here). */}
 			<section className={`sec-b${errors.option ? ' has-err' : errors.time ? ' t-err' : ''}`} id="s-option" data-field="option">
 				<h2>{product.options.length > 1 ? T.chooseOptionTime : T.selectTime}</h2>
-				<div className="opts" role="radiogroup" aria-label={T.chooseOption}>
+				<div className="opts" role="radiogroup" aria-label={T.chooseOption} ref={optsRef} onScroll={onOptsScroll}>
 					{product.options.map((o) => {
 						const on = o.id === draft.optionId;
 						const st = optionDay(o.id, day);
@@ -292,6 +330,9 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						);
 					})}
 				</div>
+				{phone && product.options.length > 1 && (
+					<div className="opt-dots" aria-hidden>{product.options.map((o, i) => <i key={o.id} className={i === Math.min(optAt, product.options.length - 1) ? 'on' : ''} />)}</div>
+				)}
 				{errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.option}</span>}
 				{errors.time && !errors.option && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.time}</span>}
 			</section>
