@@ -316,7 +316,8 @@ export const afterPromo = (total: number, p: Promo | null | undefined): number =
 export function addOnsOf(product: Product, optionId: string): AddOn[] {
 	const o = product.options.find((x) => x.id === optionId) ?? null;
 	const ids = o?.addOnIds;
-	return ids ? product.addOns.filter((a) => ids.includes(a.id)) : product.addOns;
+	// Owner, 23 Dec: in the option's own order (its perkIds); null = every add-on, in the product's order.
+	return ids ? ids.map((id) => product.addOns.find((a) => a.id === id)).filter((a): a is AddOn => !!a) : product.addOns;
 }
 /** The paid add-ons in this booking: the required ones, and the ones the client added. */
 export function chosenAddOns(d: Draft, product: Product): AddOn[] {

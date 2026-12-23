@@ -41,7 +41,7 @@ export interface ProductOption {
 	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
 	notIncluded: string[];
-	/** Batch 12: the add-ons this option offers (server `perkIds`). Left out = every product add-on. */
+	/** Batch 12: the add-ons this option offers (server `perkIds`, in the option's order). Left out = every product add-on. */
 	addOnIds?: string[] | null;
 	/** The pickup zones of this option (null / left out = no pickup to choose). Server: options[].pickup. */
 	pickup?: PickupRule | null;
