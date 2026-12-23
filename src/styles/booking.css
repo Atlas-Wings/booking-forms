@@ -63,7 +63,8 @@ body { font-family: var(--font), system-ui, sans-serif; color: var(--text); font
 /* Owner (18 Dec, 22 Dec): the form at 90%, as real sizes in px (rounded to .5 px), no root font-size trick. */
 html { scroll-behavior: smooth; }
 /* Phone: text inputs stay at calc(16 * var(--u)) so iOS does not zoom in on focus. */
-@media (max-width: 767px) { .bf input:not([type=radio]):not([type=checkbox]), .bf textarea { font-size: calc(16 * var(--u)); } }
+/* Phone inputs: at least 16px whatever the size (a smaller one makes iOS zoom in). */
+@media (max-width: 767px) { .bf input:not([type=radio]):not([type=checkbox]), .bf textarea { font-size: max(16px, calc(16 * var(--u))); } }
 
 .bf { min-height: 100vh; background: var(--bg); }
 
@@ -888,3 +889,17 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 	.dchip.more { flex-basis: min(calc(68.5 * var(--u)), 17vw); }
 	.dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 2.3vw); }
 }
+/* Owner, 23 Dec: the price is at the exact centre of its tag box: the same padding on both sides (just wider than
+   the hole and the notch), and the tag itself is no longer nudged left. Tiles, dialog and "Lower price on this day". */
+.ptag { justify-content: center; padding: 0 calc(9.5 * var(--u)); line-height: 1; }
+.ptag.sm { padding: 0 calc(6.5 * var(--u)); }
+.dchip .ptag { padding: 0 .7em; transform: none; }
+.cmd .ptag.sm { transform: none; }
+/* Owner, 23 Dec: sizes 50..150 %. A 390px phone can't hold every fixed part at 1.5x, so on a phone the size is capped
+   at 120 % (smaller sizes are kept). */
+@media (max-width: 767px) { :root { --u: calc(1px * min(var(--s), 1.2) / .9); } }
+/* Owner, 23 Dec (sizes up to 150 %): the tile price is also capped by the strip's own width (container query), so a
+   big price never outgrows its tile, whatever the size. */
+.strip { container-type: inline-size; }
+.dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 1.3cqi); }
+@media (max-width: 767px) { .dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 2.3vw, 2.45cqi); } }

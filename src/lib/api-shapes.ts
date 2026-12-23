@@ -17,7 +17,7 @@ export interface ServerForm {
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
 		payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
-		/** Batch 16c: {accent "#RRGGBB", size 90|100|110, font}. */
+		/** Batch 16c: {accent "#RRGGBB", size 50..150 (steps of 5), font}. */
 		appearance?: { accent?: string; size?: number; font?: string } | null;
 	};
 	/** Batch 11: the contract calls it `settings.payment`; read from either place. */
