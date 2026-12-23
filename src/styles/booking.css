@@ -460,7 +460,8 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .ptag { position: relative; display: inline-flex; align-items: center; height: calc(18 * var(--u)); padding: 0 calc(5.5 * var(--u)) 0 calc(11.5 * var(--u)); border-radius: 0 calc(4.5 * var(--u)) calc(4.5 * var(--u)) 0; font-size: calc(11 * var(--u)); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff;
 	clip-path: polygon(calc(7 * var(--u)) 0, 100% 0, 100% 100%, calc(7 * var(--u)) 100%, 0 50%); }
 .ptag::before { content: ""; position: absolute; left: calc(5.5 * var(--u)); top: 50%; width: calc(3.5 * var(--u)); height: calc(3.5 * var(--u)); margin-top: calc(-2 * var(--u)); border-radius: 50%; background: #fff; }
-.ptag.low { background: var(--good); } .ptag.high { background: var(--brand-tint); color: var(--brand-d); }
+/* Owner, 23 Dec: a cheaper day = green; a dearer day = red (soft red, red text; fixed, not the accent). */
+.ptag.low { background: var(--good); } .ptag.high { background: var(--bad-soft); color: var(--bad); } .ptag.high::before { background: var(--bad); opacity: .45; }
 /* Owner, 22 Dec: smaller tags in the calendar. */
 .ptag.sm { height: calc(12.5 * var(--u)); font-size: calc(8.5 * var(--u)); padding: 0 calc(3.5 * var(--u)) 0 calc(8 * var(--u)); border-radius: 0 calc(3.5 * var(--u)) calc(3.5 * var(--u)) 0; clip-path: polygon(calc(5.5 * var(--u)) 0, 100% 0, 100% 100%, calc(5.5 * var(--u)) 100%, 0 50%); }
 .ptag.sm::before { left: calc(3.5 * var(--u)); width: calc(2.5 * var(--u)); height: calc(2.5 * var(--u)); margin-top: -1.5px; }
@@ -469,7 +470,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
    on the selected (green) day the tag turns white with green text, and its hole green. */
 .dchip .ptag { transform: translateX(calc(-3 * var(--u))); } .cmd .ptag.sm { transform: translateX(calc(-2 * var(--u))); }
 /* The chosen day has no tag (plain price), so nothing to restyle on the green. */
-.calm-f .lg.high { background: var(--brand-tint); }
+.calm-f .lg.high { background: var(--bad-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bad) 45%, transparent); }
 
 @media (max-width: 767px) {
 	.stepnav { display: none; }
@@ -829,3 +830,4 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .tbx-card .lines-h b { font-size: calc(14.5 * var(--u)); }
 /* The phone rules for the old picker rows (.cnt / .tkp grid areas) don't reach the Tickets rows. */
 .tbx .tln .cnt.sm { grid-area: auto; justify-self: center; }
+.cmd.high small { color: var(--bad); background: var(--bad-soft); padding: 0 calc(4.5 * var(--u)); border-radius: calc(4.5 * var(--u)); font-weight: 600; }
