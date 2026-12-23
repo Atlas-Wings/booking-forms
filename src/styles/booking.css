@@ -903,3 +903,6 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .strip { container-type: inline-size; }
 .dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 1.3cqi); }
 @media (max-width: 767px) { .dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 2.3vw, 2.45cqi); } }
+
+/* Owner, 23 Dec: appearance.header "logo_only" = the logo without the brand name; the name stays for screen readers. */
+html[data-header=logo_only] .top .brand > b, html[data-header=logo_only] .top .brand[aria-hidden] > :nth-child(2) {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
