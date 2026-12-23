@@ -243,7 +243,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										    Free cancellation and the length, on the right (phone: a line under the text). */}
 										<span className="oc-l">
 											<span className="oc-txt">
-												<span className="oc-h"><span className={`radio${on ? ' on' : ''}`} /><b>{o.name}</b></span>
+												<span className="oc-h"><b>{o.name}</b></span>
 												{o.description && <span className="oc-d">{o.description}</span>}
 											</span>
 											<span className="oc-r">
@@ -288,7 +288,6 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 								</div>
 								<span className="tk-perf" aria-hidden />
 								{times && <span className="tk-perf r" aria-hidden />}
-								{on && !shut && <span className="tk-check" aria-hidden><Ic n="TickCircle" v="Bold" size={20} /></span>}
 							</div>
 						);
 					})}
