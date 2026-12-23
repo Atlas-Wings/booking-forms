@@ -335,9 +335,85 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const wa = waLink(settings.helpWhatsapp, `${tx.outT}: ${product.name}`);
 	const price = (n: number) => (n > 0 ? T.pickupPlus(money(n)) : tx.free);
 	const id = `f-${kind}`;
+	const later = kind === 'pickup' && !!draft.pickupLater;
 	return (
 		<section className={`sec-b${errors[kind] ? ' has-err' : ''}`} id={`s-${kind}`} data-field={kind}>
 			<h2>{tx.t}</h2>
+			{kind === 'pickup' ? (
+				// Owner, 23 Dec: two choice cards; only the chosen one opens. "Now" = the pickup as before; "Decide later" = a note.
+				<div className="pk-when" role="radiogroup" aria-label={tx.t}>
+					<div className={`pk-c${later ? '' : ' on'}`}>
+						<label className="pk-ch">
+							<input type="radio" name="pickup-when" className="sr-only" checked={!later} disabled={dis} onChange={() => { up({ pickupLater: false }); touch(kind); }} />
+							<span className={`radio${later ? '' : ' on'}`} /><b>{T.pickupNowT}</b>
+						</label>
+						{!later && <div className="pk-cb">
+							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
+							{rule.mode === 'places' ? (
+								<div className="pk-places" role="radiogroup" aria-label={tx.t}>
+									{rule.places.map((p) => {
+										const on = value?.placeId === p.id;
+										return (
+											<label key={p.id} className={`pr${on ? ' on' : ''}`}>
+												<input type="radio" name={kind} className="sr-only" checked={on} disabled={dis} onChange={() => set({ placeId: p.id })} />
+												<span className={`radio${on ? ' on' : ''}`} />
+												<span className="two grow"><b className="ell" title={p.name}>{p.name}</b></span>
+												<b className={`num pk-price${p.price > 0 ? '' : ' free'}`}>{price(p.price)}</b>
+											</label>
+										);
+									})}
+								</div>
+							) : (
+								<>
+									<div className="lbl pk-addr">
+										<label htmlFor={id}>{T.pickupAddress}<small>{tx.note}</small></label>
+										<div className="in">
+											<Ic n="Location" size={16} />
+											<input id={id} value={q} maxLength={200} disabled={dis} placeholder={T.pickupAddressPh} autoComplete="off" aria-describedby={errors[kind] ? `${id}-err` : undefined}
+												onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
+										</div>
+										{sugs.length > 0 && (
+											<ul className="pk-sugs" role="listbox" aria-label={T.pickupAddress}>
+												{sugs.map((s) => (
+													<li key={s.id}><button type="button" onClick={async () => {
+														const r = await resolvePlace(s).catch(() => null);
+														setSugs([]);
+														typed.current = false;
+														if (!r) return;
+														const address = `${r.label}${r.sub ? `, ${r.sub}` : ''}`.slice(0, 200);
+														setQ(address);
+														set({ lat: r.lat, lng: r.lng, address });
+													}}><b>{s.name}</b><small>{s.sub}</small></button></li>
+												))}
+											</ul>
+										)}
+									</div>
+									<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
+										onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng })} />
+									<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
+										{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
+										{z && <><Ic n="TickCircle" v="Bold" size={14.5} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
+										{z === null && (
+											<span className="two"><b><Ic n="Danger" size={14.5} />{tx.outT}</b><small>{T.pickupOutP}</small>
+												{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a>}</span>
+										)}
+									</div>
+								</>
+							)}
+							{rule.note && <small className="note"><Ic n="InfoCircle" size={12.5} />{rule.note}</small>}
+							{errors[kind] && z !== null && <span className="ferr" id={`${id}-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
+						</div>}
+					</div>
+					<div className={`pk-c${later ? ' on' : ''}`}>
+						<label className="pk-ch">
+							<input type="radio" name="pickup-when" className="sr-only" checked={later} disabled={dis} onChange={() => { up({ pickupLater: true }); touch(kind); }} />
+							<span className={`radio${later ? ' on' : ''}`} /><b>{T.pickupLaterT}</b>
+						</label>
+						{later && <div className="pk-cb"><p className="pk-later"><Ic n="Whatsapp" size={16} className="wa-i" />{T.pickupLaterP}</p></div>}
+					</div>
+				</div>
+			) : (
+				<>
 			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 			{rule.mode === 'places' ? (
 				<div className="pk-places" role="radiogroup" aria-label={tx.t}>
@@ -392,6 +468,8 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 			)}
 			{rule.note && <small className="note"><Ic n="InfoCircle" size={12.5} />{rule.note}</small>}
 			{errors[kind] && z !== null && <span className="ferr" id={`${id}-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
+				</>
+			)}
 		</section>
 	);
 }
@@ -758,7 +836,9 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 			return { k: p.code, label: cap(peopleWord(n, p.label)), each: u === null ? null : u === 0 ? T.free : `× ${money(u)}`, sum: u === null ? null : money(u * n) };
 		});
 	if (lines.length) {
-		const z = pickupZone(pickupRule(draft, product), draft.pickup);
+		const z = draft.pickupLater ? undefined : pickupZone(pickupRule(draft, product), draft.pickup);
+		// Owner, 23 Dec: the pickup point comes later (no price now).
+		if (draft.pickupLater && pickupRule(draft, product)) lines.push({ k: 'pickup', label: T.pickupLaterLine, each: null, sum: '' });
 		if (z) lines.push({ k: 'pickup', label: T.pickupPriceLine(z.place ?? T.pickupZoneKm(String(z.ringKm))), each: null, sum: z.price > 0 ? money(z.price) : T.free });
 		const dz = pickupZone(dropoffRule(draft, product), draft.dropoff);
 		if (dz) lines.push({ k: 'dropoff', label: T.dropoffPriceLine(T.upToKm(String(dz.ringKm))), each: null, sum: dz.price > 0 ? money(dz.price) : T.free });
@@ -789,6 +869,7 @@ export function Why({ brand, product, settings, helpWa, className = '' }: { bran
 /** The pickup line of the receipt: the chosen place or address, "pin on the map", or the product's pickup note. */
 function pickupText(product: Product, draft: Draft): string {
 	const rule = pickupRule(draft, product);
+	if (rule && draft.pickupLater) return T.pickupLaterLine;
 	const z = pickupZone(rule, draft.pickup);
 	if (rule && z) return z.place ?? (draft.pickup?.address?.trim() || T.pickupOnMap(String(z.ringKm)));
 	return product.pickup.note ?? T.pickupLine;

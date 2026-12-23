@@ -90,7 +90,9 @@ export interface PickupRule {
 	rings: { id: string; radiusKm: number; price: number }[];
 }
 /** What the client chose: a place (places mode) or a pin + the address typed or found (radius mode). */
-export interface PickupChoice { placeId?: string; lat?: number; lng?: number; address?: string }
+export interface PickupChoice { placeId?: string; lat?: number; lng?: number; address?: string;
+	/** Owner, 23 Dec: "Decide later": the pickup point is added later (Backend's exact field to come). */
+	mode?: 'later' }
 
 /** Batch 12: an "Experience add-on" (server: the product's `extras`, called perks in the back office before).
  *  `required`: always added, the client can't remove it (never for "included", which is part of the trip). */

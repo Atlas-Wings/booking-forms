@@ -27,6 +27,8 @@ export interface Draft {
 	guide?: boolean;
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
+	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}). */
+	pickupLater?: boolean;
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
 	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
@@ -352,7 +354,7 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	if (optionDay(d.optionId, day) !== 'open' && day?.status === 'open') return null;
 	let sum = 0;
 	// The pickup zone price is per booking, added once to the total (server BookingService: total + zone price).
-	const z = pickupZone(pickupRule(d, product), d.pickup);
+	const z = d.pickupLater ? undefined : pickupZone(pickupRule(d, product), d.pickup);
 	if (z) sum += z.price;
 	// The drop-off ring price, per booking too (the server adds it like the pickup zone).
 	const dz = pickupZone(dropoffRule(d, product), d.dropoff);
@@ -403,7 +405,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	const cap = capOf(product, d.optionId);
 	const left = seatsLeftOf(d.optionId, day);
 	const rule = option?.pickup ?? null;
-	if (rule) {
+	// Owner, 23 Dec: "Decide later" needs no point now.
+	if (rule && !d.pickupLater) {
 		const z = pickupZone(rule, d.pickup);
 		if (z === undefined) e.pickup = T.errPickup;
 		else if (z === null) e.pickup = T.errPickupOut;
@@ -486,6 +489,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 /** The pickup sent: {placeId} (places) or {lat, lng, address?} (radius); nothing when the option has no zones. */
 function pickupFor(d: Draft, product: Product): PickupChoice | null {
 	const rule = pickupRule(d, product);
+	if (rule && d.pickupLater) return { mode: 'later' };
 	if (!rule || !d.pickup) return null;
 	if (rule.mode === 'places') return d.pickup.placeId ? { placeId: d.pickup.placeId } : null;
 	return zonePoint(rule, d.pickup);

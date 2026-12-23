@@ -232,6 +232,11 @@ export const EN = {
 	// Batch 12: one page per step, the stepper, "Edit" from the receipt, the Headout-style end of step 3.
 	nextTo: (step: string) => `Next: ${step}`,
 	// The pickup point (an option with pickup zones).
+	/** Owner, 23 Dec: choose the pickup now, or decide later. */
+	pickupNowT: 'Choose my pickup now',
+	pickupLaterT: 'Decide later',
+	pickupLaterP: 'Add your pickup location at least 24 hours before your activity (ideally sooner) so your activity provider can accommodate you. We will contact you on WhatsApp.',
+	pickupLaterLine: 'Pickup: decide later',
 	pickupT: 'Pickup point',
 	pickupS: 'Where should we pick you up? Search your hotel or riad, or tap the map to drop a pin.',
 	pickupSNoSearch: 'Tap the map where we should pick you up (your hotel or riad). You can drag the pin.',

@@ -861,3 +861,12 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 /* Batch 19: the Safety block (step 2): add-on rows with a − N + stepper instead of the switch. */
 .add.sfy { cursor: default; } .add.sfy .cnt.sm { flex: none; } .add.sfy .add-p { min-width: calc(52 * var(--u)); text-align: right; }
 .add.sfy:not(.on) .add-i { color: var(--muted); }
+/* Owner, 23 Dec: the pickup now / decide later cards (only the chosen one opens). */
+.pk-when { display: flex; flex-direction: column; gap: calc(9 * var(--u)); margin-top: calc(12.5 * var(--u)); }
+.pk-c { border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; }
+.pk-c.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.pk-ch { display: flex; align-items: center; gap: calc(11 * var(--u)); padding: calc(14.5 * var(--u)) calc(16 * var(--u)); cursor: pointer; } .pk-ch b { font-size: calc(14.5 * var(--u)); font-weight: 600; color: var(--ink); }
+.pk-ch:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--r-card); }
+.pk-cb { padding: 0 calc(16 * var(--u)) calc(16 * var(--u)); } .pk-cb > .sub:first-child { margin-top: 0; }
+.pk-later { display: flex; gap: calc(9 * var(--u)); align-items: flex-start; margin: 0; padding: calc(11 * var(--u)) calc(12.5 * var(--u)); border-radius: calc(11 * var(--u)); background: var(--line-2); font-size: calc(13 * var(--u)); line-height: 1.5; color: var(--text); }
+.pk-later .wa-i { flex: none; margin-top: calc(1 * var(--u)); color: #16a34a; }
