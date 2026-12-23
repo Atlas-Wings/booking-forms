@@ -263,6 +263,8 @@ export interface BookingRequest {
 	safety?: { kind: string; quantity: number }[];
 	/** Batch 17: the promo code (the server checks it again and works out the price itself). */
 	promoCode?: string;
+	/** Batch 21: the unfinished-booking lead of this visit (the server marks it converted; a bad token is ignored). */
+	leadToken?: string;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
 	dropoff?: PickupChoice;
 }
@@ -307,3 +309,11 @@ export interface Promo { code: string; type: 'percent' | 'fixed'; value: number;
 export interface PromoCheck { code: string; kind: 'booking' | 'transfer'; productId?: string; total: number; email?: string }
 /** Why a code doesn't work (the server's reason), with what the message needs. "failed" = no answer. */
 export type PromoError = { reason: 'unknown' | 'inactive' | 'not_started' | 'expired' | 'used_up' | 'not_for_this_trip' | 'minimum_not_reached' | 'already_used' | 'too_many' | 'failed'; code: string; min?: number | null; until?: string | null; from?: string | null; appliesTo?: string | null; email?: string | null };
+
+/** Batch 21 (design/batch-21/unfinished-bookings-contract.md): an unfinished booking, saved when the client leaves step 2
+ *  and updated on step 3. POST /api/public/leads (the trip) and PUT /api/public/leads/{token} (partial). */
+export interface LeadBody {
+	productId?: string; optionId?: string; date?: string; time?: string; tickets?: Record<string, number>;
+	extras?: { id: string; quantity: number }[]; safety?: { kind: string; quantity: number }[]; pickup?: 'zone' | 'address' | 'later';
+	estimatedTotal?: number; fullName?: string; email?: string; phone?: { country: string; e164: string }; language?: string; step?: 2 | 3;
+}

@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { cancelPayment, checkPromo, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
+import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest, updateLead } from '../../lib/api';
 import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
-import type { HoldBody, PromoCheck, PromoError } from '../../lib/types';
+import type { HoldBody, LeadBody, PromoCheck, PromoError } from '../../lib/types';
 import { HoldBar } from './HoldBar';
 import { useHold } from './useHold';
 import { applyLook, DEFAULT_LOOK, devLook } from '../../lib/appearance';
@@ -19,7 +19,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { buildRequest, chosenAddOns, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -359,6 +359,59 @@ export default function BookingApp() {
 	}, [promoKey]); // eslint-disable-line react-hooks/exhaustive-deps
 	const promoUi: PromoUi | null = product && !done ? { promo: draft.promo ?? null, err: promoErr, onApply: applyPromo, onRemove: removePromo, disabled: sending } : null;
 
+	// Batch 21 (design/batch-21/unfinished-bookings-contract.md): the unfinished booking ("lead"). Silent: no visible
+	// change, failures ignored, never blocks the booking. Saved when the client leaves step 2 (the trip), sent again
+	// when the trip changes (the server keeps one lead per visitor + product + date), updated on step 3 with the
+	// contact fields once they are valid (1 s after typing stops); its token goes with the booking request.
+	const leadToken = useRef<string | null>(null);
+	const leadTripKey = useRef('');
+	const leadContactKey = useRef('');
+	const leadTrip = (): LeadBody | null => {
+		if (!product || !draft.optionId || !draft.date) return null;
+		const rule = pickupRule(draft, product);
+		const pickup: LeadBody['pickup'] = !rule ? undefined : draft.pickupLater ? 'later' : rule.mode === 'radius' && draft.pickup?.address?.trim() ? 'address' : draft.pickup ? 'zone' : undefined;
+		const est = estimateTotal(draft, product, day);
+		return {
+			productId: product.id, optionId: draft.optionId, date: draft.date,
+			...(isOpenHours(optionOf(draft, product)) || !draft.time ? {} : { time: draft.time }),
+			tickets: requestTickets(draft, product),
+			extras: chosenAddOns(draft, product).map((a) => ({ id: a.id, quantity: 1 })),
+			safety: chosenSafety(draft, product).map((x) => ({ kind: x.item.kind, quantity: x.n })),
+			...(pickup ? { pickup } : {}),
+			...(est !== null ? { estimatedTotal: afterPromo(est, draft.promo) } : {}),
+		};
+	};
+	const tripKey = stepNo === 3 && !done ? JSON.stringify(leadTrip()) : '';
+	useEffect(() => {
+		if (!tripKey || tripKey === 'null' || tripKey === leadTripKey.current) return;
+		const body = leadTrip();
+		if (!body) return;
+		leadTripKey.current = tripKey;
+		leadContactKey.current = '';
+		void createLead(brand.id, { ...body, step: 2 }).then((t) => { if (t) leadToken.current = t; });
+	}, [tripKey]); // eslint-disable-line react-hooks/exhaustive-deps
+	const e164 = toE164(draft.phoneCountry, draft.phone);
+	const contact: LeadBody = stepNo === 3 && !done ? {
+		...(!allErrors.fullName && draft.fullName.trim() ? { fullName: draft.fullName.trim().slice(0, 100) } : {}),
+		...(!allErrors.email && draft.email.trim() ? { email: draft.email.trim() } : {}),
+		...(!allErrors.phone && e164 ? { phone: { country: draft.phoneCountry, e164 } } : {}),
+		...(draft.language ? { language: draft.language } : {}),
+	} : {};
+	const contactKey = contact.fullName || contact.email || contact.phone ? JSON.stringify(contact) : '';
+	useEffect(() => {
+		if (!contactKey || contactKey === leadContactKey.current) return;
+		const t = setTimeout(() => {
+			const token = leadToken.current;
+			if (!token) return;
+			leadContactKey.current = contactKey;
+			const trip = leadTrip();
+			void updateLead(token, { ...contact, ...(trip?.estimatedTotal !== undefined ? { estimatedTotal: trip.estimatedTotal } : {}), step: 3 }).then((ok) => {
+				if (ok === false) { leadToken.current = null; leadTripKey.current = ''; leadContactKey.current = ''; } // gone: a new one next time
+			});
+		}, 1000);
+		return () => clearTimeout(t);
+	}, [contactKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
 	const send = async (fromWallet = false): Promise<boolean> => {
 		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
 		// a second button in the same moment can't get through before React shows the button as locked.
@@ -391,7 +444,7 @@ export default function BookingApp() {
 				const msg = payRef.current ? await payRef.current.check() : T.cardNotReady;
 				if (msg) { setCardError(msg); document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
 			}
-			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null, ...(pay && hold.token ? { holdToken: hold.token } : {}) };
+			const req = { ...buildRequest(draft, product, brand.id, arrival.current.channel, { website: honeypot, startedAt: started.toISOString() }, arrival.current.productName, day), payment: pay ? pay.choice : null, ...(pay && hold.token ? { holdToken: hold.token } : {}), ...(leadToken.current ? { leadToken: leadToken.current } : {}) };
 			// One Idempotency-Key per booking attempt: the same while the request is the same, a new one when it changes.
 			const sig = JSON.stringify(req);
 			if (attemptKey.current?.sig !== sig) attemptKey.current = { sig, key: newKey() };

@@ -6,8 +6,8 @@
 // shapes only touches that file. Errors: { error, message, ...extra }.
 import { T } from '../config/copy';
 import { mapAvailability, mapBrand, mapFormResponse, mapSendErrorFields } from './api-shapes';
-import { mockCancelPayment, mockCheckPromo, mockCreateHold, mockGetAvailability, mockGetForm, mockGetHold, mockPaymentStatus, mockReleaseHold, mockSendRequest } from './mock-data';
-import type { BookingRequest, BookingResult, Brand, Checkout, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentState, Promo, PromoCheck, PromoError, SendError } from './types';
+import { mockCancelPayment, mockCheckPromo, mockLead, mockCreateHold, mockGetAvailability, mockGetForm, mockGetHold, mockPaymentStatus, mockReleaseHold, mockSendRequest } from './mock-data';
+import type { BookingRequest, BookingResult, Brand, Checkout, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentState, Promo, PromoCheck, PromoError, SendError, LeadBody } from './types';
 
 /**
  * The real back office by default. Local dev can use the mock with PUBLIC_USE_MOCK=true
@@ -225,4 +225,37 @@ export async function checkPromo(brandId: string, body: PromoCheck): Promise<{ o
 	if (res.status === 429) return { ok: false, error: { reason: 'too_many', code: body.code } };
 	if (res.status === 409 || res.status === 400 || res.status === 404) return { ok: false, error: promoError(b, body.code, body.email) };
 	return { ok: false, error: { reason: 'failed', code: body.code } };
+}
+
+// ---------------------------------------------------------------- batch 21: unfinished bookings (leads)
+// Silent: never throws, never blocks the booking. A 429 (60 / IP / 10 min) stops sending for 10 minutes.
+let leadsPausedUntil = 0;
+const leadsPaused = () => Date.now() < leadsPausedUntil;
+
+/** POST /api/public/leads?brand=… → the lead's token (the same visitor + product + date gets the same token back), or
+ *  null on any failure. */
+export async function createLead(brandId: string, body: LeadBody): Promise<string | null> {
+	if (USE_MOCK) return mockLead('POST', null, body);
+	if (leadsPaused()) return null;
+	try {
+		const res = await call(`/api/public/leads?brand=${encodeURIComponent(brandId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		if (res.status === 429) { leadsPausedUntil = Date.now() + 10 * 60_000; return null; }
+		const b = await body0(res);
+		return res.ok && typeof b?.token === 'string' ? b.token : null;
+	} catch {
+		return null;
+	}
+}
+/** PUT /api/public/leads/{token} (partial). true = saved; false = gone (404: make a new one); null = any other failure. */
+export async function updateLead(token: string, body: LeadBody): Promise<boolean | null> {
+	if (USE_MOCK) return mockLead('PUT', token, body).then(() => true);
+	if (leadsPaused()) return null;
+	try {
+		const res = await call(`/api/public/leads/${encodeURIComponent(token)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		if (res.status === 429) { leadsPausedUntil = Date.now() + 10 * 60_000; return null; }
+		if (res.status === 404) return false;
+		return res.ok ? true : null;
+	} catch {
+		return null;
+	}
 }

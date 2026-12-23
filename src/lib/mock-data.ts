@@ -23,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -197,7 +197,7 @@ const mockKeys = new Map<string, BookingResult>();
 let mockSends = 0;
 export async function mockSendRequest(req: BookingRequest, key: string): Promise<BookingResult> {
 	mockSends++;
-	if (isDev) console.info('[mock] POST /api/public/requests #' + mockSends + ' Idempotency-Key ' + key);
+	if (isDev) console.info('[mock] POST /api/public/requests #' + mockSends + ' Idempotency-Key ' + key + (req.leadToken ? ' leadToken ' + req.leadToken : ''));
 	// For checks: the keys sent, in order (window.__mockKeys).
 	if (typeof window !== 'undefined') ((window as unknown as { __mockKeys?: string[] }).__mockKeys ??= []).push(key);
 	await wait(1400);
@@ -311,4 +311,14 @@ export async function mockCheckPromo(b: PromoCheck): Promise<{ ok: true; promo: 
 	if (code === 'TENOFF') return { ok: true, promo: { code, type: 'fixed', value: 10, discount: Math.min(10, b.total), forTotal: b.total } };
 	if (['SUMMER10', 'BIG20', 'WELCOME10'].includes(code)) return { ok: true, promo: { code, type: 'percent', value: 10, discount: Math.round(b.total * 10 + 1e-6) / 100, forTotal: b.total } };
 	return fail('unknown');
+}
+
+/** Batch 21 (dev mock): the leads, logged to the console and kept on window.__mockLeads (for checks). */
+export async function mockLead(method: 'POST' | 'PUT', token: string | null, body: LeadBody): Promise<string | null> {
+	await wait(150);
+	const w = typeof window !== 'undefined' ? (window as unknown as { __mockLeads?: { method: string; token: string; body: LeadBody }[] }) : null;
+	const t = token ?? `lead_${(body.productId ?? '').slice(-4)}_${body.date ?? ''}`; // the same product + date = the same lead
+	w && (w.__mockLeads ??= []).push({ method, token: t, body });
+	if (isDev) console.info(`[mock] ${method} /api/public/leads${token ? '/' + token : ''}`, body);
+	return t;
 }
