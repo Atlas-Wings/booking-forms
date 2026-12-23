@@ -1,7 +1,7 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
@@ -599,7 +599,7 @@ export function FormColumn(props: ColumnProps) {
 								<div className={`note-f${draft.noteOn ? ' on' : ''}${errors.note ? ' err' : ''}`} data-field="note">
 									<label className="note-c">
 										<input type="checkbox" className="sr-only" checked={!!draft.noteOn} disabled={dis} onChange={(e) => up({ noteOn: e.target.checked })} aria-controls="f-note-w" />
-										<span className={`cb${draft.noteOn ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+										<span className={`cb${draft.noteOn ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 12 12" width="11" height="11" className="ic" style={{ '--ic': 11 } as CSSProperties}><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
 										<b>{T.noteAdd}</b>
 										<small className="note-d" title={T.noteHint}>· {T.noteHint}</small>
 									</label>

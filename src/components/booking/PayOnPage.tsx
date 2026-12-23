@@ -5,7 +5,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { Stripe, StripeElements, StripeExpressCheckoutElement, StripePaymentElement } from '@stripe/stripe-js';
 import { T } from '../../config/copy';
-import { APPEARANCE, getStripe } from '../../lib/stripe';
+import { getStripe } from '../../lib/stripe';
+import { stripeLook } from '../../lib/appearance';
 import type { PayChoice } from '../../lib/types';
 import { moneyFmt, type PayInfo } from './Form';
 import { Ic } from './Icon';
@@ -120,7 +121,7 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 			if (!live) return;
 			if (!s || !box.current) { setState('fail'); return; }
 			stripe.current = s;
-			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: APPEARANCE });
+			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook() });
 			// Owner, 22 Dec: only the card number, expiry and security code (plus Apple Pay / Google Pay when the device has
 			// them). No Link ("Secure, fast checkout with Link", "Save my information": email, mobile, name): the form
 			// already has those. Name, email, phone and the country (from the phone field) are sent at confirm.
@@ -258,7 +259,7 @@ function StripeWallet({ kind, stripeKey, wallet, amount, currency, onAvail }: { 
 			if (!live) return;
 			if (!s || !box.current) { onAvail(false); return; }
 			stripe.current = s;
-			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: APPEARANCE });
+			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook() });
 			const apple = kind === 'apay';
 			const ece = e.create('expressCheckout', {
 				paymentMethods: { googlePay: apple ? 'never' : 'always', applePay: apple ? 'always' : 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },

@@ -10,6 +10,7 @@ import { onPagePay } from '../../lib/stripe';
 import type { HoldBody } from '../../lib/types';
 import { HoldBar } from './HoldBar';
 import { useHold } from './useHold';
+import { applyLook, DEFAULT_LOOK, devLook } from '../../lib/appearance';
 import { minor, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
@@ -134,6 +135,8 @@ export default function BookingApp() {
 		if (r.status === 'noProduct') { setStateBrand(r.brand); setLoad('noProduct'); return; }
 		if (r.status !== 'ok') { setLoad(r.status); return; }
 		const c = r.config;
+		// Batch 16c: the brand's look (accent, size, font) on the page, and kept for the next visit (no flash).
+		applyLook({ ...(c.settings.look ?? DEFAULT_LOOK), ...devLook() }, arrival.current.brand ?? null);
 		setCfg(c);
 		setMonths({});
 		const d = mockScenario() === 'filled' ? sampleDraft(c.settings, c.product) : fitDraft(loadDraft(c.product.id) ?? emptyDraft(c.settings, c.product), c.settings, c.product);

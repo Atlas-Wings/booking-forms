@@ -1,0 +1,109 @@
+// Batch 16c (owner): the form's look comes from Form settings → appearance {accent "#RRGGBB", size 90 | 100 | 110,
+// font}. Defaults = the form as it was (teal, 90 %, Plus Jakarta Sans).
+// - size: real sizes, not zoom. The CSS gives every size as calc(N * var(--u)), N = its size at 90 %, and
+//   --u = 1px × (--s / .9); so 100 % and 110 % are true layouts. Hairlines and breakpoints don't scale.
+// - accent: --accent; every brand colour is mixed from it in the CSS (color-mix). Red, the hold red and the
+//   WhatsApp green stay fixed.
+// - font: the six families are self-hosted (@fontsource, no Google request); a browser downloads only the one used.
+// Before the first paint, Layout.astro's inline script puts back the last look this browser saw for the brand
+// (localStorage), so a returning visitor sees no flash of the default teal or font.
+import type { Appearance as StripeAppearance } from '@stripe/stripe-js';
+
+export type FontKey = 'jakarta' | 'inter' | 'dm-sans' | 'manrope' | 'poppins' | 'outfit';
+export type SizeKey = 90 | 100 | 110;
+export interface Look { accent: string; size: SizeKey; font: FontKey }
+
+export const DEFAULT_LOOK: Look = { accent: '#008768', size: 90, font: 'jakarta' };
+/** The CSS family of each font (the @fontsource names). */
+export const FONTS: Record<FontKey, string> = {
+	jakarta: "'Plus Jakarta Sans Variable'",
+	inter: "'Inter Variable'",
+	'dm-sans': "'DM Sans Variable'",
+	manrope: "'Manrope Variable'",
+	poppins: "'Poppins'",
+	outfit: "'Outfit Variable'",
+};
+/** localStorage key (per brand) of the last look; Layout.astro's inline script reads the same key. */
+export const LOOK_KEY = 'aw-look:';
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const isFont = (f: unknown): f is FontKey => typeof f === 'string' && f in FONTS;
+const isSize = (n: unknown): n is SizeKey => n === 90 || n === 100 || n === 110;
+
+/** The server's appearance (or anything): each part checked, a bad or missing part = its default. */
+export function parseLook(raw: unknown): Look {
+	const a = (raw ?? {}) as { accent?: unknown; size?: unknown; font?: unknown };
+	const size = typeof a.size === 'string' ? Number(a.size) : a.size;
+	return {
+		accent: typeof a.accent === 'string' && HEX.test(a.accent) ? a.accent.toLowerCase() : DEFAULT_LOOK.accent,
+		size: isSize(size) ? size : DEFAULT_LOOK.size,
+		font: isFont(a.font) ? a.font : DEFAULT_LOOK.font,
+	};
+}
+
+/** Dev only: ?mock_accent=%23c2410c&mock_size=110&mock_font=poppins (each one alone works too). */
+export function devLook(): Partial<Look> {
+	if (!import.meta.env.DEV || typeof location === 'undefined') return {};
+	const q = new URLSearchParams(location.search);
+	const p = parseLook({ accent: q.get('mock_accent'), size: q.get('mock_size'), font: q.get('mock_font') });
+	return { ...(q.get('mock_accent') && HEX.test(q.get('mock_accent')!) ? { accent: p.accent } : {}), ...(q.has('mock_size') && isSize(Number(q.get('mock_size'))) ? { size: p.size } : {}), ...(isFont(q.get('mock_font')) ? { font: p.font } : {}) };
+}
+
+/** Puts the look on <html> (--accent, --s, --font) and keeps it for the next visit of this brand. */
+export function applyLook(look: Look, brandKey?: string | null): void {
+	if (typeof document === 'undefined') return;
+	const r = document.documentElement.style;
+	r.setProperty('--accent', look.accent);
+	r.setProperty('--s', String(look.size / 100));
+	r.setProperty('--font', FONTS[look.font]);
+	// The brand's own key, and "_" = the last look seen (a link without aw_brand).
+	try { const v = JSON.stringify(look); if (brandKey) localStorage.setItem(LOOK_KEY + brandKey, v); localStorage.setItem(LOOK_KEY + '_', v); } catch { /* storage blocked */ }
+}
+
+/** The look on <html> now (the Stripe fields can't read our CSS: they get it as values). */
+export function currentLook(): Look {
+	if (typeof document === 'undefined') return DEFAULT_LOOK;
+	const cs = getComputedStyle(document.documentElement);
+	const s = Number(cs.getPropertyValue('--s').trim());
+	const font = (Object.keys(FONTS) as FontKey[]).find((k) => FONTS[k] === cs.getPropertyValue('--font').trim().replace(/"/g, "'"));
+	return parseLook({ accent: cs.getPropertyValue('--accent').trim(), size: Number.isFinite(s) ? Math.round(s * 100) : 90, font });
+}
+
+const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
+
+/** Stripe's Payment Element styled like the form's own fields (booking.css .in): the sizes at 90 % × the size, the
+ *  accent, the font (its name only: the iframe can't use our self-hosted file without CORS, so system-ui is the
+ *  fallback there). */
+export function stripeLook(look: Look = currentLook()): StripeAppearance {
+	const k = look.size / 90;
+	const px = (n: number) => `${Math.round(n * k * 10) / 10}px`;
+	const ring = `0 0 0 ${px(2.5)} ${rgba(look.accent, 0.35)}`;
+	return {
+		theme: 'stripe',
+		variables: {
+			fontFamily: `${FONTS[look.font].replace(' Variable', '')}, system-ui, sans-serif`,
+			fontSizeBase: px(14.5),
+			colorPrimary: look.accent,
+			colorText: '#1d1d1f',
+			colorTextSecondary: '#6b6b73',
+			colorTextPlaceholder: '#a1a1aa',
+			colorDanger: '#c62828',
+			colorBackground: '#ffffff',
+			borderRadius: px(7),
+			spacingUnit: px(4),
+			gridRowSpacing: px(12.5),
+			gridColumnSpacing: px(12.5),
+			focusBoxShadow: ring,
+			focusOutline: 'none',
+		},
+		rules: {
+			'.Input': { border: '1px solid #d9d9de', boxShadow: 'none', padding: `${px(14)} ${px(12.5)}`, lineHeight: px(20.5) }, // as high as .in
+			'.Input:focus': { border: `1px solid ${look.accent}`, boxShadow: ring },
+			'.Input--invalid': { border: '1px solid #c62828', boxShadow: 'none' },
+			'.Label': { fontSize: px(12.5), fontWeight: '600', color: '#1d1d1f', marginBottom: px(5.5) },
+			'.Error': { fontSize: px(11.5) },
+			'.Tab': { border: '1px solid #e4e4e7', boxShadow: 'none' },
+			'.Tab--selected': { borderColor: look.accent, boxShadow: `0 0 0 1px ${look.accent}` },
+		},
+	};
+}

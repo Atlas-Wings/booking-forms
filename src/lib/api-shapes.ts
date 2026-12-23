@@ -1,6 +1,7 @@
 // The public API's shapes, and the mappers between them and the form's own types (src/lib/types.ts).
 // Contract: design/bookings/public-api-contract.md. The mappers are lenient: a missing field falls back
 // to a safe default, so a small change on the server does not break the page.
+import { parseLook } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
 import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule } from './types';
@@ -16,6 +17,8 @@ export interface ServerForm {
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
 		payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
+		/** Batch 16c: {accent "#RRGGBB", size 90|100|110, font}. */
+		appearance?: { accent?: string; size?: number; font?: string } | null;
 	};
 	/** Batch 11: the contract calls it `settings.payment`; read from either place. */
 	settings?: { payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null };
@@ -263,6 +266,7 @@ function mapSettings(s: ServerForm['formSettings']): FormSettings {
 		languages: langs.length ? langs : D.languages,
 		allowPasteConfirmEmail: typeof c?.allowPasteConfirmEmail === 'boolean' ? c.allowPasteConfirmEmail : D.allowPasteConfirmEmail,
 		helpWhatsapp: str(s?.help?.whatsappNumber).replace(/\D/g, '') || null,
+		look: parseLook(s?.appearance),
 	};
 }
 

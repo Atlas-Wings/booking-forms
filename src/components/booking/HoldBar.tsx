@@ -3,7 +3,7 @@
 // "⏱ Holding your spot for 14:57 minutes ⓘ". The (i) opens "How the hold works" (a small dark popover like the back
 // office's calendar legend). States: making the hold, the countdown (red under 2 minutes), "New hold started" (after a
 // change), "Your time ran out" (Hold again), not enough spots / full, too many holds, a failed hold (Try again).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { T } from '../../config/copy';
 import { Ic, type IconName } from './Icon';
 import { mmss, type HoldState } from './useHold';
@@ -72,7 +72,7 @@ function HoldInfo({ minutes, up }: { minutes: number; up: boolean }) {
 		<span className="hold-info" ref={box} onPointerEnter={(e) => mouse(e) && later(true, 120)} onPointerLeave={(e) => mouse(e) && later(false, 150)}>
 			<button type="button" className="hold-btn" aria-label={T.holdHowT} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
 				{/* Owner, 22 Dec: an "i" (Iconsax's InfoCircle draws a "!"). */}
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+				<svg width="16" height="16" className="ic" style={{ '--ic': 16 } as CSSProperties} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
 					<circle cx="12" cy="12" r="9.25" /><path d="M12 11v5.5" strokeWidth="1.9" /><circle cx="12" cy="7.9" r=".6" fill="currentColor" strokeWidth="1.2" />
 				</svg>
 			</button>

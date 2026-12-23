@@ -1,4 +1,5 @@
 // Shapes of the back-office public API (booking form v2 SPEC §5). Keep in sync with backoffice-backend.
+import type { Look } from './appearance';
 
 /** Configuration › Brands */
 export interface Brand {
@@ -176,6 +177,8 @@ export interface FormSettings {
 	/** Batch 16: holdMinutes = the spot hold on the last step (5..60, default 15); on the booking form it is the time
 	 *  to pay (timeToPayMinutes stays for the transfer form). */
 	payment?: { available: boolean; timeToPayMinutes: number; holdMinutes?: number; publishableKey?: string | null; mode?: 'test' | 'live' | null } | null;
+	/** Batch 16c: appearance {accent, size, font} (lib/appearance.ts); left out = today's look. */
+	look?: Look;
 }
 
 /** GET /api/public/form?product=…&brand=… */

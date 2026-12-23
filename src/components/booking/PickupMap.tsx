@@ -6,8 +6,11 @@ import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { HAS_GOOGLE, loadGoogle } from '../../lib/maps';
 import type { PickupRule } from '../../lib/types';
+import { currentLook } from '../../lib/appearance';
 
-const BRAND = '#008768', INK = '#1d1d1f';
+const INK = '#1d1d1f';
+// Batch 16c: the pin in the form's accent (Form settings → appearance).
+const brand = () => currentLook().accent;
 const loadLeaflet = (): Promise<any> => import('leaflet').then((m: any) => m.default ?? m);
 
 type Pt = { lat: number; lng: number } | null;
@@ -31,9 +34,9 @@ export function PickupMap({ rule, point, onPick, label }: { rule: PickupRule; po
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
 				const map = new g.maps.Map(el.current, { center: c, zoom: 11, disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
-				[...rule.rings].reverse().forEach((r, i) => new g.maps.Circle({ map, center: c, radius: r.radiusKm * 1000, strokeColor: BRAND, strokeOpacity: 0.5, strokeWeight: 1, fillColor: BRAND, fillOpacity: 0.05 + i * 0.03, clickable: false }));
+				[...rule.rings].reverse().forEach((r, i) => new g.maps.Circle({ map, center: c, radius: r.radiusKm * 1000, strokeColor: brand(), strokeOpacity: 0.5, strokeWeight: 1, fillColor: brand(), fillOpacity: 0.05 + i * 0.03, clickable: false }));
 				new g.maps.Marker({ map, position: c, clickable: false, icon: { path: g.maps.SymbolPath.CIRCLE, scale: 5, fillColor: INK, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
-				const pin = new g.maps.Marker({ map, draggable: true, visible: false, icon: { path: g.maps.SymbolPath.CIRCLE, scale: 9, fillColor: BRAND, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
+				const pin = new g.maps.Marker({ map, draggable: true, visible: false, icon: { path: g.maps.SymbolPath.CIRCLE, scale: 9, fillColor: brand(), fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
 				const bounds = new g.maps.Circle({ center: c, radius: maxKm * 1000 }).getBounds();
 				map.fitBounds(bounds, 8);
 				map.addListener('click', (e: any) => onPickRef.current(e.latLng.lat(), e.latLng.lng()));
@@ -46,7 +49,7 @@ export function PickupMap({ rule, point, onPick, label }: { rule: PickupRule; po
 				if (gone || !el.current) return;
 				const map = L.map(el.current, { scrollWheelZoom: false }).setView([c.lat, c.lng], 11);
 				L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-				[...rule.rings].reverse().forEach((r, i) => L.circle([c.lat, c.lng], { radius: r.radiusKm * 1000, color: BRAND, weight: 1, opacity: 0.55, fillColor: BRAND, fillOpacity: 0.05 + i * 0.03, interactive: false }).addTo(map));
+				[...rule.rings].reverse().forEach((r, i) => L.circle([c.lat, c.lng], { radius: r.radiusKm * 1000, color: brand(), weight: 1, opacity: 0.55, fillColor: brand(), fillOpacity: 0.05 + i * 0.03, interactive: false }).addTo(map));
 				L.circleMarker([c.lat, c.lng], { radius: 5, color: '#fff', weight: 2, fillColor: INK, fillOpacity: 1, interactive: false }).addTo(map);
 				const icon = L.divIcon({ className: 'aw-pin', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 13] });
 				const pin = L.marker([c.lat, c.lng], { icon, draggable: true, keyboard: false });
