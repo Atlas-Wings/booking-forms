@@ -26,7 +26,7 @@ type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
 /** Our own text for a server field error that comes without a message. */
 const FIELD_MSG: Record<FieldKey, string> = {
 	date: T.errDate, option: T.errOption, time: T.errTime, tickets: T.errTickets, fullName: T.errName, phone: T.errPhone, email: T.errEmail, email2: T.errEmail2,
-	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff,
+	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff, note: T.errNoteLong,
 };
 
 // Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size). Owner, 22 Dec: no
@@ -294,6 +294,8 @@ export default function BookingApp() {
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
 	holdTokenRef.current = hold.token;
+	// The hold line (owner, 22 Dec): under the receipt (desktop), above the Pay bar and in the "View details" sheet (phone).
+	const holdLine = (up: boolean, className = '') => stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className={className} up={up} />;
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
 	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
 	// Google Pay: its sheet opens only when the form is right and the spot is held; its approval runs send().
@@ -547,7 +549,6 @@ export default function BookingApp() {
 					<main className="wrap">
 						<div className="col">
 							{stepNo === 1 && <ProductHeader product={p} loading={loading} />}
-							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="phone-only hold-ph" />}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={onSend} helpWa={settings?.helpWhatsapp ?? null}
@@ -555,13 +556,13 @@ export default function BookingApp() {
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallet } : null} />
 						</div>
 						<div className="side">
-							{stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className="desk-only" />}
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2} />
+							{holdLine(false, 'desk-only')}
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

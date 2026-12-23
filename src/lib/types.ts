@@ -247,6 +247,8 @@ export interface BookingRequest {
 	guide?: boolean;
 	/** Batch 16: the spot hold this booking turns into (POST /api/public/holds). */
 	holdToken?: string;
+	/** Owner, 22 Dec: the client's note ("Add a note"), trimmed, max 500; left out when empty or not ticked. */
+	note?: string;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
 	dropoff?: PickupChoice;
 }

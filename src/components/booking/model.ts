@@ -33,10 +33,10 @@ export interface Draft {
 	people: number;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language';
+export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2', 'note'];
 
 /** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
  *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
@@ -437,6 +437,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		...(guideOf(d, product) ? { guide: true } : {}),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
+		// The note only when "Add a note" is ticked and it has text (the server trims; blank = none).
+		...(d.noteOn && d.note?.trim() ? { note: d.note.trim().slice(0, 500) } : {}),
 	};
 }
 

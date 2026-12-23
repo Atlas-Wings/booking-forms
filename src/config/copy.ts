@@ -67,6 +67,7 @@ export const EN = {
 	noCountry: 'No country found.',
 	email: 'Email address',
 	emailPh: 'name@example.com',
+	email2Ph: 'Type your email again',
 	email2: 'Confirm email address',
 	emailsMatch: 'The two emails match.',
 	language: 'Language',
@@ -104,6 +105,7 @@ export const EN = {
 	errDateFar: 'This date is too far ahead. Choose an earlier date.',
 	errTimeStep: 'Choose a time from the list.',
 	errNameLong: 'Your full name is too long.',
+	errNoteLong: 'Your note is too long. Keep it under 500 characters.',
 	errLanguage: 'Choose one of the languages in the list.',
 	errName: 'Enter your full name.',
 	errPhone: 'Enter a valid phone number.',
@@ -326,6 +328,7 @@ export const EN = {
 	email2TypeAgain: 'Please type it again',
 	/** Owner, 22 Dec: an optional note at the end of the details. */
 	noteAdd: 'Add a note',
+	noteHint: 'Hotel name, food needs, anything else',
 	noteLabel: 'Anything we should know?',
 	notePh: 'Allergies, a hotel name, a late arrival…',
 	noteCount: (n: number, max: number) => `${n} / ${max}`,

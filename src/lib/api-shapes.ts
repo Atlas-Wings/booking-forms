@@ -325,6 +325,7 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	// byVehicle / bySeat: the chosen vehicle card (shown under the seats and vehicles, like tickets).
 	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
+	note: { field: 'note', text: { too_long: T.errNoteLong } },
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },

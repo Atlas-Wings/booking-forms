@@ -584,24 +584,26 @@ export function FormColumn(props: ColumnProps) {
 								</Field>
 								<Field id="f-email2" label={T.email2} name="email2" note={T.email2Note} err={errors.email2}>
 									<TextInput id="f-email2" type="email" inputMode="email" value={draft.email2} onChange={(v) => { up({ email2: v }); setTypeAgain(false); }} onBlur={() => touch('email2')}
-										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste onBlocked={blockedPaste}
+										err={!!errors.email2} autoComplete="off" maxLength={120} noPaste onBlocked={blockedPaste} placeholder={T.email2Ph}
 										describedBy={errors.email2 ? 'f-email2-err' : 'f-email2-note'}
 										right={emailsMatch ? <span className="ok" title={T.emailsMatch}><Ic n="TickCircle" v="Bold" size={16} /><span className="sr-only">{T.emailsMatch}</span></span> : undefined} />
 									{typeAgain && !errors.email2 && <span className="type-again" role="status"><Ic n="Edit2" size={11.5} />{T.email2TypeAgain}</span>}
 								</Field>
 							</div>
 							{BOOKING_CONFIG.noteBox && (
-								<div className={`note-f${draft.noteOn ? ' on' : ''}`}>
+								<div className={`note-f${draft.noteOn ? ' on' : ''}${errors.note ? ' err' : ''}`} data-field="note">
 									<label className="note-c">
 										<input type="checkbox" className="sr-only" checked={!!draft.noteOn} disabled={dis} onChange={(e) => up({ noteOn: e.target.checked })} aria-controls="f-note-w" />
 										<span className={`cb${draft.noteOn ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
 										<b>{T.noteAdd}</b>
+										<small className="note-d" title={T.noteHint}>· {T.noteHint}</small>
 									</label>
 									{draft.noteOn && (
 										<div className="note-w" id="f-note-w">
 											<label htmlFor="f-note" className="note-l">{T.noteLabel}</label>
 											<textarea id="f-note" rows={3} value={draft.note ?? ''} maxLength={BOOKING_CONFIG.noteMax} placeholder={T.notePh} disabled={dis}
-												onChange={(e) => up({ note: e.target.value.slice(0, BOOKING_CONFIG.noteMax) })} aria-describedby="f-note-n" />
+												onChange={(e) => up({ note: e.target.value.slice(0, BOOKING_CONFIG.noteMax) })} aria-invalid={!!errors.note || undefined} aria-describedby={errors.note ? 'f-note-err f-note-n' : 'f-note-n'} />
+											{errors.note && <span className="ferr" id="f-note-err" role="alert"><Ic n="Danger" size={11.5} />{errors.note}</span>}
 											<small id="f-note-n" className={`note-n${(draft.note ?? '').length >= BOOKING_CONFIG.noteMax ? ' max' : ''}`}>{T.noteCount((draft.note ?? '').length, BOOKING_CONFIG.noteMax)}</small>
 										</div>
 									)}
@@ -936,9 +938,11 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
+	/** Batch 16: the spot hold line (up = its popover opens upward). */
+	hold?: (up: boolean) => ReactNode;
 }) {
 	const [sheet, setSheet] = useState(false);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -952,6 +956,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 	return (
 		<>
 			<div className="pbar">
+				{hold?.(true)}
 				<span className="two">
 					<b className="num">{est !== null ? moneyFmt(product.currency)(est) : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
@@ -966,6 +971,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
 						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} />
+						{hold?.(false)}
 					</div>
 				</>
 			)}
