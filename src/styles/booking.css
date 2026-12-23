@@ -987,3 +987,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.opt-dots i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); border-radius: 99px; background: #d4d4da; transition: width .2s, background-color .2s; }
 	.opt-dots i.on { width: calc(16 * var(--u)); background: var(--brand); }
 }
+/* Owner, 23 Dec: on a computer the itinerary sits directly on the page under the receipt (no card box); the map
+   keeps its own rounded frame. */
+.it-card.desk-only { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.it-card.desk-only .it-map-box { border-radius: var(--r-card); }
