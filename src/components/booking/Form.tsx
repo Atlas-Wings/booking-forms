@@ -13,7 +13,7 @@ import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, cardFrom, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal } from './model';
-import { CalendarModal, CountrySelect, DateStrip, TimeChips, type DayLookup, type MonthState } from './Pickers';
+import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
@@ -99,7 +99,12 @@ export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: 
 const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string; pay?: PayInfo | null }) => (
 	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
 		{sending ? <><span className="spin" aria-hidden />{pay ? T.payOpening : T.sending}</>
-			: pay ? <>{!short && <Ic n="Lock1" size={16} />}{T.payBtn(moneyFmt(pay.currency)(pay.now))}</>
+			// Owner, 22 Dec: the text follows the pay choice ("Confirm Booking & Pay  Deposit €20"); the phone bar is narrow:
+			// "Pay deposit €20" / "Pay full price €34".
+			: pay ? (() => { const full = pay.now >= pay.full, m = moneyFmt(pay.currency)(pay.now);
+				return short ? <span className="pb-t">{T.payShortBtn(full, m)}</span>
+					: <><Ic n="Lock1" size={16} /><span className="pb-t pb-long">{T.payConfirm}{' '}<span className="pb-k">{full ? T.payFull : T.payDeposit} <b className="num">{m}</b></span></span>
+						<span className="pb-t pb-short">{T.payShortBtn(full, m)}</span></>; })()
 			: <>{!short && <Ic n="Send2" size={16} />}{short ? T.sendShort : T.send}</>}
 	</button>
 );
@@ -750,6 +755,20 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	);
 }
 
+/** Under the receipt's Pay button: "Free cancellation until …" and "Lower price on this day [price tag]" (owner, 22 Dec). */
+function Perks({ product, draft, day }: { product: Product; draft: Draft; day: DayAvailability | null }) {
+	const lead = draft.optionId ? dayLead(product, draft.optionId, day) : null;
+	const low = !!lead && lead.low && lead.price !== null;
+	const free = !!product.freeCancellationHours;
+	if (!free && !low) return null;
+	return (
+		<div className="perks">
+			<FreeLine product={product} draft={draft} />
+			{low && <span className="free lowday"><Ic n="Verify" v="Bold" size={14.5} />{T.dayDiscount}<PriceTag price={moneyFmt(product.currency)(lead!.price!)} low /></span>}
+		</div>
+	);
+}
+
 function FreeLine({ product, draft, short }: { product: Product; draft: Draft; short?: boolean }) {
 	const h = product.freeCancellationHours;
 	if (!h) return null;
@@ -829,7 +848,6 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="sum-when"><DateTile date={draft.date} /><WhenLines product={product} draft={draft} day={day} />
 						{edit && <button type="button" className="sum-edit" onClick={() => onEdit('when')} aria-label={T.editWhen}><Ic n="Edit2" size={12.5} />{T.edit}</button>}
 					</div>
-					<FreeLine product={product} draft={draft} />
 					{lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
@@ -841,6 +859,8 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
+					{/* Owner, 22 Dec: free cancellation and a lower day price under the Pay button (moved, not copied). */}
+					{!loading && <Perks product={product} draft={draft} day={day} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>
