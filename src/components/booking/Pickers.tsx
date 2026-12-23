@@ -53,7 +53,7 @@ export function PriceTag({ price, low, sm }: { price: string; low: boolean; sm?:
 }
 
 /** Owner, 23 Dec: the chosen day's price direction: ↑ dearer, ↓ cheaper than usual, nothing when normal. */
-const Dir = ({ x }: { x: DayInfo }) => (x.high ? <span className="dir" title={T.higherPrice}>↑<span className="sr-only"> {T.higherPrice}</span></span> : x.low ? <span className="dir" title={T.lowerPrice}>↓<span className="sr-only"> {T.lowerPrice}</span></span> : null);
+const Dir = ({ x }: { x: DayInfo }) => (x.high ? <span className="dir up" title={T.higherPrice}>↑<span className="sr-only"> {T.higherPrice}</span></span> : x.low ? <span className="dir down" title={T.lowerPrice}>↓<span className="sr-only"> {T.lowerPrice}</span></span> : null);
 
 /** The date strip: 7 days in a row (4 on phone, CSS) from the first bookable day, and a "More dates" tile. */
 export function DateStrip({ value, onChange, look, start, months, onMonth, money, disabled, onMore }: {
@@ -76,7 +76,7 @@ export function DateStrip({ value, onChange, look, start, months, onMonth, money
 						<small>{WD.format(d)}</small><b>{MO.format(d)} {d.getDate()}</b>
 						{/* Owner, 22 Dec: the chosen day shows its price as plain text, never a tag. */}
 						{/* Owner, 23 Dec: the chosen day: plain price, ↑ dearer / ↓ cheaper than usual (no tag). */}
-						{x.status === 'open' ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} /> : <span className="dp num">{x.price !== null ? <><Dir x={x} />{money(x.price)}</> : '—'}</span>)
+						{x.status === 'open' ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} /> : <span className="dp num">{x.price !== null ? <>{money(x.price)}<Dir x={x} /></> : '—'}</span>)
 							: <span className={`dp off${x.status === 'full' ? ' full' : ''}`}>{x.status === 'full' ? T.dayFull : x.status === null ? '…' : '—'}</span>}
 					</button>
 				);
@@ -149,7 +149,7 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 												aria-label={`${longDate(x.key)}${open && x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
 												className={`cmd ${x.status ?? 'wait'}${x.key === value ? ' on' : ''}${x.low ? ' low' : ''}${x.high ? ' high' : ''}`}>
 												<b className="num">{i + 1}</b>
-												{open ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} sm /> : <small className="num">{x.price !== null ? <><Dir x={x} />{money(x.price)}</> : ''}</small>) : x.status === 'full' ? <small className="full-p">{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
+												{open ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} sm /> : <small className="num">{x.price !== null ? <>{money(x.price)}<Dir x={x} /></> : ''}</small>) : x.status === 'full' ? <small className="full-p">{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
 											</button>
 										);
 									})}

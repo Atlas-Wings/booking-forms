@@ -915,3 +915,19 @@ html[data-corners=round] { --rk: 1.6; --r-btn: 999px; }
 html[data-bg=white] { --page: #ffffff; }
 html[data-bg=warm] { --page: #faf7f3; }
 html[data-bg=grey] { --page: #f3f4f6; }
+
+/* Owner, 23 Dec: optical centring. The tag's body (the part right of the point) and its price sit centred under the
+   date; the point sticks out on the left. So the price is centred in the body (left padding = point + the body's own
+   padding), and in a tile or a calendar cell the tag moves left by half the point. The "Lower price" tag in a
+   sentence keeps its place (only its price is centred in the body). */
+.ptag { padding: 0 calc(6.5 * var(--u)) 0 calc(13.5 * var(--u)); }
+.ptag.sm { padding: 0 calc(5 * var(--u)) 0 calc(10.5 * var(--u)); }
+.dchip .ptag { padding: 0 .45em 0 .98em; transform: translateX(-.265em); }
+.cmd .ptag.sm { transform: translateX(calc(-2.75 * var(--u))); }
+/* Owner, 23 Dec: the chosen day's ↑ / ↓ hangs to the right of the price; the number itself stays centred. */
+.dchip .dp, .cmd small.num { position: relative; }
+.dir { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: .25em;
+	display: grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; background: #fff;
+	font-size: .9em; line-height: 1; font-weight: 800; box-shadow: 0 0 0 1px oklch(0 0 0 / .06); }
+/* Owner, 23 Dec: ↑ red (dearer), ↓ green (cheaper), in a small white circle so the colour reads on the teal cell. */
+.dir.up { color: var(--bad); } .dir.down { color: var(--good); }
