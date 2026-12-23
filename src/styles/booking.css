@@ -775,10 +775,6 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 /* Owner, 22 Dec: "Confirm Booking & Pay  Deposit €20": one line, never wraps (cut with … if ever too narrow). */
 .btn-main .pb-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-main .pb-k { margin-left: 5px; font-weight: 600; opacity: .92; } .btn-main .pb-k b { font-weight: 700; }
-.sum .btn-main:has(.pb-k) { padding: 0 11px; font-size: 13.5px; gap: 6px; } .sum .btn-main .pb-k { margin-left: 2px; }
-/* The receipt is narrower under 1080px: its button takes the short text there ("Pay deposit €20"). */
-.btn-main .pb-short { display: none; }
-@media (max-width: 1080px) { .sum .btn-main .pb-long { display: none; } .sum .btn-main .pb-short { display: inline; } }
 .free .ptag { color: #fff; font-weight: 700; }
 /* Apple Pay's row mark and the dev-mock button. */
 .ap-mark { width: 18px; height: 18px; display: grid; place-items: center; flex: none; border-radius: 5px; background: #000; color: #fff; }
@@ -790,3 +786,7 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 .perks { align-items: flex-start; text-align: left; }
 .perks .free, .perks .free svg { justify-content: flex-start; color: var(--brand); }
 .perks .ptag.low { background: var(--brand); }
+/* Owner, 22 Dec: the long text only on the big button at the end of step 3; the receipt's button always has the
+   short one ("Pay deposit €20"), like the phone bar. */
+.btn-main .pb-short { display: none; }
+.sum .btn-main .pb-long { display: none; } .sum .btn-main .pb-short { display: inline; }
