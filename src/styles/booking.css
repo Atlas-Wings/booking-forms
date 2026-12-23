@@ -871,9 +871,8 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .pk-later .wa-i { flex: none; margin-top: calc(1 * var(--u)); color: #16a34a; }
 /* Owner, 23 Dec: the phone hero card's "Free cancellation" in the accent (the date part stays muted). */
 .ph-sumcard .free, .ph-sumcard .free svg { color: var(--brand); }
-/* Owner, 23 Dec: the chosen day: plain price (never a tag) with ↑ / ↓; white in the dialog. */
+/* Owner, 23 Dec: the chosen day: its plain price (never a tag, no arrow); white in the dialog. */
 .cmd.on.high small, .cmd.on.low small { color: #fff; background: none; padding: 0; font-weight: 600; }
-.dir { margin-right: calc(1.5 * var(--u)); font-weight: 700; }
 /* Owner, 23 Dec: "Full" reads differently from "Higher price" by shape: a grey outlined pill (no price). */
 .cmd.full small.full-p, .dchip .dp.off.full { color: var(--text); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; padding: 0 calc(5 * var(--u)); font-weight: 600; line-height: 1.35; }
 .calm-f .lg.full { width: calc(16 * var(--u)); height: calc(10 * var(--u)); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; box-shadow: none; clip-path: none; }
@@ -924,18 +923,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .ptag.sm { padding: 0 calc(5 * var(--u)) 0 calc(10.5 * var(--u)); }
 .dchip .ptag { padding: 0 .45em 0 .98em; transform: translateX(-.265em); }
 .cmd .ptag.sm { transform: translateX(calc(-2.75 * var(--u))); }
-/* Owner, 23 Dec: the chosen day's ↑ / ↓ hangs to the right of the price; the number itself stays centred. */
-.dchip .dp, .cmd small.num { position: relative; }
-.dir { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: .25em;
-	display: grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; background: #fff;
-	font-size: .9em; line-height: 1; font-weight: 800; box-shadow: 0 0 0 1px oklch(0 0 0 / .06); }
-/* Owner, 23 Dec: ↑ red (dearer), ↓ green (cheaper), in a small white circle so the colour reads on the teal cell. */
-.dir.up { color: var(--bad); } .dir.down { color: var(--good); }
 
-/* Owner, 23 Dec: the "Choose a date" dialog's chosen day shows only its plain price (no arrow). In the date tiles the
-   price and its arrow circle are centred together, as one group. */
-.dchip .dp:has(.dir) { display: inline-flex; align-items: center; justify-content: center; gap: .22em; }
-.dchip .dp .dir { position: static; transform: translateY(-.1em); margin: 0; }
 /* Owner, 23 Dec: the legend's tag swatches are drawn whole (an outlined mini tag with its hole, the clip-path used to
    cut the outline off on the point). Colours as the real tags: lower = green, higher = soft red with a red edge. */
 .calm-f .lg.low, .calm-f .lg.high { width: calc(16 * var(--u)); height: calc(11 * var(--u)); clip-path: none; border: 0; border-radius: 0; box-shadow: none; background: center / 100% 100% no-repeat; }
