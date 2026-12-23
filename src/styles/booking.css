@@ -790,3 +790,5 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
    short one ("Pay deposit €20"), like the phone bar. */
 .btn-main .pb-short { display: none; }
 .sum .btn-main .pb-long { display: none; } .sum .btn-main .pb-short { display: inline; }
+/* Owner, 22 Dec: the WhatsApp icon (the header's, same green) at the start of the phone note, inline, text height. */
+.lbl small .wa-i { display: inline-block; vertical-align: -1.5px; margin-right: 3.5px; color: #16a34a; }

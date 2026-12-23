@@ -576,7 +576,7 @@ export function FormColumn(props: ColumnProps) {
 									<TextInput id="f-name" value={draft.fullName} onChange={(v) => up({ fullName: v })} onBlur={() => touch('fullName')} placeholder={T.fullNamePh}
 										err={!!errors.fullName} autoComplete="name" maxLength={80} describedBy={errors.fullName ? 'f-name-err' : 'f-name-note'} />
 								</Field>
-								<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={T.phoneNote} className="has-drop">
+								<Field id="f-phone" label={T.phone} name="phone" err={errors.phone} note={<><Ic n="Whatsapp" size={12} className="wa-i" />{T.phoneNote}</>} noteTitle={T.phoneNote} className="has-drop">
 									<div className={`in pre${errors.phone ? ' err' : ''}`}>
 										<CountrySelect value={draft.phoneCountry} disabled={dis} startOpen={ui?.cc} onChange={(iso) => up({ phoneCountry: iso })} />
 										<input id="f-phone" type="tel" inputMode="tel" value={draft.phone} onChange={(e) => up({ phone: e.target.value })} onBlur={() => touch('phone')}

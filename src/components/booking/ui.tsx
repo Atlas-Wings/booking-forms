@@ -29,12 +29,12 @@ export function Flag({ iso }: { iso: string }) {
 
 /** A field (v3): the label in bold with a small hint under it, the control, then the error line.
  *  `name` marks it for "scroll to the first error". */
-export function Field({ id, label, children, note, err, soon, name, className = '' }: {
-	id?: string; label: ReactNode; children: ReactNode; note?: ReactNode; err?: string; soon?: boolean; name?: string; className?: string;
+export function Field({ id, label, children, note, noteTitle, err, soon, name, className = '' }: {
+	id?: string; label: ReactNode; children: ReactNode; note?: ReactNode; noteTitle?: string; err?: string; soon?: boolean; name?: string; className?: string;
 }) {
 	return (
 		<div className={`fl${err ? ' err' : ''}${soon ? ' soon-f' : ''} ${className}`} data-field={name}>
-			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined} title={typeof note === 'string' ? note : undefined}>{note}</small>}</span>
+			<span className="lbl"><label htmlFor={id}>{label}{soon && <Soon />}</label>{note && <small id={id ? `${id}-note` : undefined} title={noteTitle ?? (typeof note === 'string' ? note : undefined)}>{note}</small>}</span>
 			{children}
 			{err && <span className="ferr" id={id ? `${id}-err` : undefined} role="alert"><Ic n="Danger" size={11.5} />{err}</span>}
 		</div>
