@@ -387,6 +387,10 @@ export const EN = {
 	noDateTile: 'DATE',
 	viewDetails: 'View details',
 	whyT: (brand: string) => `Why book with ${brand}`,
+	// Owner, 23 Dec: the itinerary map on step 1 (in place of "Why book with …").
+	itineraryT: 'Itinerary',
+	itineraryMap: (option: string) => `Map of the ${option} itinerary`,
+	stopsN: (n: number) => `${n} stop${n === 1 ? '' : 's'}`,
 	whyTeamT: 'Licensed local team',
 	whyTeamS: 'Official tourist transport licence',
 	whyReplyT: 'Real people, quick answers',

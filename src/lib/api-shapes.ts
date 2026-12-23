@@ -4,7 +4,7 @@
 import { parseLook } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -44,7 +44,9 @@ export interface ServerForm {
 				people?: ServerPeople | null;
 				/** Batch 13: drop-off; only mode "radius" (center + rings, the pickup shape) is read. */
 				dropoff?: { mode?: string; note?: string | null; center?: { lat?: number; lng?: number; label?: string | null } | null;
-					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null }[];
+					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
+				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
+				itinerary?: unknown }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -125,6 +127,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		// The same rules and shape as a pickup by radius; the other drop-off modes have nothing to choose.
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people),
+		itinerary: mapItinerary(o.itinerary),
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
 	};
@@ -380,4 +383,41 @@ function mapSafety(raw: { kind?: string; name?: string | null; price?: number | 
 		out.push({ kind, name: str(x?.name, kind === 'booster' ? T.boosterSeat : T.childSeat).slice(0, 60), price, maxQuantity: max });
 	}
 	return out;
+}
+
+/** An encoded polyline (precision 5, Google's format) → [lat, lng] points. Bad input → []. */
+export function decodePolyline(enc: string): [number, number][] {
+	const pts: [number, number][] = [];
+	let i = 0, lat = 0, lng = 0;
+	const next = (): number | null => {
+		let shift = 0, result = 0, b: number;
+		do {
+			if (i >= enc.length) return null;
+			b = enc.charCodeAt(i++) - 63;
+			result |= (b & 0x1f) << shift;
+			shift += 5;
+		} while (b >= 0x20 && shift < 35);
+		return result & 1 ? ~(result >> 1) : result >> 1;
+	};
+	while (i < enc.length) {
+		const a = next(), b = next();
+		if (a === null || b === null) return [];
+		lat += a; lng += b;
+		pts.push([lat / 1e5, lng / 1e5]);
+	}
+	return pts.every(([y, x]) => Math.abs(y) <= 90 && Math.abs(x) <= 180) ? pts : [];
+}
+
+/** options[].itinerary {stops[{name, lat, lng, …}], route{geometry}} → the stops that have a place (in order) and the
+ *  road line. No stop with a place → null (no map). */
+function mapItinerary(raw: unknown): Itinerary | null {
+	const it = raw as { stops?: { name?: unknown; lat?: unknown; lng?: unknown }[]; route?: { geometry?: unknown } | null } | null;
+	if (!it || !Array.isArray(it.stops)) return null;
+	const stops = it.stops
+		.filter((x) => x && finite(x.lat) && finite(x.lng) && Math.abs(x.lat as number) <= 90 && Math.abs(x.lng as number) <= 180)
+		.slice(0, 30)
+		.map((x) => ({ name: str(x.name).slice(0, 80), lat: x.lat as number, lng: x.lng as number }));
+	if (!stops.length) return null;
+	const g = typeof it.route?.geometry === 'string' ? decodePolyline(it.route.geometry) : [];
+	return { stops, route: g.length >= 2 ? g : null };
 }

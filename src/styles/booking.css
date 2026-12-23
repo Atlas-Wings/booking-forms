@@ -941,3 +941,15 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .calm-f .lg.low, .calm-f .lg.high { width: calc(16 * var(--u)); height: calc(11 * var(--u)); clip-path: none; border: 0; border-radius: 0; box-shadow: none; background: center / 100% 100% no-repeat; }
 .calm-f .lg.low { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5Z' fill='%2315803d' stroke='%2315803d' stroke-width='1' stroke-linejoin='round'/%3E%3Ccircle cx='4.4' cy='5.5' r='1.1' fill='%23ffffff'/%3E%3C/svg%3E"); }
 .calm-f .lg.high { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5Z' fill='%23fdecec' stroke='%23e39494' stroke-width='1' stroke-linejoin='round'/%3E%3Ccircle cx='4.4' cy='5.5' r='1.1' fill='%23e39494'/%3E%3C/svg%3E"); }
+
+/* Owner, 23 Dec: the itinerary map on step 1 (in place of "Why book with …"): under the receipt on a computer, at the
+   end of step 1 on a phone. Same look as the pickup map; numbered pins in the accent. */
+.it-card { display: flex; flex-direction: column; gap: calc(9 * var(--u)); padding: calc(14.5 * var(--u)); border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; min-width: 0; }
+.side > .rshape + .it-card, .side > .hold + .it-card { margin-top: calc(14.5 * var(--u)); }
+.it-h { display: flex; flex-direction: column; gap: calc(2 * var(--u)); min-width: 0; }
+.it-h b { font-size: calc(13.5 * var(--u)); color: var(--ink); } .it-h small { font-size: calc(11 * var(--u)); color: var(--muted); }
+.it-map-box { position: relative; z-index: 0; height: calc(216 * var(--u)); border: 1px solid var(--line); border-radius: calc(var(--r-card) - calc(4 * var(--u) * var(--rk))); overflow: hidden; background: var(--line-2); }
+.it-map-el { position: absolute; inset: 0; }
+.aw-stop span { display: grid; place-items: center; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; background: var(--brand); color: #fff; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); font: 700 12px/1 var(--font), system-ui, sans-serif; }
+.it-map .leaflet-tooltip { font: 600 12px/1.3 var(--font), system-ui, sans-serif; color: var(--ink); }
+@media (max-width: 767px) { .it-card.phone-only { margin-top: calc(18 * var(--u)); } .it-map-box { height: calc(200 * var(--u)); } }

@@ -23,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody, Itinerary } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -59,6 +59,14 @@ const PICKUP_PLACES: PickupRule = {
 		{ id: 'pl_palm', name: 'Palmeraie, your hotel', lat: 31.6738, lng: -7.9663, price: 8 },
 	],
 };
+// Owner, 23 Dec: two options with different itineraries (the half-day option has none: no map). Straight lines in
+// the mock (the server sends a stored road route as an encoded polyline).
+const IT_GROUP: Itinerary = { route: null, stops: [
+	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Tahanaout market', lat: 31.3536, lng: -7.9516 },
+	{ name: 'Berber house, Aghbalou', lat: 31.3283, lng: -7.7487 }, { name: 'Setti Fatma waterfalls', lat: 31.2257, lng: -7.675 }] };
+const IT_PRIVATE: Itinerary = { route: null, stops: [
+	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Agafay viewpoint', lat: 31.4529, lng: -8.1676 },
+	{ name: 'Asni village', lat: 31.2465, lng: -7.98 }, { name: 'Imlil', lat: 31.1367, lng: -7.9196 }, { name: 'Lunch by the river, Ourika', lat: 31.3283, lng: -7.7487 }] };
 const PRODUCTS: Record<string, Product> = {
 	prd_rak_airport: {
 		id: 'prd_rak_airport', name: 'Private airport transfer — Marrakech Menara Airport (RAK) to your hotel or riad in the Medina',
@@ -94,10 +102,10 @@ const PRODUCTS: Record<string, Product> = {
 		id: 'prd_ourika', name: 'Ourika valley day trip — waterfalls, a Berber village and lunch by the river', category: { id: 'tours', name: 'Tours' }, subCategory: { id: 'day', name: 'Day trips' }, verified: true,
 		currency: 'EUR', priceFrom: 20,
 		options: [
-			{ id: 'opt_group', safety: [{ kind: 'child_seat', name: 'Child seat', price: 5, maxQuantity: 3 }, { kind: 'booster', name: 'Booster seat', price: 0, maxQuantity: 2 }], pickup: PICKUP_RINGS, dropoff: DROPOFF_RINGS, name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
+			{ id: 'opt_group', itinerary: IT_GROUP, safety: [{ kind: 'child_seat', name: 'Child seat', price: 5, maxQuantity: 3 }, { kind: 'booster', name: 'Booster seat', price: 0, maxQuantity: 2 }], pickup: PICKUP_RINGS, dropoff: DROPOFF_RINGS, name: 'Guided group tour + lunch', description: 'Small group, up to 15 people. Shared air-conditioned minivan.', durationMinutes: 480,
 				startTimes: ['08:00', '09:30'], prices: { adult: 20, child: 12, infant: 0 },
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch', 'Tips'] },
-			{ id: 'opt_private', safety: [{ kind: 'booster', name: 'Booster seat', price: 3, maxQuantity: 4 }, { kind: 'child_seat', name: 'Child seat', price: 6, maxQuantity: 2 }], pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
+			{ id: 'opt_private', itinerary: IT_PRIVATE, safety: [{ kind: 'booster', name: 'Booster seat', price: 3, maxQuantity: 4 }, { kind: 'child_seat', name: 'Child seat', price: 6, maxQuantity: 2 }], pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
 				startTimes: ['08:00', '09:00', '10:00'], prices: { adult: 45, child: 30, infant: 0 },
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,

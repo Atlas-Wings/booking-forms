@@ -21,7 +21,12 @@ export interface CategoryRef {
 /** Batch 19 (design/batch-19/safety-section-contract.md): a safety item of an option (active ones, in the owner's order). */
 export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; price: number; maxQuantity: number }
 
+/** Owner, 23 Dec: an option's itinerary (server options[].itinerary): the stops in order and the stored road route
+ *  (decoded polyline; null = straight lines between the stops). */
+export interface Itinerary { stops: { name: string; lat: number; lng: number }[]; route: [number, number][] | null }
 export interface ProductOption {
+	/** The itinerary map on step 1; null / left out = no stops with a place, no map. */
+	itinerary?: Itinerary | null;
 	/** Batch 19: booster / child seats for sale, in order (each kind once); none = []. */
 	safety?: SafetyItem[];
 	id: string;

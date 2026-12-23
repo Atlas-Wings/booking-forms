@@ -11,6 +11,7 @@ import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../l
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
+import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
@@ -811,7 +812,7 @@ export function FormColumn(props: ColumnProps) {
 					</div>
 				)}
 			</fieldset>
-			<Why brand={brand} product={product} settings={settings} helpWa={helpWa} className="phone-only" />
+			{stepNo === 1 && !loading && <ItineraryCard product={product} draft={draft} phone />}
 			{cal && !loading && (
 				<CalendarModal value={draft.date} look={look} win={win} months={months} onMonth={onMonth} money={money} onClose={() => setCal(false)}
 					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(leadLabel(product, draft.optionId), product.currency)} />
@@ -855,21 +856,6 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
-}
-
-export function Why({ brand, product, settings, helpWa, className = '' }: { brand: Brand; product: Product; settings: FormSettings; helpWa: string | null; className?: string }) {
-	const wa = helpWa ? `+${helpWa}` : null;
-	const L: [string, string, string][] = [
-		['Verify', T.whyTeamT, T.whyTeamS],
-		['Messages3', T.whyReplyT, T.whyReplyS(wa)],
-		['Star1', T.whyGroupT, T.whyGroupS(maxSeats(product, settings))],
-	];
-	return (
-		<div className={`why ${className}`}>
-			<b className="why-h">{T.whyT(brand.name)}</b>
-			{L.map(([ic, t, s]) => <span key={t} className="why-r"><span className="tr-i"><Ic n={ic} size={15.5} /></span><span className="two"><b>{t}</b><small>{s}</small></span></span>)}
-		</div>
-	);
 }
 
 /** The pickup line of the receipt: the chosen place or address, "pin on the map", or the product's pickup note. */
