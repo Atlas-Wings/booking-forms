@@ -633,7 +633,6 @@ export function FormColumn(props: ColumnProps) {
 						)}
 
 						<section className="sec-b end" id="s-send">
-							<TrustLines product={product} draft={draft} pay={!!pay} />
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
 							<SendButton sending={sending} disabled={loading || blocked} onSend={onSend} className="w big desk-only" pay={pay} />
@@ -655,18 +654,6 @@ export function FormColumn(props: ColumnProps) {
 					onPick={(v) => { up({ date: v }); touch('date'); setCal(false); }} note={T.calNote(leadLabel(product, draft.optionId), product.currency)} />
 			)}
 		</div>
-	);
-}
-
-/** Batch 12: Headout-style trust lines above the big button. */
-function TrustLines({ product, draft, pay }: { product: Product; draft: Draft; pay: boolean }) {
-	const until = freeUntil(draft, product);
-	return (
-		<ul className="trustl">
-			{until && <li><Ic n="ShieldTick" v="Bold" size={14.5} className="ok" />{T.freeUntil(until)}</li>}
-			{pay ? <li><Ic n="Lock1" size={14.5} />{T.trustSecure}</li> : <li><Ic n="Wallet2" size={14.5} />{T.trustPayLater}</li>}
-			<li><Ic n="Messages3" size={14.5} />{pay ? T.trustInstant : T.trustReply}</li>
-		</ul>
 	);
 }
 

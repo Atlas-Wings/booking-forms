@@ -415,10 +415,8 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .stepnav .btn-main { min-width: 234px; }
 .lnk.back { display: inline-flex; align-items: center; gap: 5.5px; margin-top: 12.5px; font-size: 12.5px; color: var(--muted); text-decoration: none; } .lnk.back:hover { color: var(--ink); }
 
-/* Batch 12: step 3 ends with the trust lines and one big button (owner, 22 Dec: no "Price details"). */
+/* Batch 12: step 3 ends with the terms and one big button (owner, 22 Dec: no "Price details", no trust row). */
 .tot s { margin-right: 7px; font-size: .7em; font-weight: 500; color: var(--muted); }
-.trustl { list-style: none; margin: 0 0 12.5px; padding: 0; display: flex; flex-wrap: wrap; gap: 7px 16px; font-size: 12px; color: var(--text); }
-.trustl li { display: inline-flex; align-items: center; gap: 5.5px; } .trustl svg { color: var(--muted); } .trustl .ok { color: var(--good); }
 .btn-main.big { height: 52px; font-size: 16px; }
 #s-send .btn-main.w { width: 100%; align-self: stretch; }
 .paym { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px 14.5px; margin: -7px 0 12.5px; }
@@ -788,3 +786,7 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 .gp-mock .ap { display: inline-flex; align-items: center; gap: 2px; }
 /* Owner, 22 Dec: every textarea has a counter ("0/500"): muted, amber near the limit (90 %), red at it. */
 .note-n.near { color: var(--warn); font-weight: 600; } .note-n.max { color: var(--bad); font-weight: 600; }
+/* Owner, 22 Dec: the lines under the receipt's Pay button: left (with the receipt's text), in the accent colour. */
+.perks { align-items: flex-start; text-align: left; }
+.perks .free, .perks .free svg { justify-content: flex-start; color: var(--brand); }
+.perks .ptag.low { background: var(--brand); }
