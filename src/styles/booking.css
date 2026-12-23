@@ -605,7 +605,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .pm-r + .pm-r { border-top: 1px solid var(--line); }
 .pm-t { display: flex; align-items: center; gap: 11px; padding: 14.5px 16px; cursor: pointer; } .pm-t b { font-size: 14.5px; font-weight: 600; color: var(--ink); } .pm-t > svg { color: var(--ink); flex: none; }
 .pm-b { padding: 0 16px 16px; }
-.pm-sec { display: flex; align-items: center; justify-content: center; gap: 5.5px; margin-top: 12.5px; font-size: 11.5px; color: var(--muted); } .pm-sec svg { color: var(--good); }
+.pm-sec { display: flex; align-items: center; justify-content: flex-start; gap: 5.5px; margin-top: 12.5px; font-size: 11.5px; color: var(--muted); } .pm-sec svg { color: var(--good); }
 .pm-r.dis { background: var(--line-2); } .pm-r.dis:last-child { border-radius: 0 0 var(--r-card) var(--r-card); } .pm-r.dis .pm-t { cursor: not-allowed; } .pm-r.dis .pm-t b { color: var(--faint); }
 .pm-r.dis .radio { background: var(--line-2); border-color: var(--line); } .pm-r.dis .soon { margin-left: auto; }
 .pp { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4.5px; background: #003087; color: #fff; font-size: 11.5px; font-weight: 800; font-style: italic; flex: none; }
