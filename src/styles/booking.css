@@ -782,3 +782,9 @@ textarea::-webkit-scrollbar-track { margin-block: 5px; } textarea::-webkit-scrol
 .btn-main .pb-short { display: none; }
 @media (max-width: 1080px) { .sum .btn-main .pb-long { display: none; } .sum .btn-main .pb-short { display: inline; } }
 .free .ptag { color: #fff; font-weight: 700; }
+/* Apple Pay's row mark and the dev-mock button. */
+.ap-mark { width: 18px; height: 18px; display: grid; place-items: center; flex: none; border-radius: 5px; background: #000; color: #fff; }
+.pm-r.dis .ap-mark { opacity: .45; }
+.gp-mock .ap { display: inline-flex; align-items: center; gap: 2px; }
+/* Owner, 22 Dec: every textarea has a counter ("0/500"): muted, amber near the limit (90 %), red at it. */
+.note-n.near { color: var(--warn); font-weight: 600; } .note-n.max { color: var(--bad); font-weight: 600; }

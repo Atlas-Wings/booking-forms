@@ -27,26 +27,24 @@ const ZERO_DECIMAL = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', '
 export const minor = (n: number, currency: string) => Math.round(n * (ZERO_DECIMAL.has(currency.toUpperCase()) ? 1 : 100));
 
 /** Owner, 22 Dec: the ways to pay, one row each (only the chosen one opens). */
-export type PayMethod = 'card' | 'gpay';
-/** Google Pay (Stripe's Express Checkout Element): its button, and what the page does around it. */
+export type PayMethod = 'card' | 'apay' | 'gpay';
+/** A wallet (owner, 22 Dec: Apple Pay and Google Pay, Stripe's Express Checkout Element): its button, and what the
+ *  page does around it. */
 export interface Wallet {
 	ref: Ref<CardPay>;
-	/** Before the Google Pay sheet opens: the form is right and the spot is held (else it shows why, and no sheet). */
+	/** Before the wallet's sheet opens: the form is right and the spot is held (else it shows why, and no sheet). */
 	canStart: () => boolean;
 	/** The client approved in the sheet: send the booking and pay it (the same flow as the card). true = paid. */
 	pay: () => Promise<boolean>;
 }
 
-export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled, stripeKey, testMode, method, onMethod, wallet }: {
+export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled, stripeKey, testMode, method, onMethod, wallets }: {
 	pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean; cardError: string | null; onCardError: (m: string | null) => void;
 	cardRef: Ref<CardPay>; disabled: boolean;
 	/** The server's publishable key (null in the dev mock: lookalike fields). */
 	stripeKey: string | null; testMode: boolean;
-	method: PayMethod; onMethod: (m: PayMethod) => void; wallet: Wallet;
+	method: PayMethod; onMethod: (m: PayMethod) => void; wallets: Record<WalletKind, Wallet>;
 }) {
-	// Google Pay on this device / browser: unknown until its button says (null), then yes or no.
-	const [gpay, setGpay] = useState<boolean | null>(null);
-	useEffect(() => { if (gpay === false && method === 'gpay') onMethod('card'); }, [gpay, method]); // eslint-disable-line react-hooks/exhaustive-deps
 	const money = moneyFmt(pay.currency);
 	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
 	return (
@@ -89,23 +87,11 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 						<small className="pm-sec"><Ic n="Lock1" size={11.5} />{T.payS}</small>
 					</div>}
 				</div>
-				{/* Google Pay: its own row; the button lives in the row (kept mounted, folded when not chosen, so it can say
-				    early whether this device has Google Pay). Not on this device: the row stays, greyed, and says so. */}
-				<div className={`pm-r${method === 'gpay' ? ' on' : ''}${gpay === false ? ' dis' : ''}`} aria-disabled={gpay === false || undefined}>
-					<label className="pm-t">
-						<input type="radio" name="paymethod" className="sr-only" checked={method === 'gpay'} disabled={disabled || gpay === false} onChange={() => onMethod('gpay')} />
-						<span className={`radio${method === 'gpay' ? ' on' : ''}`} />
-						<span className="gp-mark" aria-hidden>G</span>
-						<b>{T.payGpay}</b>
-						{gpay === false && <span className="pm-na">{T.payGpayNa}</span>}
-					</label>
-					<div className={`pm-b${method === 'gpay' ? '' : ' fold'}`} aria-hidden={method !== 'gpay' || undefined}>
-						<p className="gp-s">{T.payGpayS}</p>
-						{stripeKey ? <StripeGpay stripeKey={stripeKey} wallet={wallet} amount={minor(pay.now, pay.currency)} currency={pay.currency} onAvail={setGpay} />
-							: <MockGpay wallet={wallet} onAvail={setGpay} disabled={disabled} />}
-						{method === 'gpay' && cardError && <p className="card-err" role="alert"><Ic n="Danger" size={14.5} /><span>{cardError}</span></p>}
-					</div>
-				</div>
+				{/* Apple Pay and Google Pay: a row each (owner, 22 Dec). */}
+				{(['apay', 'gpay'] as const).map((k) => (
+					<WalletRow key={k} kind={k} on={method === k} onPick={() => onMethod(k)} onGone={() => method === k && onMethod('card')} wallet={wallets[k]}
+						stripeKey={stripeKey} amount={minor(pay.now, pay.currency)} currency={pay.currency} disabled={disabled} error={method === k ? cardError : null} />
+				))}
 				<div className="pm-r dis" aria-disabled="true">
 					<span className="pm-t">
 						<input type="radio" name="paymethod" className="sr-only" disabled />
@@ -220,10 +206,46 @@ function MockCard({ cardRef, disabled, onEdit }: { cardRef: Ref<CardPay>; disabl
 	);
 }
 
-/** Google Pay through Stripe's Express Checkout Element (Google Pay only), on its own deferred elements: no
- *  PaymentIntent until the booking is sent. Click → the page checks the form and the hold first; the sheet's
- *  approval → the same booking flow as the card (hold token, Idempotency-Key), then confirmPayment here. */
-function StripeGpay({ stripeKey, wallet, amount, currency, onAvail }: { stripeKey: string; wallet: Wallet; amount: number; currency: string; onAvail: (ok: boolean) => void }) {
+export type WalletKind = 'apay' | 'gpay';
+const WALLET = {
+	apay: { stripe: 'applePay', name: () => T.payApay, s: () => T.payApayS, mock: 'mock_apay' },
+	gpay: { stripe: 'googlePay', name: () => T.payGpay, s: () => T.payGpayS, mock: 'mock_gpay' },
+} as const;
+
+/** A wallet's row. Its button is kept mounted (folded when not chosen) so it can say early whether this device has it;
+ *  not on this device: the row stays, greyed, with "Not available on this device" (never hidden). */
+function WalletRow({ kind, on, onPick, onGone, wallet, stripeKey, amount, currency, disabled, error }: {
+	kind: WalletKind; on: boolean; onPick: () => void; onGone: () => void; wallet: Wallet; stripeKey: string | null;
+	amount: number; currency: string; disabled: boolean; error: string | null;
+}) {
+	// Unknown until the button says (null), then yes or no.
+	const [avail, setAvail] = useState<boolean | null>(null);
+	useEffect(() => { if (avail === false) onGone(); }, [avail]); // eslint-disable-line react-hooks/exhaustive-deps
+	const w = WALLET[kind];
+	return (
+		<div className={`pm-r${on ? ' on' : ''}${avail === false ? ' dis' : ''}`} aria-disabled={avail === false || undefined}>
+			<label className="pm-t">
+				<input type="radio" name="paymethod" className="sr-only" checked={on} disabled={disabled || avail === false} onChange={onPick} />
+				<span className={`radio${on ? ' on' : ''}`} />
+				{kind === 'gpay' ? <span className="gp-mark" aria-hidden>G</span> : <span className="ap-mark" aria-hidden><Ic n="Apple" v="Bold" size={12.5} /></span>}
+				<b>{w.name()}</b>
+				{avail === false && <span className="pm-na">{T.payGpayNa}</span>}
+			</label>
+			<div className={`pm-b${on ? '' : ' fold'}`} aria-hidden={!on || undefined}>
+				<p className="gp-s">{w.s()}</p>
+				{stripeKey ? <StripeWallet kind={kind} stripeKey={stripeKey} wallet={wallet} amount={amount} currency={currency} onAvail={setAvail} />
+					: <MockWallet kind={kind} wallet={wallet} onAvail={setAvail} disabled={disabled} />}
+				{error && <p className="card-err" role="alert"><Ic n="Danger" size={14.5} /><span>{error}</span></p>}
+			</div>
+		</div>
+	);
+}
+
+/** Apple Pay or Google Pay through Stripe's Express Checkout Element (that wallet only), on its own deferred elements:
+ *  no PaymentIntent until the booking is sent. Click → the page checks the form and the hold first; the sheet's
+ *  approval → the same booking flow as the card (hold token, Idempotency-Key), then confirmPayment here.
+ *  Apple Pay on our page needs the domain registered in Stripe (Payment method domains). */
+function StripeWallet({ kind, stripeKey, wallet, amount, currency, onAvail }: { kind: WalletKind; stripeKey: string; wallet: Wallet; amount: number; currency: string; onAvail: (ok: boolean) => void }) {
 	const box = useRef<HTMLDivElement>(null);
 	const stripe = useRef<Stripe | null>(null);
 	const els = useRef<StripeElements | null>(null);
@@ -237,11 +259,12 @@ function StripeGpay({ stripeKey, wallet, amount, currency, onAvail }: { stripeKe
 			if (!s || !box.current) { onAvail(false); return; }
 			stripe.current = s;
 			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: APPEARANCE });
+			const apple = kind === 'apay';
 			const ece = e.create('expressCheckout', {
-				paymentMethods: { googlePay: 'always', applePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
-				buttonType: { googlePay: 'pay' }, buttonHeight: 48,
+				paymentMethods: { googlePay: apple ? 'never' : 'always', applePay: apple ? 'always' : 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+				buttonType: apple ? { applePay: 'buy' } : { googlePay: 'pay' }, buttonHeight: 48,
 			});
-			ece.on('ready', (ev) => live && onAvail(!!ev.availablePaymentMethods?.googlePay));
+			ece.on('ready', (ev) => live && onAvail(!!ev.availablePaymentMethods?.[WALLET[kind].stripe]));
 			ece.on('loaderror', () => live && onAvail(false));
 			ece.on('click', (ev) => { if (w.current.canStart()) ev.resolve(); });
 			ece.on('confirm', async (ev) => { const ok = await w.current.pay(); if (!ok) ev.paymentFailed({ reason: 'fail' }); });
@@ -266,7 +289,7 @@ function StripeGpay({ stripeKey, wallet, amount, currency, onAvail }: { stripeKe
 				const { error } = await els.current.submit();
 				if (error) return error.message ?? T.cardCheck;
 			}
-			// The payment method comes from Google Pay (its own name and email); the booking keeps step 3's details.
+			// The payment method comes from the wallet (its own name and email); the booking keeps step 3's details.
 			const { error } = await stripe.current.confirmPayment({ elements: els.current, clientSecret, redirect: 'if_required', confirmParams: { return_url: returnUrl } });
 			return error ? error.message ?? T.cardDeclined : null;
 		},
@@ -274,18 +297,18 @@ function StripeGpay({ stripeKey, wallet, amount, currency, onAvail }: { stripeKe
 	return <div ref={box} className="gp-box" />;
 }
 
-/** Dev mock only: a lookalike Google Pay button (?mock_gpay=off: "Not available on this device"). The approval runs
- *  the same page flow as the real one. */
-function MockGpay({ wallet, onAvail, disabled }: { wallet: Wallet; onAvail: (ok: boolean) => void; disabled: boolean }) {
-	const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_gpay') === 'off';
+/** Dev mock only: a lookalike wallet button (?mock_apay=off / ?mock_gpay=off: "Not available on this device"). The
+ *  approval runs the same page flow as the real one. */
+function MockWallet({ kind, wallet, onAvail, disabled }: { kind: WalletKind; wallet: Wallet; onAvail: (ok: boolean) => void; disabled: boolean }) {
+	const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get(WALLET[kind].mock) === 'off';
 	useEffect(() => { const t = setTimeout(() => onAvail(!off), 300); return () => clearTimeout(t); }, [off]); // eslint-disable-line react-hooks/exhaustive-deps
 	useImperativeHandle(wallet.ref, () => ({
 		async check() { return null; },
 		async confirm() { await new Promise((r) => setTimeout(r, 900)); return null; },
 	}), []);
 	return (
-		<button type="button" className="gp-mock" disabled={disabled} onClick={() => { if (wallet.canStart()) void wallet.pay(); }} aria-label={T.payGpayBtn}>
-			{T.payGpayBtnLead} <b><span className="g">G</span> Pay</b>
+		<button type="button" className="gp-mock" disabled={disabled} onClick={() => { if (wallet.canStart()) void wallet.pay(); }} aria-label={kind === 'apay' ? T.payApayBtn : T.payGpayBtn}>
+			{kind === 'apay' ? <>{T.payGpayBtnLead} <b className="ap"><Ic n="Apple" v="Bold" size={17} /> Pay</b></> : <>{T.payGpayBtnLead} <b><span className="g">G</span> Pay</b></>}
 		</button>
 	);
 }

@@ -2,7 +2,7 @@
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { PayOnPage, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
+import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
@@ -154,7 +154,7 @@ export interface ColumnProps {
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
 	ui?: { cal?: boolean; cc?: boolean; pastehint?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
 	/** Owner, 22 Dec: the card fields on the page (null = the old way, Stripe's page). */
-	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean; method: PayMethod; onMethod: (m: PayMethod) => void; wallet: Wallet } | null;
+	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean; method: PayMethod; onMethod: (m: PayMethod) => void; wallets: Record<WalletKind, Wallet> } | null;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
@@ -609,7 +609,7 @@ export function FormColumn(props: ColumnProps) {
 											<textarea id="f-note" rows={3} value={draft.note ?? ''} maxLength={BOOKING_CONFIG.noteMax} placeholder={T.notePh} disabled={dis}
 												onChange={(e) => up({ note: e.target.value.slice(0, BOOKING_CONFIG.noteMax) })} aria-invalid={!!errors.note || undefined} aria-describedby={errors.note ? 'f-note-err f-note-n' : 'f-note-n'} />
 											{errors.note && <span className="ferr" id="f-note-err" role="alert"><Ic n="Danger" size={11.5} />{errors.note}</span>}
-											<small id="f-note-n" className={`note-n${(draft.note ?? '').length >= BOOKING_CONFIG.noteMax ? ' max' : ''}`}>{T.noteCount((draft.note ?? '').length, BOOKING_CONFIG.noteMax)}</small>
+											<small id="f-note-n" className={`note-n${(draft.note ?? '').length >= BOOKING_CONFIG.noteMax ? ' max' : (draft.note ?? '').length >= BOOKING_CONFIG.noteMax * 0.9 ? ' near' : ''}`} aria-live="polite">{T.noteCount((draft.note ?? '').length, BOOKING_CONFIG.noteMax)}</small>
 										</div>
 									)}
 								</div>
@@ -617,7 +617,7 @@ export function FormColumn(props: ColumnProps) {
 						</section>
 
 						{pay && onPayChoice && (card
-							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} method={card.method} onMethod={card.onMethod} wallet={card.wallet} />
+							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} method={card.method} onMethod={card.onMethod} wallets={card.wallets} />
 							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
 						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}

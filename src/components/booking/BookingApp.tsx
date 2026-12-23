@@ -1,7 +1,7 @@
 // Atlas Wings public booking form, v3 layout (design: design/booking-form/v3-headout-style, owner approved 9 Dec 2026).
 // ONE page, at the root, with the steps in the top bar following the scroll.
 // The client clicks a product on the brand's website; the link carries aw_product (+ aw_brand, utm_*).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { cancelPayment, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest } from '../../lib/api';
@@ -117,6 +117,7 @@ export default function BookingApp() {
 	// Owner, 22 Dec: the way to pay on this page (card fields, or Google Pay with its own button).
 	const [method, setMethod] = useState<PayMethod>('card');
 	const gpayRef = useRef<CardPay>(null);
+	const apayRef = useRef<CardPay>(null);
 	const back = useRef<Back>(null);
 	const [paid, setPaid] = useState<{ ref: string; state: PaidState } | null>(null);
 	const [payCancelled, setPayCancelled] = useState(false);
@@ -299,8 +300,10 @@ export default function BookingApp() {
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
 	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
 	// Google Pay: its sheet opens only when the form is right and the spot is held; its approval runs send().
-	const wallet: Wallet = {
-		ref: gpayRef,
+	// Apple Pay / Google Pay: the wallet's sheet opens only when the form is right and the spot is held; its approval
+	// runs send() (same request, hold token and Idempotency-Key as the card).
+	const walletFor = (ref: RefObject<CardPay | null>): Wallet => ({
+		ref,
 		canStart: () => {
 			if (!settings || !product || sending || inFlight.current || payBlocked) return false;
 			if (Object.keys(allErrors).length) { void send(true); return false; } // shows the errors, as Pay does
@@ -308,16 +311,17 @@ export default function BookingApp() {
 			return true;
 		},
 		pay: async () => (await send(true)) === true,
-	};
+	});
+	const wallets = { apay: walletFor(apayRef), gpay: walletFor(gpayRef) };
 
 	const send = async (fromWallet = false): Promise<boolean> => {
 		// One send at a time (owner, 22 Dec: one click made 2 bookings): a ref, not the state, so a second click or
 		// a second button in the same moment can't get through before React shows the button as locked.
 		if (!settings || !product || sending || inFlight.current || payBlocked) return false;
 		// Google Pay chosen: the Pay buttons point to its button (only a tap on it may open Google Pay).
-		const payRef = pay && method === 'gpay' ? gpayRef : cardRef;
-		if (pay && method === 'gpay' && !fromWallet && !Object.keys(allErrors).length) {
-			setCardError(T.payGpayUse);
+		const payRef = pay && method === 'gpay' ? gpayRef : pay && method === 'apay' ? apayRef : cardRef;
+		if (pay && method !== 'card' && !fromWallet && !Object.keys(allErrors).length) {
+			setCardError(method === 'apay' ? T.payApayUse : T.payGpayUse);
 			document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			return false;
 		}
@@ -471,6 +475,7 @@ export default function BookingApp() {
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc'), pastehint: m.includes('pastehint') });
 		// The way to pay (mock_ui=gpay) and the optional note (mock_ui=note: ticked, with a note).
 		if (m.includes('gpay')) setMethod('gpay');
+		if (m.includes('apay')) setMethod('apay');
 		if (m.includes('note')) setDraft((d) => ({ ...d, noteOn: true, note: 'We are staying at Riad Dar Sara. One of us is vegetarian, and we may be 10 minutes late.' }));
 		// The card error under the card fields (mock_ui=carderr).
 		if (m.includes('carderr')) setCardError(T.cardDeclined + T.cardHeld);
@@ -553,7 +558,7 @@ export default function BookingApp() {
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={onSend} helpWa={settings?.helpWhatsapp ?? null}
 								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
-								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallet } : null} />
+								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallets } : null} />
 						</div>
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
