@@ -339,14 +339,14 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 		<section className={`sec-b${errors[kind] ? ' has-err' : ''}`} id={`s-${kind}`} data-field={kind}>
 			<h2>{tx.t}</h2>
 			{kind === 'pickup' ? (
-				// Owner, 23 Dec: two choice cards; only the chosen one opens. "Now" = the pickup as before; "Decide later" = a note.
-				<div className="pk-when" role="radiogroup" aria-label={tx.t}>
-					<div className={`pk-c${later ? '' : ' on'}`}>
-						<label className="pk-ch">
+				// Owner, 23 Dec: one card like "Pay with" (two rows, a divider); only the chosen row opens. "Now" = the pickup as before; "Decide later" = a note.
+				<div className="pm pk-when" role="radiogroup" aria-label={tx.t}>
+					<div className={`pm-r${later ? '' : ' on'}`}>
+						<label className="pm-t">
 							<input type="radio" name="pickup-when" className="sr-only" checked={!later} disabled={dis} onChange={() => { up({ pickupLater: false }); touch(kind); }} />
 							<span className={`radio${later ? '' : ' on'}`} /><b>{T.pickupNowT}</b>
 						</label>
-						{!later && <div className="pk-cb">
+						{!later && <div className="pm-b">
 							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 							{rule.mode === 'places' ? (
 								<div className="pk-places" role="radiogroup" aria-label={tx.t}>
@@ -403,12 +403,12 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 							{errors[kind] && z !== null && <span className="ferr" id={`${id}-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
 						</div>}
 					</div>
-					<div className={`pk-c${later ? ' on' : ''}`}>
-						<label className="pk-ch">
+					<div className={`pm-r${later ? ' on' : ''}`}>
+						<label className="pm-t">
 							<input type="radio" name="pickup-when" className="sr-only" checked={later} disabled={dis} onChange={() => { up({ pickupLater: true }); touch(kind); }} />
 							<span className={`radio${later ? ' on' : ''}`} /><b>{T.pickupLaterT}</b>
 						</label>
-						{later && <div className="pk-cb"><p className="pk-later"><Ic n="Whatsapp" size={16} className="wa-i" />{T.pickupLaterP}</p></div>}
+						{later && <div className="pm-b"><p className="pk-later"><Ic n="Whatsapp" size={16} className="wa-i" />{T.pickupLaterP}</p></div>}
 					</div>
 				</div>
 			) : (
