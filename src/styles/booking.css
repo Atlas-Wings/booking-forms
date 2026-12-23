@@ -872,3 +872,9 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .pk-later .wa-i { flex: none; margin-top: calc(1 * var(--u)); color: #16a34a; }
 /* Owner, 23 Dec: the phone hero card's "Free cancellation" in the accent (the date part stays muted). */
 .ph-sumcard .free, .ph-sumcard .free svg { color: var(--brand); }
+/* Owner, 23 Dec: the chosen day: plain price (never a tag) with ↑ / ↓; white in the dialog. */
+.cmd.on.high small, .cmd.on.low small { color: #fff; background: none; padding: 0; font-weight: 600; }
+.dir { margin-right: calc(1.5 * var(--u)); font-weight: 700; }
+/* Owner, 23 Dec: "Full" reads differently from "Higher price" by shape: a grey outlined pill (no price). */
+.cmd.full small.full-p, .dchip .dp.off.full { color: var(--text); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; padding: 0 calc(5 * var(--u)); font-weight: 600; line-height: 1.35; }
+.calm-f .lg.full { width: calc(16 * var(--u)); height: calc(10 * var(--u)); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; box-shadow: none; clip-path: none; }
