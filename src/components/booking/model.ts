@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo } from '../../lib/types';
+import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo, SafetyItem } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -25,6 +25,8 @@ export interface Draft {
 	addOns: string[];
 	/** Sync with the back office (22 Dec): the client added the option's guide (sold per booking). */
 	guide?: boolean;
+	/** Batch 19: the safety items chosen: kind → quantity. */
+	safety?: Record<string, number>;
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
 	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
@@ -35,15 +37,15 @@ export interface Draft {
 	people: number;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note';
+export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note' | 'safety';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'fullName', 'phone', 'email', 'email2', 'note'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'safety', 'fullName', 'phone', 'email', 'email2', 'note'];
 
 /** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
  *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['pickup', 'dropoff'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['pickup', 'dropoff', 'safety'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
 /** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date, the time and the
  *  tickets; step 2 the pickup / drop-off point when the option has such zones (none: it is filled). */
@@ -53,7 +55,7 @@ export function stepProgress(n: StepNo, errors: Errors, withPickup = false, with
 }
 /** Step 2 ("Pickup & extras") has something to choose: a pickup or drop-off point, a guide or a paid add-on. None: skipped. */
 export function hasExtras(d: Draft, product: Product): boolean {
-	return !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
+	return !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || !!optionOf(d, product)?.safety?.length || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
 /** The option's guide, when the client added it and the option sells one. */
 export const guideOf = (d: Draft, product: Product) => (d.guide ? optionOf(d, product)?.guide ?? null : null);
@@ -197,6 +199,8 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
 		dropoff: option && d.optionId === option.id && option.dropoff && d.dropoff ? d.dropoff : null,
 		guide: !!(option && d.optionId === option.id && option.guide && d.guide),
+		// Batch 19: only the kinds the option offers, at most their limit.
+		safety: option ? Object.fromEntries((option.safety ?? []).map((x) => [x.kind, Math.max(0, Math.min(x.maxQuantity, Math.floor(Number(d.safety?.[x.kind]) || 0)))]).filter(([, n]) => (n as number) > 0)) : {},
 	};
 }
 
@@ -312,6 +316,15 @@ export function promoOff(total: number, p: Promo | null | undefined): number {
 }
 export const afterPromo = (total: number, p: Promo | null | undefined): number => Math.round((total - promoOff(total, p)) * 100) / 100;
 
+/** Batch 19: the option's safety items (booster / child seat), in its order. */
+export const safetyOf = (d: Draft, product: Product): SafetyItem[] => optionOf(d, product)?.safety ?? [];
+/** Batch 19: the safety items in this booking (quantity ≥ 1, at most the item's limit), like the server: unit × quantity. */
+export function chosenSafety(d: Draft, product: Product): { item: SafetyItem; n: number; amount: number }[] {
+	return safetyOf(d, product).map((item) => {
+		const n = Math.max(0, Math.min(item.maxQuantity, Math.floor(Number(d.safety?.[item.kind]) || 0)));
+		return { item, n, amount: Math.round(item.price * n * 100) / 100 };
+	}).filter((x) => x.n > 0);
+}
 /** Batch 12: the add-ons the chosen option offers (option `addOnIds`; left out = all). */
 export function addOnsOf(product: Product, optionId: string): AddOn[] {
 	const o = product.options.find((x) => x.id === optionId) ?? null;
@@ -345,6 +358,8 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	const dz = pickupZone(dropoffRule(d, product), d.dropoff);
 	if (dz) sum += dz.price;
 	for (const a of chosenAddOns(d, product)) sum += addOnAmount(a, d);
+	// Batch 19: the safety items, unit × quantity (no day price change).
+	for (const x of chosenSafety(d, product)) sum += x.amount;
 	// The guide, per booking (server BookingPricing: the option's guide price once).
 	const g = guideOf(d, product);
 	if (g) sum += g.price;
@@ -461,6 +476,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
 		// Batch 17: the promo code (the server checks it again and works out the price itself).
 		...(d.promo ? { promoCode: d.promo.code } : {}),
+		// Batch 19: the safety items chosen ([{kind, quantity}], in the option's order).
+		...(chosenSafety(d, product).length ? { safety: chosenSafety(d, product).map((x) => ({ kind: x.item.kind, quantity: x.n })) } : {}),
 		// The note only when "Add a note" is ticked and it has text (the server trims; blank = none).
 		...(d.noteOn && d.note?.trim() ? { note: d.note.trim().slice(0, 500) } : {}),
 	};

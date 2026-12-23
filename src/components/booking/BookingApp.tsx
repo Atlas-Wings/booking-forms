@@ -27,7 +27,7 @@ type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
 /** Our own text for a server field error that comes without a message. */
 const FIELD_MSG: Record<FieldKey, string> = {
 	date: T.errDate, option: T.errOption, time: T.errTime, tickets: T.errTickets, fullName: T.errName, phone: T.errPhone, email: T.errEmail, email2: T.errEmail2,
-	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff, note: T.errNoteLong,
+	language: T.errLanguage, pickup: T.errPickup, dropoff: T.errDropoff, note: T.errNoteLong, safety: T.errSafety,
 };
 
 // Shapes drawn by the loader (the real page with its text hidden on bones, at the exact size). Owner, 22 Dec: no

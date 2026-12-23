@@ -4,7 +4,7 @@
 import { parseLook } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -37,6 +37,8 @@ export interface ServerForm {
 			capacity?: { minPeople?: number; maxPeople?: number } | null;
 			guide?: { provided?: boolean | null; type?: string | null; languages?: string[] | null; otherLanguage?: string | null; included?: boolean | null; price?: number | null } | null;
 			perkIds?: string[] | null;
+			/** Batch 19: the active safety items, in order. */
+			safety?: { kind?: string; name?: string | null; price?: number | null; maxQuantity?: number | null }[] | null;
 			pickup?: { mode?: string; note?: string | null; places?: { id?: string; name?: string; lat?: number | null; lng?: number | null; price?: number | null }[] | null;
 				center?: { lat?: number; lng?: number; label?: string | null } | null; rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
 				people?: ServerPeople | null;
@@ -118,6 +120,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),
 		addOnIds: Array.isArray(o.perkIds) ? o.perkIds.map((x) => str(x)).filter(Boolean) : null,
+		safety: mapSafety(o.safety),
 		pickup: mapPickup(o.pickup),
 		// The same rules and shape as a pickup by radius; the other drop-off modes have nothing to choose.
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
@@ -332,6 +335,8 @@ const REASONS: Record<string, { field: string | ((code: string) => string); text
 	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	note: { field: 'note', text: { too_long: T.errNoteLong } },
+	// Batch 19: the safety items (step 2).
+	safety: { field: 'safety', text: { invalid: T.errSafety, not_offered: T.errSafetyGone, over_max: T.errSafetyMax } },
 	phone: { field: 'phone', text: { required: T.errPhone, invalid: T.errPhone } },
 	email: { field: 'email', text: { required: T.errEmail, invalid: T.errEmail, too_long: T.errEmail } },
 	optionId: { field: 'option', text: { required: T.errOption, invalid: T.errOption } },
@@ -361,4 +366,18 @@ export function plainReason(key: string, code: string): string {
 	const name = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._]/g, ' ').toLowerCase().trim();
 	const what = ({ required: 'missing', invalid: 'not valid', too_long: 'too long', not_offered: 'not offered', not_available: 'not available' } as Record<string, string>)[code] ?? code.replace(/_/g, ' ');
 	return `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${what}.`;
+}
+
+/** Batch 19: an option's safety items (booster / child seat), each kind once, in the server's order. A price below 0 is
+ *  left out; no limit (or out of 1..20) = up to 20. */
+function mapSafety(raw: { kind?: string; name?: string | null; price?: number | null; maxQuantity?: number | null }[] | null | undefined): SafetyItem[] {
+	const out: SafetyItem[] = [];
+	for (const x of raw ?? []) {
+		const kind = x?.kind === 'booster' || x?.kind === 'child_seat' ? x.kind : null;
+		const price = money(x?.price);
+		if (!kind || price === null || price < 0 || out.some((y) => y.kind === kind)) continue;
+		const max = whole(x?.maxQuantity) && x!.maxQuantity! >= 1 && x!.maxQuantity! <= 20 ? x!.maxQuantity! : 20;
+		out.push({ kind, name: str(x?.name, kind === 'booster' ? T.boosterSeat : T.childSeat).slice(0, 60), price, maxQuantity: max });
+	}
+	return out;
 }

@@ -6,13 +6,13 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff } from './model';
+	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, waLink } from './ui';
 
@@ -402,6 +402,7 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis }
 		<>
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
+			<Safety draft={draft} product={product} errors={errors} disabled={dis} onChange={(kind, n) => { up({ safety: { ...(draft.safety ?? {}), [kind]: n } }); touch('safety'); }} />
 			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })}
 				onGuide={(on) => up({ guide: on })} />
 		</>
@@ -762,6 +763,8 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		const dz = pickupZone(dropoffRule(draft, product), draft.dropoff);
 		if (dz) lines.push({ k: 'dropoff', label: T.dropoffPriceLine(T.upToKm(String(dz.ringKm))), each: null, sum: dz.price > 0 ? money(dz.price) : T.free });
 		const g = guideOf(draft, product);
+		// Batch 19: the safety items, before the guide and the add-ons: "Child seat × 2  €10".
+		for (const x of chosenSafety(draft, product)) lines.push({ k: `s-${x.item.kind}`, label: x.item.name, each: `× ${x.n}`, sum: x.amount > 0 ? money(x.amount) : T.free });
 		if (g) lines.push({ k: 'guide', label: T.guideT(g.type), each: null, sum: money(g.price) });
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
@@ -894,6 +897,57 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	if (!h) return null;
 	const until = freeUntil(draft, product);
 	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
+}
+
+/** Batch 19: the safety items' icons (fixed per kind): a car child seat with its harness, a booster cushion. */
+const SafetyIcon = ({ kind }: { kind: SafetyItem['kind'] }) => (
+	<svg viewBox="0 0 24 24" width="20" height="20" className="ic" style={{ '--ic': 20 } as CSSProperties} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+		{kind === 'child_seat' ? <>
+			<path d="M8 13V6a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v7" fill="currentColor" fillOpacity=".25" />
+			<path d="M5.5 13h13a1 1 0 0 1 1 1v2.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V14a1 1 0 0 1 1-1Z" />
+			<path d="M10.5 6.5 12 10l1.5-3.5M12 10v3M7.5 21h9" />
+		</> : <>
+			<g transform="translate(12 13) scale(1.2) translate(-12 -14.5)">
+				<path d="M5 15.5h14a1.5 1.5 0 0 1 1.5 1.5v1a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1A1.5 1.5 0 0 1 5 15.5Z" fill="currentColor" fillOpacity=".25" />
+				<path d="M4 15.5V11a1.5 1.5 0 0 1 3 0v4.5M17 15.5V11a1.5 1.5 0 0 1 3 0v4.5M7 13.5h10" />
+			</g>
+		</>}
+	</svg>
+);
+
+/** Batch 19 (design/batch-19/safety-section-contract.md): "Safety" before the add-ons, in the option's order: icon, name,
+ *  price ("Free" at 0), "up to N", and − N + (up to the item's limit). Chosen ones are receipt lines, paid like add-ons. */
+function Safety({ draft, product, errors, disabled, onChange }: { draft: Draft; product: Product; errors: Errors; disabled: boolean; onChange: (kind: string, n: number) => void }) {
+	const list = safetyOf(draft, product);
+	if (!list.length) return null;
+	const money = moneyFmt(product.currency);
+	return (
+		<section className={`sec-b${errors.safety ? ' has-err' : ''}`} id="s-safety" data-field="safety">
+			<h2>{T.safetyT}</h2>
+			<p className="sub">{T.safetyS}</p>
+			<div className="adds safe" role="group" aria-label={T.safetyT}>
+				{list.map((x) => {
+					const n = Math.max(0, Math.min(x.maxQuantity, Math.floor(Number(draft.safety?.[x.kind]) || 0)));
+					return (
+						<div key={x.kind} className={`add sfy${n ? ' on' : ''}`}>
+							<span className="add-i" aria-hidden><SafetyIcon kind={x.kind} /></span>
+							<span className="two grow">
+								<b className="ell" title={x.name}>{x.name}</b>
+								<small>{x.price > 0 ? T.safetyEach(money(x.price)) : T.free} · {T.safetyUpTo(x.maxQuantity)}</small>
+							</span>
+							<span className="cnt sm">
+								<button type="button" className="cb" disabled={disabled || n <= 0} aria-label={T.fewer(x.name)} onClick={() => onChange(x.kind, n - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>
+								<b className="num" aria-live="polite">{n}</b>
+								<button type="button" className="cb plus" disabled={disabled || n >= x.maxQuantity} aria-label={T.more(x.name)} onClick={() => onChange(x.kind, n + 1)}><Ic n="Add" v="Linear" size={12.5} /></button>
+							</span>
+							<span className="num add-p">{n ? (x.price > 0 ? money(Math.round(x.price * n * 100) / 100) : T.free) : x.price > 0 ? money(x.price) : T.free}</span>
+						</div>
+					);
+				})}
+			</div>
+			{errors.safety && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.safety}</span>}
+		</section>
+	);
 }
 
 /** The add-on's perk type → its icon, the same as the back office (product-perks TYPE_ICON, Iconsax Bulk). */

@@ -304,6 +304,16 @@ export const EN = {
 	selectTickets: 'Select number of tickets',
 	// Batch 12: the product's extras, for the client ("Experience add-ons"; never "Perks" or "Extras").
 	addOnsT: 'Experience add-ons',
+	/** Batch 19: the Safety block (step 2, before the add-ons). */
+	safetyT: 'Safety',
+	safetyS: 'Seats for young children. Your driver fits them before you set off.',
+	boosterSeat: 'Booster seat',
+	childSeat: 'Child seat',
+	safetyEach: (m: string) => `${m} each`,
+	safetyUpTo: (n: number) => `up to ${n}`,
+	errSafety: 'Check the child and booster seats.',
+	errSafetyGone: 'A seat you chose is no longer offered for this option. Check the seats.',
+	errSafetyMax: 'That is more seats than this option has. Choose fewer.',
 	addOnsTitle: 'Enhance your experience', // the section title only (owner, 17 Dec); other labels keep "add-ons"
 	addOnsS: 'Make your trip even better. Each add-on is added to the total.',
 	addOnPerPerson: (price: string) => `${price} per person`,

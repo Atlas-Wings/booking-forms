@@ -858,3 +858,6 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 /* Batch 18: a vehicle's row price, the old one struck; no vehicle for the group size. */
 .vc-p .num s { margin-right: calc(5.5 * var(--u)); font-size: .8em; font-weight: 500; color: var(--faint); }
 .novh { align-items: flex-start; } .novh b { font-weight: 700; }
+/* Batch 19: the Safety block (step 2): add-on rows with a − N + stepper instead of the switch. */
+.add.sfy { cursor: default; } .add.sfy .cnt.sm { flex: none; } .add.sfy .add-p { min-width: calc(52 * var(--u)); text-align: right; }
+.add.sfy:not(.on) .add-i { color: var(--muted); }

@@ -18,7 +18,12 @@ export interface CategoryRef {
 }
 
 /** One way to book the product (e.g. "Group tour"), with its start times and product prices. */
+/** Batch 19 (design/batch-19/safety-section-contract.md): a safety item of an option (active ones, in the owner's order). */
+export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; price: number; maxQuantity: number }
+
 export interface ProductOption {
+	/** Batch 19: booster / child seats for sale, in order (each kind once); none = []. */
+	safety?: SafetyItem[];
 	id: string;
 	name: string;
 	description: string | null;
@@ -252,6 +257,8 @@ export interface BookingRequest {
 	holdToken?: string;
 	/** Owner, 22 Dec: the client's note ("Add a note"), trimmed, max 500; left out when empty or not ticked. */
 	note?: string;
+	/** Batch 19: the safety items chosen (quantity ≥ 1). */
+	safety?: { kind: string; quantity: number }[];
 	/** Batch 17: the promo code (the server checks it again and works out the price itself). */
 	promoCode?: string;
 	/** Batch 13: the drop-off point, when the option's drop-off is by radius: {lat, lng, address?}. */
