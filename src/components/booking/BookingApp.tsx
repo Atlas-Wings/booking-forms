@@ -19,7 +19,7 @@ import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Produ
 import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, Why, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, clearDraft, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -371,10 +371,12 @@ export default function BookingApp() {
 		const rule = pickupRule(draft, product);
 		const pickup: LeadBody['pickup'] = !rule ? undefined : draft.pickupLater ? 'later' : rule.mode === 'radius' && draft.pickup?.address?.trim() ? 'address' : draft.pickup ? 'zone' : undefined;
 		const est = estimateTotal(draft, product, day);
+		const vehicle = vehicleRule(draft, product) ? chosenVehicle(draft, product, day) : null;
 		return {
 			productId: product.id, optionId: draft.optionId, date: draft.date,
 			...(isOpenHours(optionOf(draft, product)) || !draft.time ? {} : { time: draft.time }),
 			tickets: requestTickets(draft, product),
+			...(vehicle ? { vehicleClassId: vehicle.id } : {}), // a vehicle option: the car shown as chosen
 			extras: chosenAddOns(draft, product).map((a) => ({ id: a.id, quantity: 1 })),
 			safety: chosenSafety(draft, product).map((x) => ({ kind: x.item.kind, quantity: x.n })),
 			...(pickup ? { pickup } : {}),

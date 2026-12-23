@@ -314,6 +314,6 @@ export type PromoError = { reason: 'unknown' | 'inactive' | 'not_started' | 'exp
  *  and updated on step 3. POST /api/public/leads (the trip) and PUT /api/public/leads/{token} (partial). */
 export interface LeadBody {
 	productId?: string; optionId?: string; date?: string; time?: string; tickets?: Record<string, number>;
-	extras?: { id: string; quantity: number }[]; safety?: { kind: string; quantity: number }[]; pickup?: 'zone' | 'address' | 'later';
+	vehicleClassId?: string; extras?: { id: string; quantity: number }[]; safety?: { kind: string; quantity: number }[]; pickup?: 'zone' | 'address' | 'later';
 	estimatedTotal?: number; fullName?: string; email?: string; phone?: { country: string; e164: string }; language?: string; step?: 2 | 3;
 }
