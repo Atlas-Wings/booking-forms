@@ -149,7 +149,7 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 												aria-label={`${longDate(x.key)}${open && x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
 												className={`cmd ${x.status ?? 'wait'}${x.key === value ? ' on' : ''}${x.low ? ' low' : ''}${x.high ? ' high' : ''}`}>
 												<b className="num">{i + 1}</b>
-												{open ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} sm /> : <small className="num">{x.price !== null ? <>{money(x.price)}<Dir x={x} /></> : ''}</small>) : x.status === 'full' ? <small className="full-p">{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
+												{open ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} sm /> : <small className="num">{x.price !== null ? money(x.price) : ''}</small>) : x.status === 'full' ? <small className="full-p">{T.dayFull}</small> : x.status === 'closed' ? <small>{T.dayClosed}</small> : null}
 											</button>
 										);
 									})}

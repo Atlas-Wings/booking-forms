@@ -931,3 +931,13 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	font-size: .9em; line-height: 1; font-weight: 800; box-shadow: 0 0 0 1px oklch(0 0 0 / .06); }
 /* Owner, 23 Dec: ↑ red (dearer), ↓ green (cheaper), in a small white circle so the colour reads on the teal cell. */
 .dir.up { color: var(--bad); } .dir.down { color: var(--good); }
+
+/* Owner, 23 Dec: the "Choose a date" dialog's chosen day shows only its plain price (no arrow). In the date tiles the
+   price and its arrow circle are centred together, as one group. */
+.dchip .dp:has(.dir) { display: inline-flex; align-items: center; justify-content: center; gap: .22em; }
+.dchip .dp .dir { position: static; transform: translateY(-.1em); margin: 0; }
+/* Owner, 23 Dec: the legend's tag swatches are drawn whole (an outlined mini tag with its hole, the clip-path used to
+   cut the outline off on the point). Colours as the real tags: lower = green, higher = soft red with a red edge. */
+.calm-f .lg.low, .calm-f .lg.high { width: calc(16 * var(--u)); height: calc(11 * var(--u)); clip-path: none; border: 0; border-radius: 0; box-shadow: none; background: center / 100% 100% no-repeat; }
+.calm-f .lg.low { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5Z' fill='%2315803d' stroke='%2315803d' stroke-width='1' stroke-linejoin='round'/%3E%3Ccircle cx='4.4' cy='5.5' r='1.1' fill='%23ffffff'/%3E%3C/svg%3E"); }
+.calm-f .lg.high { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5Z' fill='%23fdecec' stroke='%23e39494' stroke-width='1' stroke-linejoin='round'/%3E%3Ccircle cx='4.4' cy='5.5' r='1.1' fill='%23e39494'/%3E%3C/svg%3E"); }
