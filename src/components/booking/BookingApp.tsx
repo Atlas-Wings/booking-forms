@@ -288,6 +288,8 @@ export default function BookingApp() {
 
 	// Batch 11: what the client pays online now (null = "Send request").
 	const pn = settings && product && !done ? payNow(draft, product, day, settings) : null;
+	// Owner, 23 Dec: online payment for this product (a deposit / full rule) even before there is a total.
+	const onlinePay = !!settings?.payment?.available && !!product?.payment && product.payment.depositType !== 'none';
 	const pay: PayInfo | null = pn && settings?.payment
 		? (() => { const c: PayChoice = pn.fullOk && choice === 'full' ? 'full' : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.holdMinutes ?? 15, currency: product?.currency ?? 'EUR' }; })()
 		: null;
@@ -611,13 +613,13 @@ export default function BookingApp() {
 						<div className="side">
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
-								promo={promoUi}
+								promo={promoUi} onlinePay={onlinePay}
 								tickets={stepNo < 3 && s ? { up: (x) => setDraft((d) => ({ ...d, ...x })), touch, errors, settings: s, dis: !!(sending || loading) } : null} />
 							{holdLine(false, 'desk-only')}
 							{!loading && <Why brand={brand} product={p} settings={s} helpWa={settings?.helpWhatsapp ?? null} className="card" />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} promo={promoUi} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} promo={promoUi} onlinePay={onlinePay} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

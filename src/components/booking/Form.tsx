@@ -1086,13 +1086,15 @@ function AddOns({ draft, product, disabled, onToggle, onGuide }: { draft: Draft;
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;
 	/** Owner, 23 Dec: steps 1–2 (desktop): the people are chosen here (the Tickets block with − N +). */
 	tickets?: Pick<StepFieldProps, 'up' | 'touch' | 'errors' | 'settings' | 'dis'> | null;
 	/** Batch 17: the promo code (desktop receipt and the phone sheet). */
 	promo?: PromoUi | null;
+	/** Owner, 23 Dec: online payment is on for this product (no total yet: "Choose an option…", not the driver line). */
+	onlinePay?: boolean;
 }) {
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -1119,7 +1121,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					)}
 					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
-					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : T.sumNote}</small>
+					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? T.payChooseFirst : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
@@ -1222,13 +1224,14 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo, onlinePay }: {
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 	/** Batch 16: the spot hold line (up = its popover opens upward). */
 	hold?: (up: boolean) => ReactNode;
 	/** Batch 17: the promo code lives in the "Your booking" sheet on phone. */
 	promo?: PromoUi | null;
+	onlinePay?: boolean;
 }) {
 	const [sheet, setSheet] = useState(false);
 	const est = loading ? null : estimateTotal(draft, product, day);
@@ -1257,7 +1260,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
 						{hold?.(false)}
 					</div>
 				</>

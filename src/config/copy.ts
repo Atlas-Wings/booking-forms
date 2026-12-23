@@ -125,6 +125,8 @@ export const EN = {
 	sendShort: 'Send request',
 	sending: 'Sending…',
 	sumNote: 'You pay the driver on the day, in cash. Nothing to pay now.',
+	/** Owner, 23 Dec: online payment, but no option (no total) yet. */
+	payChooseFirst: 'Choose an option to see what you pay now.',
 	failedT: 'Could not send.',
 	dupT: 'We already got your booking.',
 	dupP: 'It was sent a moment ago, so we did not send it again. Check your email for the confirmation, or contact us if you need help.',
