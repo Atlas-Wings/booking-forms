@@ -875,3 +875,16 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 /* Owner, 23 Dec: "Full" reads differently from "Higher price" by shape: a grey outlined pill (no price). */
 .cmd.full small.full-p, .dchip .dp.off.full { color: var(--text); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; padding: 0 calc(5 * var(--u)); font-weight: 600; line-height: 1.35; }
 .calm-f .lg.full { width: calc(16 * var(--u)); height: calc(10 * var(--u)); background: #fff; border: 1px solid #a1a1aa; border-radius: 99px; box-shadow: none; clip-path: none; }
+/* Owner, 23 Dec: the date tiles' prices fit big amounts (€1,234.50) inside the tile: a smaller tag whose notch, hole
+   and padding follow its text size (em), and the plain price (and the chosen tile's arrow) at the same size. On a
+   phone the text is also capped by the screen width (110 % stays inside), and the tiles get a little more room. The
+   dialog is unchanged. */
+.dchip .ptag { height: 1.6em; padding: 0 .37em 0 .84em; font-size: calc(9.5 * var(--u)); border-radius: 0 .37em .37em 0;
+	clip-path: polygon(.53em 0, 100% 0, 100% 100%, .53em 100%, 0 50%); transform: translateX(-.2em); letter-spacing: -.01em; }
+.dchip .ptag::before { left: .37em; width: .27em; height: .27em; margin-top: -.13em; }
+.dchip .dp { font-size: calc(9.5 * var(--u)); white-space: nowrap; letter-spacing: -.01em; }
+@media (max-width: 767px) {
+	.dchip { padding: 0 calc(2 * var(--u)); }
+	.dchip.more { flex-basis: min(calc(68.5 * var(--u)), 17vw); }
+	.dchip .ptag, .dchip .dp { font-size: min(calc(9.5 * var(--u)), 2.3vw); }
+}
