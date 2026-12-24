@@ -1138,25 +1138,11 @@ html[data-bg=grey] { --page: #f3f4f6; }
 @media (max-width: 767px) {
 	.ocard .oc-img.tier .tier-n { transform: scaleY(var(--tier-sy, 1.15)); transform-origin: 50% 0; } /* grows down, clear of the dots */
 }
-/* Owner, 24 Dec (car cards): bigger cards and a bigger car image that sits on the page as uploaded (no box, no frame,
-   nothing clipped: the image keeps its 3:2 shape in a 3:2 space, overflow visible). A car that doesn't fit the group
-   stays in the list, greyed out and not selectable, with a short note why. */
-.vcard { padding: calc(14.5 * var(--u)) calc(18 * var(--u)); gap: calc(16 * var(--u)); min-height: calc(112 * var(--u)); }
-.vcard b { font-size: calc(16 * var(--u)); }
-.vcard .two small { font-size: calc(12.5 * var(--u)); }
-.vcard .vc-p b { font-size: calc(19 * var(--u)); }
-.vc-img { width: calc(150 * var(--u)); height: calc(100 * var(--u)); overflow: visible; border-radius: 0; background: none; }
-.vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
-.vcard .vc-img.none { border-radius: calc(11 * var(--u) * var(--rk)); }
-.vcard.dis { opacity: 1; } .vcard.dis .vc-img img { filter: grayscale(1); opacity: .5; } .vcard.dis .two small { color: var(--faint); }
+/* Owner, 24 Dec (car cards): a car that doesn't fit the group stays in the list, greyed out and not selectable, with
+   a short note why (minimal styling: the card's look waits for the new "Choose your car" design). */
+.vcard.dis .vc-img img { filter: grayscale(1); opacity: .5; } .vcard.dis .two small { color: var(--faint); }
 .vcard .two small.vc-off { color: var(--muted); font-weight: 600; margin-top: calc(2 * var(--u)); align-items: flex-start; } .vcard .two small.vc-off svg { margin-top: .2em; }
 .novh + .vehs { margin-top: calc(9 * var(--u)); }
-@media (max-width: 767px) {
-	.vcard { padding: calc(11 * var(--u)) calc(12.5 * var(--u)); gap: calc(10 * var(--u)); min-height: calc(86 * var(--u)); }
-	.vc-img { width: calc(96 * var(--u)); height: calc(64 * var(--u)); } .vcard { gap: calc(8 * var(--u)); }
-	.vcard .two small:not(.vc-off) { white-space: nowrap; }
-	.vcard b { font-size: calc(15 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
-}
 /* Owner, 24 Dec (7th edit, computer): the level dots centred between the name and the holes (same gap on each side);
    the name and its stretch are unchanged. The holes start 8.9u from the right edge, so the last column is 9u and the
    dots sit in the column between (the small nudge evens the name's ink offset). */
