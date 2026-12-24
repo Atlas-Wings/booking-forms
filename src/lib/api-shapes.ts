@@ -66,14 +66,15 @@ type ServerPeople = { mode?: string;
 	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
 	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
-		/** Owner, 24 Dec: the class's cover image (asked of Backend; the transfer quote's VehicleQuote.imageUrl). */
+		/** Owner, 24 Dec: the class's cover image, a same-site path (/api/public/vehicle-classes/{classId}/images/{imageId}) or null. */
 		imageUrl?: string | null;
 		priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
 
-/** An image URL the page may show: https (http on a dev machine), or an inline image (the mock); else null. */
-const imageUrl = (v: unknown): string | null => {
+/** A vehicle class image: Backend sends a same-site path (/api/public/vehicle-classes/{id}/images/{id}), put on the
+ *  API base like the brand logo; also an http(s) link, or an inline image (the mock). Anything else: null. */
+const imageUrl = (v: unknown, apiBase: string): string | null => {
 	const u = typeof v === 'string' ? v.trim() : '';
-	return /^https:\/\/\S+$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]\S*$/i.test(u) || /^data:image\/(svg\+xml|png|webp|jpeg);/i.test(u) ? u : null;
+	return /^data:image\/(svg\+xml|png|webp|jpeg);/i.test(u) ? u : safeUrl(u, apiBase);
 };
 const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim() : d);
 const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
@@ -105,7 +106,7 @@ export function mapBrand(b: ServerBrand | undefined | null, apiBase = ''): Brand
 	};
 }
 
-function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>[number]): ProductOption | null {
+function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>[number], apiBase = ''): ProductOption | null {
 	if (!o || !str(o.id)) return null;
 	const prices: Record<string, number> = {}, oldPrices: Record<string, number> = {};
 	for (const p of o.prices ?? []) {
@@ -136,7 +137,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		pickup: mapPickup(o.pickup),
 		// The same rules and shape as a pickup by radius; the other drop-off modes have nothing to choose.
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
-		vehicles: mapVehicles(o.people),
+		vehicles: mapVehicles(o.people, apiBase),
 		itinerary: mapItinerary(o.itinerary),
 		tier: (TIERS as string[]).includes(str(o.tier)) ? (str(o.tier) as OptionTier) : null,
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
@@ -169,7 +170,7 @@ function mapRanges(raw: ServerPeople['priceRanges'] | undefined): SeatRange[] | 
 /** Batch 18: byVehicle → the vehicle cards; null = booked by people type (travelers, byType). Each vehicle's rows (whole
  *  vehicle for that group size): sorted, no gaps, inside 1..capacity; the first may start above 1. A vehicle with only
  *  "price" = one row 1..capacity. A vehicle the form can't price is left out; none left = null. ("bySeat" is gone.) */
-export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | null {
+export function mapVehicles(p: ServerPeople | null | undefined, apiBase = ''): VehicleRule | null {
 	if (!p || p.mode !== 'byVehicle') return null;
 	const vehicles: VehicleCard[] = [];
 	for (const v of p.vehicles ?? []) {
@@ -185,7 +186,7 @@ export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | n
 			if (price === null || !(price > 0)) continue;
 			ranges = [{ from: 1, to: cap, price, oldPrice: null }];
 		}
-		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, imageUrl: imageUrl(v.imageUrl), price: Math.min(...ranges.map((r) => r.price)), ranges });
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, imageUrl: imageUrl(v.imageUrl, apiBase), price: Math.min(...ranges.map((r) => r.price)), ranges });
 	}
 	if (!vehicles.length) return null;
 	vehicles.sort((a, b) => a.price - b.price);
@@ -240,7 +241,7 @@ function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleType
 export function mapProduct(p: ServerForm['product'], linkName: string | null = null, apiBase = ''): Product | null {
 	if (!p || !str(p.ref)) return null;
 	// An option needs start times, or open-hours windows (sync with the back office, 22 Dec: those were left out).
-	const options = (p.options ?? []).map(mapOption).filter((o): o is ProductOption => !!o && (o.startTimes.length > 0 || !!o.windows?.length))
+	const options = (p.options ?? []).map((o) => mapOption(o, apiBase)).filter((o): o is ProductOption => !!o && (o.startTimes.length > 0 || !!o.windows?.length))
 		.map((o) => (o.windows?.length ? { ...o, startTimes: [] } : o));
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
 	// Sync with the back office (22 Dec): an option is booked with its own people (types, travelers or seats); the

@@ -731,9 +731,9 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
 									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
 								<span className={`radio${on ? ' on' : ''}`} />
-								{/* Owner, 24 Dec: the class's cut-out on the soft green panel; a class without one shows a car mark
-								    while others have photos (the names stay in line); no photos at all = no panel. */}
-								{pics && <span className="vc-img" aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={22} />}</span>}
+								{/* Owner, 24 Dec: the class's image as uploaded (its green panel is baked in); a class without one shows a
+								    muted car mark while others have images (the names stay in line); no images at all = no box. */}
+								{pics && <span className={`vc-img${v.imageUrl ? '' : ' none'}`} aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={22} />}</span>}
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
 									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
