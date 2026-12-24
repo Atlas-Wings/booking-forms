@@ -1157,3 +1157,10 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.vcard .two small:not(.vc-off) { white-space: nowrap; }
 	.vcard b { font-size: calc(15 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
 }
+/* Owner, 24 Dec (7th edit, computer): the level dots centred between the name and the holes (same gap on each side);
+   the name and its stretch are unchanged. The holes start 8.9u from the right edge, so the last column is 9u and the
+   dots sit in the column between (the small nudge evens the name's ink offset). */
+@media (min-width: 768px) {
+	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) calc(29 * var(--u)) 1fr calc(9 * var(--u)); }
+	.ocard .oc-img.tier .tier-dots { grid-column: 3; margin-left: calc(.6 * var(--u)); }
+}

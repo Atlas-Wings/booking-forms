@@ -278,11 +278,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 									<label className="oc-main" htmlFor={rid}>
 										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
-										{o.tier ? <TierStub tier={o.tier} /> : (
-											<span className="oc-img" aria-hidden>
-												{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={25} />}
-											</span>
-										)}
+										{/* Owner, 24 Dec: no tier and no image = the Starter stub, empty (no name, no dots), holes kept. */}
+										{o.tier ? <TierStub tier={o.tier} /> : o.imageUrl ? (
+											<span className="oc-img" aria-hidden><img src={o.imageUrl} alt="" loading="lazy" /></span>
+										) : <span className="oc-img tier t-starter t-blank" aria-hidden />}
 										{/* Owner, 22 Dec: one row. The name and the description on the left; the price, and under it
 										    Free cancellation and the length, on the right (phone: a line under the text). */}
 										<span className="oc-l">
