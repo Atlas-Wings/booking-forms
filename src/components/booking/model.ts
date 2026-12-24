@@ -223,8 +223,13 @@ export function seatsLeftOf(optionId: string, day: DayAvailability | null | unde
 
 /** The pickup zones of the chosen option (null = no pickup to choose). */
 export const pickupRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.pickup ?? null;
-/** Batch 13: the drop-off zones by radius of the chosen option (null = no drop-off to choose). */
-export const dropoffRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.dropoff ?? null;
+/** Batch 13: the drop-off zones by radius of the chosen option (null = no drop-off to choose).
+ *  Owner, 24 Dec: with a pickup to choose, the drop-off only shows (and counts, and is checked) once the pickup row
+ *  is chosen; what the client already put in stays on the draft. */
+export const dropoffRule = (d: Draft, product: Product): PickupRule | null => {
+	const o = optionOf(d, product);
+	return o?.dropoff && (!o.pickup || pickupWhen(d)) ? o.dropoff : null;
+};
 
 /** The distance in km, like the server (haversine, mean Earth radius 6371.0088 km). */
 export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -421,7 +426,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (z === null) e.pickup = T.errPickupOut;
 		else if ((d.pickup?.address ?? '').trim().length > 200) e.pickup = T.errPickupLong;
 	}
-	const drop = option?.dropoff ?? null;
+	const drop = dropoffRule(d, product);
 	if (drop) {
 		const z = pickupZone(drop, d.dropoff);
 		if (z === undefined) e.dropoff = T.errDropoff;

@@ -261,7 +261,8 @@ export default function BookingApp() {
 	}, []);
 	/** Next: check the fields of this step first (they show their errors), then the next page. */
 	const next = () => {
-		const f = STEP_FIELDS[stepNo];
+		// Owner, 24 Dec: a drop-off still hidden (no pickup row chosen yet) is not marked: it shows without an error.
+		const f = STEP_FIELDS[stepNo].filter((k) => k !== 'dropoff' || !!(product && dropoffRule(draft, product)));
 		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
 		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }
 		// Owner, 22 Dec: step 2 ("Pickup & extras") is skipped when the option has nothing to choose there.
@@ -577,7 +578,7 @@ export default function BookingApp() {
 		const pin = m.includes('pinfree') ? 0.027 : m.includes('pin10') ? 0.072 : m.includes('pinout') ? 0.18 : null;
 		if (c && pin !== null) setDraft((d) => ({ ...d, pickup: { lat: c.lat + pin, lng: c.lng + 0.004, ...(m.includes('pin10') ? { address: 'Riad Dar Sara, route de Fes' } : {}) } }));
 		// The drop-off pin (mock_ui=dropfree | drop10 | dropout), the same way.
-		const dc = dropoffRule(draft, product)?.center;
+		const dc = optionOf(draft, product)?.dropoff?.center; // (the drop-off may still be hidden on this draft)
 		const dpin = m.includes('dropfree') ? 0.027 : m.includes('drop10') ? 0.072 : m.includes('dropout') ? 0.18 : null;
 		if (dc && dpin !== null) setDraft((d) => ({ ...d, dropoff: { lat: dc.lat + dpin, lng: dc.lng - 0.004, ...(m.includes('drop10') ? { address: 'Hotel Les Jardins de la Palmeraie' } : {}) } }));
 		setUi({ cal: m.includes('cal'), cc: m.includes('cc'), pastehint: m.includes('pastehint') });

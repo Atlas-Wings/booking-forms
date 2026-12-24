@@ -385,7 +385,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const later = when === 'later';
 	const now = when === 'now';
 	return (
-		<section className={`sec-b${errors[kind] ? ' has-err' : ''}`} id={`s-${kind}`} data-field={kind}>
+		<section className={`sec-b${errors[kind] ? ' has-err' : ''}${kind === 'dropoff' && pickupRule(draft, product) ? ' reveal' : ''}`} id={`s-${kind}`} data-field={kind}>
 			<h2>{tx.t}</h2>
 			{kind === 'pickup' ? (
 				// Owner, 23 Dec: one card like "Pay with" (two rows, a divider); only the chosen row opens. "Now" = the pickup as before; "Decide later" = a note.
@@ -943,7 +943,7 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
 				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : people) : T.noTickets}</span></li>}
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
-			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
+			{!short && dropoffRule(draft, product) && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, dropoffRule(draft, product)!)}>{dropoffText(draft, dropoffRule(draft, product)!)}</span></li>}
 		</ul>
 	);
 }
