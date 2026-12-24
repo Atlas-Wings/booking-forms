@@ -1128,3 +1128,13 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.ocard .oc-img.tier .tier-dots { grid-column: 4; gap: calc(1.5 * var(--u)); }
 	.ocard .oc-img.tier .tier-dots i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
 }
+/* Owner, 24 Dec (6th edit): the tier name stretched: taller, condensed letters (a scale across the letters only, so
+   the word's length stays within the card). Computer: the name section takes all the room up to a 1u gap before the
+   dots, and the letters are scaled to fill it. Phone: the letters are a little taller where the band has room. */
+@media (min-width: 768px) {
+	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) 1fr calc(1 * var(--u)) calc(8 * var(--u)) calc(18 * var(--u)); }
+	.ocard .oc-img.tier .tier-n { margin-left: calc(1 * var(--u)); transform: rotate(180deg) scaleX(var(--tier-sx, 1.5)); } /* the ink then spans 9u to 38u */
+}
+@media (max-width: 767px) {
+	.ocard .oc-img.tier .tier-n { transform: scaleY(var(--tier-sy, 1.15)); transform-origin: 50% 0; } /* grows down, clear of the dots */
+}
