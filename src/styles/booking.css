@@ -1112,7 +1112,9 @@ html[data-bg=grey] { --page: #f3f4f6; }
    strip of the stub showed the card behind it). The stub is the tier colour edge to edge, the holes punched into it;
    the room left of the holes is split equally between the name and the level dots, with a small margin on the left. */
 @media (min-width: 768px) {
-	.ocard .oc-img.tier { display: grid; grid-template-columns: calc(3 * var(--u)) 1fr 1fr calc(13 * var(--u)); align-items: center; justify-items: center; gap: 0; padding: var(--pe) 0; }
-	.ocard .oc-img.tier .tier-n { grid-column: 2; grid-row: 1; font-size: min(calc(24 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
+	/* (4th edit) 9u margin on the left and 9u clear before the holes (they start 8.9u from the right edge), the rest
+	   split equally; one name size for all tiers (17u fits its 19u section with room on both sides). */
+	.ocard .oc-img.tier { display: grid; grid-template-columns: calc(9 * var(--u)) 1fr 1fr calc(18 * var(--u)); align-items: center; justify-items: center; gap: 0; padding: var(--pe) 0; }
+	.ocard .oc-img.tier .tier-n { grid-column: 2; grid-row: 1; font-size: min(calc(17 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
 	.ocard .oc-img.tier .tier-dots { grid-column: 3; grid-row: 1; }
 }
