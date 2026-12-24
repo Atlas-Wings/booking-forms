@@ -1066,3 +1066,5 @@ html[data-bg=grey] { --page: #f3f4f6; }
 			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
 		mask-composite: intersect; }
 }
+/* Owner, 24 Dec: the pickup card starts with no row chosen; Next without a choice marks the card like any field. */
+.sec-b.has-err .pk-when:not(:has(.pm-r.on)) { border-color: var(--bad); }

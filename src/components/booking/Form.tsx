@@ -14,7 +14,7 @@ import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf } from './model';
+	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, useIsPhone, waLink } from './ui';
 
@@ -381,19 +381,21 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const wa = waLink(settings.helpWhatsapp, `${tx.outT}: ${product.name}`);
 	const price = (n: number) => (n > 0 ? T.pickupPlus(money(n)) : tx.free);
 	const id = `f-${kind}`;
-	const later = kind === 'pickup' && !!draft.pickupLater;
+	const when = kind === 'pickup' ? pickupWhen(draft) : null;
+	const later = when === 'later';
+	const now = when === 'now';
 	return (
 		<section className={`sec-b${errors[kind] ? ' has-err' : ''}`} id={`s-${kind}`} data-field={kind}>
 			<h2>{tx.t}</h2>
 			{kind === 'pickup' ? (
 				// Owner, 23 Dec: one card like "Pay with" (two rows, a divider); only the chosen row opens. "Now" = the pickup as before; "Decide later" = a note.
 				<div className="pm pk-when" role="radiogroup" aria-label={tx.t}>
-					<div className={`pm-r${later ? '' : ' on'}`}>
+					<div className={`pm-r${now ? ' on' : ''}`}>
 						<label className="pm-t">
-							<input type="radio" name="pickup-when" className="sr-only" checked={!later} disabled={dis} onChange={() => { up({ pickupLater: false }); touch(kind); }} />
-							<span className={`radio${later ? '' : ' on'}`} /><b>{T.pickupNowT}</b>
+							<input type="radio" name="pickup-when" className="sr-only" checked={now} disabled={dis} aria-describedby={errors[kind] && !when ? `${id}-when-err` : undefined} onChange={() => { up({ pickupLater: false }); touch(kind); }} />
+							<span className={`radio${now ? ' on' : ''}`} /><b>{T.pickupNowT}</b>
 						</label>
-						{!later && <div className="pm-b">
+						{now && <div className="pm-b">
 							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 							{rule.mode === 'places' ? (
 								<div className="pk-places" role="radiogroup" aria-label={tx.t}>
@@ -452,13 +454,15 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 					</div>
 					<div className={`pm-r${later ? ' on' : ''}`}>
 						<label className="pm-t">
-							<input type="radio" name="pickup-when" className="sr-only" checked={later} disabled={dis} onChange={() => { up({ pickupLater: true }); touch(kind); }} />
+							<input type="radio" name="pickup-when" className="sr-only" checked={later} disabled={dis} aria-describedby={errors[kind] && !when ? `${id}-when-err` : undefined} onChange={() => { up({ pickupLater: true }); touch(kind); }} />
 							<span className={`radio${later ? ' on' : ''}`} /><b>{T.pickupLaterT}</b>
 						</label>
 						{later && <div className="pm-b"><p className="pk-later"><Ic n="Whatsapp" size={16} className="wa-i" />{T.pickupLaterP}</p></div>}
 					</div>
 				</div>
-			) : (
+			) : null}
+			{kind === 'pickup' && errors[kind] && !when && <span className="ferr" id={`${id}-when-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
+			{kind === 'pickup' ? null : (
 				<>
 			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 			{rule.mode === 'places' ? (
@@ -910,6 +914,8 @@ function pickupText(product: Product, draft: Draft): string {
 	if (rule && draft.pickupLater) return T.pickupLaterLine;
 	const z = pickupZone(rule, draft.pickup);
 	if (rule && z) return z.place ?? (draft.pickup?.address?.trim() || T.pickupOnMap(String(z.ringKm)));
+	// Owner, 24 Dec: a pickup to choose and none chosen yet (like the drop-off's "not chosen yet").
+	if (rule) return T.pickupNotYet;
 	return product.pickup.note ?? T.pickupLine;
 }
 

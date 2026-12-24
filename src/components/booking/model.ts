@@ -27,7 +27,8 @@ export interface Draft {
 	guide?: boolean;
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
-	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}). */
+	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}).
+	 *  Owner, 24 Dec: nothing is chosen at first: undefined = neither row, false = "Choose my pickup now", true = later. */
 	pickupLater?: boolean;
 	/** The pickup point, for an option with pickup zones (null = not chosen yet). */
 	pickup: PickupChoice | null;
@@ -350,6 +351,12 @@ export function addOnAmount(a: AddOn, d: Draft): number {
 	return Math.round(sum * 100) / 100;
 }
 
+/** Owner, 24 Dec: the pickup row chosen on step 2: "now", "later", or null (none yet). A point already on the draft
+ *  (a restored or test draft) counts as "now". */
+export function pickupWhen(d: Draft): 'now' | 'later' | null {
+	return d.pickupLater === true ? 'later' : d.pickupLater === false || d.pickup ? 'now' : null;
+}
+
 export function estimateTotal(d: Draft, product: Product, day: DayAvailability | null): number | null {
 	// An option closed or sold out that day has no price (the form shows why and blocks Next).
 	if (optionDay(d.optionId, day) !== 'open' && day?.status === 'open') return null;
@@ -406,8 +413,9 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	const cap = capOf(product, d.optionId);
 	const left = seatsLeftOf(d.optionId, day);
 	const rule = option?.pickup ?? null;
-	// Owner, 23 Dec: "Decide later" needs no point now.
-	if (rule && !d.pickupLater) {
+	// Owner, 23 Dec: "Decide later" needs no point now. Owner, 24 Dec: one of the two rows must be chosen.
+	if (rule && !pickupWhen(d)) e.pickup = T.errPickupWhen;
+	else if (rule && !d.pickupLater) {
 		const z = pickupZone(rule, d.pickup);
 		if (z === undefined) e.pickup = T.errPickup;
 		else if (z === null) e.pickup = T.errPickupOut;
