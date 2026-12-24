@@ -1004,11 +1004,16 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .pbar > .hold { margin: calc(-2 * var(--u)) 0 0; padding-top: calc(7 * var(--u)); padding-bottom: calc(7 * var(--u)); }
 /* Owner, 24 Dec: the receipt's free cancellation and lower-day-price lines sit right under the estimated total. */
 .sum-b > .tot + .perks { margin-top: calc(-5.5 * var(--u)); }
-/* Owner, 24 Dec: "More dates" on two lines ("More" over "dates"), the chevron at the side, centred between them (phone too). */
-.dchip.more b { display: inline-flex; align-items: center; gap: calc(3.5 * var(--u)); }
-.dchip.more .md-t { display: flex; flex-direction: column; align-items: center; }
-.dchip.more b svg, .dchip.more b svg:only-child { display: block; flex: none; margin: 0; vertical-align: 0; }
-@media (max-width: 767px) { .dchip.more b { gap: calc(2.5 * var(--u)); } }
+/* Owner, 24 Dec (2nd edit): "More dates" on one line in a smaller size, the chevron centred on it, a bigger calendar
+   icon; the tile keeps its size. */
+.dchip.more { gap: calc(6 * var(--u)); }
+.dchip.more > svg { width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
+.dchip.more b { display: inline-flex; align-items: center; gap: calc(2.5 * var(--u)); white-space: nowrap; font-size: calc(10.5 * var(--u)); }
+.dchip.more b svg { display: block; flex: none; margin: 0; vertical-align: 0; }
+@media (max-width: 767px) {
+	.dchip.more { gap: calc(5 * var(--u)); } .dchip.more > svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+	.dchip.more b { font-size: calc(9 * var(--u)); gap: calc(1.5 * var(--u)); } .dchip.more b svg { display: block; width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
+}
 
 /* Owner, 24 Dec (design t6e, "Level colours + Tear-line holes"): an option's tier on its ticket stub, in place of the
    image. The name in Anton, upper case, standing up, with 5 level dots; each tier a little deeper green, its colour
