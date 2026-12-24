@@ -392,7 +392,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 				<div className="pm pk-when" role="radiogroup" aria-label={tx.t}>
 					<div className={`pm-r${now ? ' on' : ''}`}>
 						<label className="pm-t">
-							<input type="radio" name="pickup-when" className="sr-only" checked={now} disabled={dis} aria-describedby={errors[kind] && !when ? `${id}-when-err` : undefined} onChange={() => { up({ pickupLater: false }); touch(kind); }} />
+							<input type="radio" name="pickup-when" className="sr-only" checked={now} disabled={dis} aria-describedby={errors[kind] && !when ? `${id}-when-err` : undefined} onChange={() => up({ pickupLater: false })} /* not marked: the point gets its own check later */ />
 							<span className={`radio${now ? ' on' : ''}`} /><b>{T.pickupNowT}</b>
 						</label>
 						{now && <div className="pm-b">
