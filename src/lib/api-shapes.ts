@@ -4,7 +4,8 @@
 import { parseLook } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary, OptionTier } from './types';
+import { TIERS } from './types';
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -46,7 +47,9 @@ export interface ServerForm {
 				dropoff?: { mode?: string; note?: string | null; center?: { lat?: number; lng?: number; label?: string | null } | null;
 					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
 				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
-				itinerary?: unknown }[];
+				itinerary?: unknown;
+				/** Owner, 24 Dec: STARTER | CLASSIC | MOST_POPULAR | PREMIUM | ULTIMATE | null. */
+				tier?: string | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -128,6 +131,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people),
 		itinerary: mapItinerary(o.itinerary),
+		tier: (TIERS as string[]).includes(str(o.tier)) ? (str(o.tier) as OptionTier) : null,
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
 	};

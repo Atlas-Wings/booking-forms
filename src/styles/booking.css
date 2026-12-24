@@ -2,6 +2,8 @@
    Ported from design/booking-form/v3-headout-style/src/bf3.css (owner approved 9 Dec 2026):
    the summary card has the receipt SHAPE (receipt2), the details are v4 (one phone field with a flag country list). */
 @import '@fontsource-variable/plus-jakarta-sans';
+/* Owner, 24 Dec: Anton for the option tier names (self-hosted, latin only, loaded only when a tier shows). */
+@import '@fontsource/anton/latin-400.css';
 /* Batch 16c (Form settings → appearance.font): all six are self-hosted; a browser only downloads the one in use. */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/dm-sans';
@@ -1007,3 +1009,60 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .dchip.more .md-t { display: flex; flex-direction: column; align-items: center; }
 .dchip.more b svg, .dchip.more b svg:only-child { display: block; flex: none; margin: 0; vertical-align: 0; }
 @media (max-width: 767px) { .dchip.more b { gap: calc(2.5 * var(--u)); } }
+
+/* Owner, 24 Dec (design t6e, "Level colours + Tear-line holes"): an option's tier on its ticket stub, in place of the
+   image. The name in Anton, upper case, standing up, with 5 level dots; each tier a little deeper green, its colour
+   right up to the top edge; Most popular = the strong glossy green with white text. A column of punched holes (a mask)
+   just inside the stub edge is the tear line: only inside the strip, the ends by the card edge and notches stay solid.
+   Phone: a band on top of the card with a row of holes along its bottom and a notch on each side. */
+.ocard .oc-img.tier { --dk: 0%; --c: color-mix(in oklab, var(--brand) var(--dk), var(--brand-soft)); --c2: color-mix(in oklab, var(--brand) var(--dk), var(--brand-tint));
+	--pe: calc(12 * var(--u)); --len: 4;
+	--hole: radial-gradient(circle at calc(100% - 6.5 * var(--u)) 50%, #0000 calc(2.4 * var(--u)), #000 calc(2.4 * var(--u) + .6px));
+	container-type: size; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: calc(7 * var(--u)); padding: var(--pe) 0;
+	background: linear-gradient(170deg, color-mix(in oklab, var(--c) 90%, #fff), var(--c) 35%, var(--c2)); color: var(--brand-d);
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 14%, transparent);
+	-webkit-mask: var(--hole) right top / 100% calc(10.5 * var(--u)) round content-box content-box, linear-gradient(#000 0 0) top / 100% var(--pe) no-repeat border-box, linear-gradient(#000 0 0) bottom / 100% var(--pe) no-repeat border-box;
+	mask: var(--hole) right top / 100% calc(10.5 * var(--u)) round content-box content-box, linear-gradient(#000 0 0) top / 100% var(--pe) no-repeat border-box, linear-gradient(#000 0 0) bottom / 100% var(--pe) no-repeat border-box; }
+.ocard .oc-img.tier::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .55) 50%, transparent 62%); }
+.ocard .oc-img.t-classic { --dk: 12%; }
+.ocard .oc-img.t-premium { --dk: 24%; }
+.ocard .oc-img.t-ultimate { --dk: 38%; color: color-mix(in oklab, var(--brand-d) 80%, #000); }
+.ocard .oc-img.t-most-popular { --len: 6.3; background: linear-gradient(170deg, color-mix(in oklab, var(--brand) 84%, #fff), color-mix(in oklab, var(--brand) 84%, #000)); color: #fff; box-shadow: none; }
+.ocard .oc-img.t-most-popular::after { background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .18) 50%, transparent 60%); }
+/* the name: as big as the strip allows (a short card makes it smaller, never cut) */
+.tier-n { position: relative; z-index: 1; writing-mode: vertical-rl; transform: rotate(180deg); font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase;
+	letter-spacing: .05em; line-height: 1; white-space: nowrap; font-size: min(calc(26 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
+/* the level dots (the name reads bottom to top, so do they); shifted left, clear of the holes */
+.tier-dots { position: relative; z-index: 1; display: flex; flex-direction: column-reverse; gap: calc(4 * var(--u)); margin-right: calc(20 * var(--u)); }
+.tier-dots i { width: calc(6.5 * var(--u)); height: calc(6.5 * var(--u)); border-radius: 50%; background: currentColor; opacity: .22; }
+.tier-dots i.on { opacity: 1; } .t-most-popular .tier-dots i { opacity: .35; } .t-most-popular .tier-dots i.on { opacity: 1; }
+/* the holes ARE the stub's perforation (the times part keeps its own dashed cut) */
+@media (min-width: 768px) { .ocard:has(.oc-img.tier) .tk-perf:not(.r) { display: none; } }
+@media (max-width: 767px) {
+	.ocard .oc-img.tier { --pe: calc(16 * var(--u)); --hole: radial-gradient(circle at 50% calc(100% - 5 * var(--u)), #0000 calc(2.4 * var(--u)), #000 calc(2.4 * var(--u) + .6px));
+		display: flex; order: -1; height: calc(56 * var(--u)); min-height: 0; padding: 0 var(--pe); gap: calc(12 * var(--u));
+		-webkit-mask: var(--hole) left bottom / calc(10.5 * var(--u)) 100% round content-box content-box, linear-gradient(#000 0 0) left / var(--pe) 100% no-repeat border-box, linear-gradient(#000 0 0) right / var(--pe) 100% no-repeat border-box;
+		mask: var(--hole) left bottom / calc(10.5 * var(--u)) 100% round content-box content-box, linear-gradient(#000 0 0) left / var(--pe) 100% no-repeat border-box, linear-gradient(#000 0 0) right / var(--pe) 100% no-repeat border-box; }
+	.tier-n { writing-mode: horizontal-tb; transform: none; letter-spacing: .07em; margin-bottom: calc(5 * var(--u)); font-size: min(calc(34 * var(--u)), calc((100cqw - 72 * var(--u)) / var(--len))); }
+	.tier-dots { flex-direction: row; gap: calc(5 * var(--u)); margin: 0 0 calc(5 * var(--u)); }
+	.tier-dots i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+	/* a notch on each side where the band meets the card (--y0, from Form.tsx), with the two cuts' notches */
+	.ocard:has(.oc-img.tier) {
+		-webkit-mask: radial-gradient(circle at 0 var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at 0 var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
+			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		mask-composite: intersect; }
+	.ocard:has(.oc-img.tier) .tk-in {
+		-webkit-mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
+			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		mask-composite: intersect; }
+}

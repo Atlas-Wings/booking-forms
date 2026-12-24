@@ -6,7 +6,8 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, OptionTier } from '../../lib/types';
+import { TIERS } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
@@ -198,6 +199,9 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			c.style.setProperty('--y1', phone && cuts[0] ? `${cuts[0]}px` : '-99px');
 			c.style.setProperty('--y2', phone && cuts[1] ? `${cuts[1]}px` : '-99px');
 			c.dataset.cuts = String(phone ? cuts.length : 0);
+			// A tier band on top (owner, 24 Dec): its notches sit where the band meets the option's text.
+			const band = phone && c.querySelector('.oc-img.tier') ? c.querySelector<HTMLElement>('.oc-l') : null;
+			c.style.setProperty('--y0', band ? `${band.getBoundingClientRect().top - top}px` : '-99px');
 		});
 		measure();
 		const ro = new ResizeObserver(measure);
@@ -274,9 +278,11 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 									<label className="oc-main" htmlFor={rid}>
 										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
-										<span className="oc-img" aria-hidden>
-											{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={25} />}
-										</span>
+										{o.tier ? <TierStub tier={o.tier} /> : (
+											<span className="oc-img" aria-hidden>
+												{o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" /> : <Ic n="Gallery" size={25} />}
+											</span>
+										)}
 										{/* Owner, 22 Dec: one row. The name and the description on the left; the price, and under it
 										    Free cancellation and the length, on the right (phone: a line under the text). */}
 										<span className="oc-l">
@@ -933,6 +939,20 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 			{!short && option?.dropoff && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, option.dropoff)}>{dropoffText(draft, option.dropoff)}</span></li>}
 		</ul>
+	);
+}
+
+/** Owner, 24 Dec (design t6e): the option's tier on its ticket stub, in place of the image. The name in Anton, upper
+ *  case, standing up (a band on top on a phone), with level dots; each tier a deeper green, Most popular the strong
+ *  glossy green; a column (phone: a row) of punched holes as the tear line. The name and level are read out. */
+function TierStub({ tier }: { tier: OptionTier }) {
+	const level = TIERS.indexOf(tier) + 1;
+	return (
+		<span className={`oc-img tier t-${tier.toLowerCase().replace('_', '-')}`}>
+			<span className="sr-only">{T.tierSr(T.tierNames[tier], level)}</span>
+			<span className="tier-n" aria-hidden>{T.tierNames[tier]}</span>
+			<span className="tier-dots" aria-hidden>{TIERS.map((t, i) => <i key={t} className={i < level ? 'on' : undefined} />)}</span>
+		</span>
 	);
 }
 
