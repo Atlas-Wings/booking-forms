@@ -224,11 +224,12 @@ export function seatsLeftOf(optionId: string, day: DayAvailability | null | unde
 /** The pickup zones of the chosen option (null = no pickup to choose). */
 export const pickupRule = (d: Draft, product: Product): PickupRule | null => optionOf(d, product)?.pickup ?? null;
 /** Batch 13: the drop-off zones by radius of the chosen option (null = no drop-off to choose).
- *  Owner, 24 Dec: with a pickup to choose, the drop-off only shows (and counts, and is checked) once the pickup row
- *  is chosen; what the client already put in stays on the draft. */
+ *  Owner, 24 Dec: with a pickup to choose, the drop-off only shows (and counts, and is checked) with "Choose my pickup
+ *  now"; with nothing chosen or "Decide later" it is decided later with the pickup. What the client already put in
+ *  stays on the draft. An option with a drop-off and no pickup always shows it. */
 export const dropoffRule = (d: Draft, product: Product): PickupRule | null => {
 	const o = optionOf(d, product);
-	return o?.dropoff && (!o.pickup || pickupWhen(d)) ? o.dropoff : null;
+	return o?.dropoff && (!o.pickup || pickupWhen(d) === 'now') ? o.dropoff : null;
 };
 
 /** The distance in km, like the server (haversine, mean Earth radius 6371.0088 km). */

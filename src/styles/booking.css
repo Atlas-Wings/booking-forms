@@ -1068,7 +1068,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 }
 /* Owner, 24 Dec: the pickup card starts with no row chosen; Next without a choice marks the card like any field. */
 .sec-b.has-err .pk-when:not(:has(.pm-r.on)) { border-color: var(--bad); }
-/* Owner, 24 Dec: the drop-off appears once the pickup row is chosen, with a soft reveal (it opens below the pickup
+/* Owner, 24 Dec: the drop-off appears with "Choose my pickup now", with a soft reveal (it opens below the pickup
    card, so nothing above it moves). */
 .sec-b.reveal { animation: sec-reveal .38s ease-out both; }
 @keyframes sec-reveal { from { opacity: 0; transform: translateY(calc(-6 * var(--u))); } to { opacity: 1; transform: none; } }

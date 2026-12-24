@@ -261,7 +261,7 @@ export default function BookingApp() {
 	}, []);
 	/** Next: check the fields of this step first (they show their errors), then the next page. */
 	const next = () => {
-		// Owner, 24 Dec: a drop-off still hidden (no pickup row chosen yet) is not marked: it shows without an error.
+		// Owner, 24 Dec: a drop-off still hidden (no "Choose my pickup now" yet) is not marked: it shows without an error.
 		const f = STEP_FIELDS[stepNo].filter((k) => k !== 'dropoff' || !!(product && dropoffRule(draft, product)));
 		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
 		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }
