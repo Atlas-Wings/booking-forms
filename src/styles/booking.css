@@ -1118,3 +1118,13 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.ocard .oc-img.tier .tier-n { grid-column: 2; grid-row: 1; font-size: min(calc(17 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
 	.ocard .oc-img.tier .tier-dots { grid-column: 3; grid-row: 1; }
 }
+/* Owner, 24 Dec (5th edit, computer): tighter level dots in a narrow column, and the room saved goes to the name as a
+   bigger size (one size for all tiers). Kept: 9u margin on the left, 9u clear before the holes. 23u is the largest
+   size whose "MOST POPULAR" fits the Most popular card's stub height (the container rule still shrinks it on a
+   shorter card). */
+@media (min-width: 768px) {
+	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) 1fr calc(2 * var(--u)) calc(8 * var(--u)) calc(18 * var(--u)); }
+	.ocard .oc-img.tier .tier-n { grid-column: 2; font-size: min(calc(23 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
+	.ocard .oc-img.tier .tier-dots { grid-column: 4; gap: calc(1.5 * var(--u)); }
+	.ocard .oc-img.tier .tier-dots i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+}
