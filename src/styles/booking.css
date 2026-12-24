@@ -1080,3 +1080,13 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard.on .vc-img { background: linear-gradient(160deg, #fff, var(--brand-soft)); }
 .vcard.dis .vc-img { filter: grayscale(1); opacity: .55; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(46 * var(--u)); padding: calc(3 * var(--u)) calc(4.5 * var(--u)); } }
+
+/* Owner, 24 Dec (2nd edit): tighter level dots, more room between the dots and the name, so the name sits further from
+   the stub's left edge (desktop); on a phone the dots on one line above the name, both centred, in a taller band. */
+.ocard .oc-img.tier { justify-content: flex-start; gap: calc(9 * var(--u)); padding-left: calc(9 * var(--u)); }
+.tier-dots { gap: calc(2.5 * var(--u)); margin-right: 0; }
+@media (max-width: 767px) {
+	.ocard .oc-img.tier { flex-direction: column; justify-content: center; gap: calc(4 * var(--u)); height: calc(70 * var(--u)); padding: 0 var(--pe); }
+	.tier-dots { order: -1; gap: calc(3 * var(--u)); margin: 0; }
+	.tier-n { margin: 0 0 calc(10 * var(--u)); font-size: min(calc(34 * var(--u)), calc((100cqw - 8 * var(--u)) / var(--len))); } /* clear of the holes */
+}
