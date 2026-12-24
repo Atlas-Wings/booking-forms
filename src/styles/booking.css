@@ -1108,3 +1108,11 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vcard .vc-img.none { display: grid; place-items: center; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(48 * var(--u)); } }
+/* Owner, 24 Dec (3rd edit, computer): no white strap in the stub (the 9u left padding shrank the holes' mask box, so a
+   strip of the stub showed the card behind it). The stub is the tier colour edge to edge, the holes punched into it;
+   the room left of the holes is split equally between the name and the level dots, with a small margin on the left. */
+@media (min-width: 768px) {
+	.ocard .oc-img.tier { display: grid; grid-template-columns: calc(3 * var(--u)) 1fr 1fr calc(13 * var(--u)); align-items: center; justify-items: center; gap: 0; padding: var(--pe) 0; }
+	.ocard .oc-img.tier .tier-n { grid-column: 2; grid-row: 1; font-size: min(calc(24 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
+	.ocard .oc-img.tier .tier-dots { grid-column: 3; grid-row: 1; }
+}
