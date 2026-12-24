@@ -936,7 +936,7 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	);
 }
 
-/** Under the receipt's Pay button: "Free cancellation until …" and "Lower price on this day [price tag]" (owner, 22 Dec). */
+/** Under the receipt's estimated total: "Free cancellation until …" and "Lower price on this day [price tag]" (owner, 22 Dec). */
 function Perks({ product, draft, day }: { product: Product; draft: Draft; day: DayAvailability | null }) {
 	const lead = draft.optionId ? dayLead(product, draft.optionId, day) : null;
 	const low = !!lead && lead.low && lead.price !== null;
@@ -1153,12 +1153,12 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					)}
 					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
+					{/* Owner, 24 Dec: free cancellation and a lower day price right under the estimated total (was under the Pay button). */}
+					{!loading && <Perks product={product} draft={draft} day={day} />}
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? T.payChooseFirst : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
-					{/* Owner, 22 Dec: free cancellation and a lower day price under the Pay button (moved, not copied). */}
-					{!loading && <Perks product={product} draft={draft} day={day} />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>

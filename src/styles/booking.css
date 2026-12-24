@@ -1000,3 +1000,5 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .side > .rshape + .it-card { margin-top: calc(14.5 * var(--u)); }
 .sheet > .hold { margin: calc(5.5 * var(--u)) 0 calc(12.5 * var(--u)); }
 .pbar > .hold { margin: calc(-2 * var(--u)) 0 0; padding-top: calc(7 * var(--u)); padding-bottom: calc(7 * var(--u)); }
+/* Owner, 24 Dec: the receipt's free cancellation and lower-day-price lines sit right under the estimated total. */
+.sum-b > .tot + .perks { margin-top: calc(-5.5 * var(--u)); }
