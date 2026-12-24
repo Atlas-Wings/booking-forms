@@ -966,16 +966,15 @@ function TierStub({ tier }: { tier: OptionTier }) {
 	);
 }
 
-/** Under the receipt's estimated total: "Free cancellation until …" and "Lower price on this day [price tag]" (owner, 22 Dec). */
-function Perks({ product, draft, day }: { product: Product; draft: Draft; day: DayAvailability | null }) {
+/** The receipt's notes (owner, 24 Dec): "Lower price on this day [price tag]" under the estimated total (part "low");
+ *  "Free cancellation until …" under the Pay button, left (part "free"; the end of the sheet on a phone). */
+function Perks({ product, draft, day, part }: { product: Product; draft: Draft; day: DayAvailability | null; part: 'low' | 'free' }) {
+	if (part === 'free') return product.freeCancellationHours ? <div className="perks"><FreeLine product={product} draft={draft} /></div> : null;
 	const lead = draft.optionId ? dayLead(product, draft.optionId, day) : null;
-	const low = !!lead && lead.low && lead.price !== null;
-	const free = !!product.freeCancellationHours;
-	if (!free && !low) return null;
+	if (!lead || !lead.low || lead.price === null) return null;
 	return (
 		<div className="perks">
-			<FreeLine product={product} draft={draft} />
-			{low && <span className="free lowday"><Ic n="Verify" v="Bold" size={14.5} />{T.dayDiscount}<PriceTag price={moneyFmt(product.currency)(lead!.price!)} low /></span>}
+			<span className="free lowday"><Ic n="Verify" v="Bold" size={14.5} />{T.dayDiscount}<PriceTag price={moneyFmt(product.currency)(lead.price)} low /></span>
 		</div>
 	);
 }
@@ -1183,12 +1182,14 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					)}
 					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
-					{/* Owner, 24 Dec: free cancellation and a lower day price right under the estimated total (was under the Pay button). */}
-					{!loading && <Perks product={product} draft={draft} day={day} />}
+					{/* Owner, 24 Dec: the lower day price right under the estimated total. */}
+					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? T.payChooseFirst : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
+					{/* Owner, 24 Dec: free cancellation always under the Pay button again, left (as before). */}
+					{!loading && <Perks product={product} draft={draft} day={day} part="free" />}
 					{!inSheet && <Legal brand={brand} />}
 				</div>
 			</aside>
