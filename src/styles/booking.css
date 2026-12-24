@@ -1073,3 +1073,10 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .sec-b.reveal { animation: sec-reveal .38s ease-out both; }
 @keyframes sec-reveal { from { opacity: 0; transform: translateY(calc(-6 * var(--u))); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sec-b.reveal { animation: none; } }
+/* Owner, 24 Dec: the vehicle class cut-out by the name and seats on step 2, over a soft green panel (as in Transfer
+   settings › Vehicle classes). Desktop 92 × 56, phone 72 × 46 (at 100 %). */
+.vc-img { flex: none; position: relative; display: grid; place-items: center; width: calc(92 * var(--u)); height: calc(56 * var(--u)); padding: calc(4 * var(--u)) calc(6 * var(--u)); border-radius: calc(9 * var(--u) * var(--rk)); background: linear-gradient(160deg, var(--brand-soft), var(--brand-tint)); color: var(--brand); overflow: hidden; }
+.vc-img img { width: 100%; height: 100%; object-fit: contain; }
+.vcard.on .vc-img { background: linear-gradient(160deg, #fff, var(--brand-soft)); }
+.vcard.dis .vc-img { filter: grayscale(1); opacity: .55; }
+@media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(46 * var(--u)); padding: calc(3 * var(--u)) calc(4.5 * var(--u)); } }

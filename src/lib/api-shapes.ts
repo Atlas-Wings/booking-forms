@@ -66,8 +66,15 @@ type ServerPeople = { mode?: string;
 	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
 	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
+		/** Owner, 24 Dec: the class's cover image (asked of Backend; the transfer quote's VehicleQuote.imageUrl). */
+		imageUrl?: string | null;
 		priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
 
+/** An image URL the page may show: https (http on a dev machine), or an inline image (the mock); else null. */
+const imageUrl = (v: unknown): string | null => {
+	const u = typeof v === 'string' ? v.trim() : '';
+	return /^https:\/\/\S+$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]\S*$/i.test(u) || /^data:image\/(svg\+xml|png|webp|jpeg);/i.test(u) ? u : null;
+};
 const str = (v: unknown, d = '') => (typeof v === 'string' && v.trim() ? v.trim() : d);
 const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
 const money = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
@@ -178,7 +185,7 @@ export function mapVehicles(p: ServerPeople | null | undefined): VehicleRule | n
 			if (price === null || !(price > 0)) continue;
 			ranges = [{ from: 1, to: cap, price, oldPrice: null }];
 		}
-		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, price: Math.min(...ranges.map((r) => r.price)), ranges });
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, imageUrl: imageUrl(v.imageUrl), price: Math.min(...ranges.map((r) => r.price)), ranges });
 	}
 	if (!vehicles.length) return null;
 	vehicles.sort((a, b) => a.price - b.price);

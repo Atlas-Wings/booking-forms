@@ -86,6 +86,8 @@ export interface VehicleCard {
 	id: string; // vehicleClassId
 	name: string;
 	maxPeople: number; // the vehicle class capacity
+	/** Owner, 24 Dec: the vehicle class's cover image (Transfer settings › Vehicle classes); null = none. */
+	imageUrl?: string | null;
 	price: number; // the cheapest row (the whole vehicle)
 	ranges: SeatRange[]; // the price rows: whole vehicle for that group size; sorted, no gaps (the first may start above 1)
 }

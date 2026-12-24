@@ -67,6 +67,12 @@ const IT_GROUP: Itinerary = { route: null, stops: [
 const IT_PRIVATE: Itinerary = { route: null, stops: [
 	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Agafay viewpoint', lat: 31.4529, lng: -8.1676 },
 	{ name: 'Asni village', lat: 31.2465, lng: -7.98 }, { name: 'Imlil', lat: 31.1367, lng: -7.9196 }, { name: 'Lunch by the river, Ourika', lat: 31.3283, lng: -7.7487 }] };
+/** Owner, 24 Dec: stand-in vehicle class cut-outs (the back office stores photos; these are drawn here for the mock).
+ *  The minibus has none, to show a class without an image. */
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+const IMG_CAR = svgUrl("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 110'><ellipse cx='120' cy='100' rx='108' ry='6' fill='#000' opacity='.18'/><path d='M14 78c0-12 6-19 18-21l38-6 30-22c6-4 12-6 20-6h46c9 0 16 3 22 9l20 20 16 3c8 2 12 7 12 15v10c0 4-3 7-7 7H21c-4 0-7-3-7-7z' fill='#f4f5f7' stroke='#c7ccd3' stroke-width='2'/><path d='M80 52l26-19c4-3 9-4 14-4h22v23zM150 29h18c6 0 11 2 15 6l17 17h-50z' fill='#2b3440'/><circle cx='62' cy='88' r='16' fill='#23272e'/><circle cx='62' cy='88' r='7' fill='#aab1bb'/><circle cx='186' cy='88' r='16' fill='#23272e'/><circle cx='186' cy='88' r='7' fill='#aab1bb'/><rect x='214' y='62' width='10' height='6' rx='2' fill='#f2c94c'/></svg>");
+const IMG_VAN = svgUrl("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 110'><ellipse cx='120' cy='100' rx='110' ry='6' fill='#000' opacity='.18'/><path d='M12 84V30c0-9 6-15 15-15h132c8 0 14 3 19 9l26 30 16 4c7 2 10 7 10 14v12c0 4-3 7-7 7H19c-4 0-7-3-7-7z' fill='#f4f5f7' stroke='#c7ccd3' stroke-width='2'/><path d='M26 26h34v24H26zM68 26h34v24H68zM110 26h34v24h-34zM152 26h10c5 0 9 2 12 6l17 18h-39z' fill='#2b3440'/><circle cx='58' cy='88' r='15' fill='#23272e'/><circle cx='58' cy='88' r='6.5' fill='#aab1bb'/><circle cx='190' cy='88' r='15' fill='#23272e'/><circle cx='190' cy='88' r='6.5' fill='#aab1bb'/><rect x='216' y='64' width='10' height='6' rx='2' fill='#f2c94c'/></svg>");
+
 const PRODUCTS: Record<string, Product> = {
 	prd_rak_airport: {
 		id: 'prd_rak_airport', name: 'Private airport transfer — Marrakech Menara Airport (RAK) to your hotel or riad in the Medina',
@@ -92,8 +98,8 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_whole', name: 'Private vehicle', description: 'The whole vehicle for your group, one price.',
 				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
 				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [
-					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40 },
-					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80 },
+					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40, imageUrl: IMG_CAR },
+					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80, imageUrl: IMG_VAN },
 					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
 		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: (o.vehicles ? Object.fromEntries(o.vehicles.vehicles.map((v) => [v.id, v.price])) : o.prices) as Record<string, number> })) as ProductOption[],
 		peopleTypes: [{ code: 'traveler', label: 'Traveler', minAge: null, maxAge: null, minCount: 1, maxCount: 16, countsInSeats: true }], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
@@ -134,8 +140,8 @@ const PRODUCTS: Record<string, Product> = {
  *  €130 (old €150); Minibus (16) 10–16 €200. 8 and 9 people: no vehicle. */
 function SHUTTLE() {
 	return { mode: 'byVehicle', vehicles: [
-		{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 70, priceRanges: [{ from: 1, to: 4, price: 70 }] },
-		{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 7, price: 100, priceRanges: [{ from: 1, to: 4, price: 100 }, { from: 5, to: 7, price: 130, oldPrice: 150 }] },
+		{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 70, imageUrl: IMG_CAR, priceRanges: [{ from: 1, to: 4, price: 70 }] },
+		{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 7, price: 100, imageUrl: IMG_VAN, priceRanges: [{ from: 1, to: 4, price: 100 }, { from: 5, to: 7, price: 130, oldPrice: 150 }] },
 		{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 200, priceRanges: [{ from: 10, to: 16, price: 200 }] }] };
 }
 
