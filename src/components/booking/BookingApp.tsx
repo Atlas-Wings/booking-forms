@@ -100,6 +100,26 @@ export default function BookingApp() {
 	const [failed, setFailed] = useState<SendNotice>(null);
 	const [serverErrors, setServerErrors] = useState<Errors>({}); // field errors sent back by the server
 	const [honeypot, setHoneypot] = useState('');
+	// Owner, 24 Dec (computer): the right column (hold box + receipt) is sticky under the header (CSS). When it is taller
+	// than the window, it sticks by its bottom instead, 16px above the window's edge, so the Pay button stays in view.
+	const sideStop = useRef<(() => void) | null>(null);
+	const sideRef = useCallback((el: HTMLDivElement | null) => {
+		sideStop.current?.();
+		sideStop.current = null;
+		if (!el) return;
+		const fit = () => {
+			el.style.removeProperty('top');
+			const base = parseFloat(getComputedStyle(el).top);
+			if (Number.isNaN(base)) return;
+			const top = Math.min(base, window.innerHeight - el.offsetHeight - 16);
+			if (top < base) el.style.top = `${Math.round(top)}px`;
+		};
+		fit();
+		const ro = new ResizeObserver(fit);
+		ro.observe(el);
+		window.addEventListener('resize', fit);
+		sideStop.current = () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+	}, []);
 	const startedAt = useRef<Date | null>(null); // when the form was ready to fill (anti-spam timing)
 	const inFlight = useRef(false); // a send is on its way (or the page is leaving for Stripe)
 	const cardRef = useRef<CardPay>(null); // the card fields on the page (owner, 22 Dec)
@@ -669,7 +689,7 @@ export default function BookingApp() {
 								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallets } : null} />
 						</div>
-						<div className="side">
+						<div className="side" ref={sideRef}>
 							{holdLine(false, 'desk-only')}
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
