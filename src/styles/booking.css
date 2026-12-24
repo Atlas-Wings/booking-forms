@@ -1101,3 +1101,10 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vc-img { padding: 0; background: none; border-radius: 0; }
 .vcard.on .vc-img { background: none; }
 .vcard .vc-img.none { background: var(--line-2); color: var(--faint); border-radius: calc(9 * var(--u) * var(--rk)); }
+/* Owner, 24 Dec (fix): the class images are 3:2 (600 × 400) with their panel's rounded ends at the top and bottom, so
+   the box is 3:2 too (96 × 64, phone 72 × 48) and the image fills it exactly: nothing cropped. (The image is a block in
+   a block box, so its 100 % height resolves; in the grid it grew taller than the box and lost its ends.) */
+.vc-img { display: block; width: calc(96 * var(--u)); height: calc(64 * var(--u)); }
+.vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vcard .vc-img.none { display: grid; place-items: center; }
+@media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(48 * var(--u)); } }
