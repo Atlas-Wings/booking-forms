@@ -1292,8 +1292,8 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<div className="sheet" role="dialog" aria-modal="true" aria-label={T.yourBooking}>
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
 						{hold?.(false)}
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
 					</div>
 				</>
 			)}

@@ -303,7 +303,7 @@ export default function BookingApp() {
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
 	holdTokenRef.current = hold.token;
-	// The hold line (owner, 22 Dec): under the receipt (desktop), above the Pay bar and in the "View details" sheet (phone).
+	// The hold line (owner, 24 Dec): a tinted box above the receipt (desktop and the "View details" sheet), above the Pay bar (phone).
 	const holdLine = (up: boolean, className = '') => stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className={className} up={up} />;
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
 	const payBlocked = !!pay && stepNo === 3 && hold.state.s !== 'active';
@@ -669,11 +669,11 @@ export default function BookingApp() {
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallets } : null} />
 						</div>
 						<div className="side">
+							{holdLine(false, 'desk-only')}
 							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
 								promo={promoUi} onlinePay={onlinePay}
 								tickets={stepNo < 3 && s ? { up: (x) => setDraft((d) => ({ ...d, ...x })), touch, errors, settings: s, dis: !!(sending || loading) } : null} />
-							{holdLine(false, 'desk-only')}
 							{!loading && stepNo === 1 && p && <ItineraryCard product={p} draft={draft} phone={false} />}
 						</div>
 					</main>

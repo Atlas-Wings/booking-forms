@@ -991,3 +991,12 @@ html[data-bg=grey] { --page: #f3f4f6; }
    keeps its own rounded frame. */
 .it-card.desk-only { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .it-card.desk-only .it-map-box { border-radius: var(--r-card); }
+
+/* Owner, 24 Dec: the hold line is a soft rose box, left-aligned, above the receipt (desktop and the sheet) and above the Pay bar's row. */
+.hold { --hold-bg: #fdf1f5; --hold-line: #f6d2df; justify-content: flex-start; text-align: left; padding: calc(9 * var(--u)) calc(9 * var(--u)) calc(9 * var(--u)) calc(12.5 * var(--u)); border: 1px solid var(--hold-line); border-radius: calc(11 * var(--u) * var(--rk)); background: var(--hold-bg); }
+.hold-x { --hold-bg: #fdf0f0; --hold-line: #f3caca; }
+.hold-t { flex: 1; }
+.side > .hold + .rshape { margin-top: calc(-3.5 * var(--u)); }
+.side > .rshape + .it-card { margin-top: calc(14.5 * var(--u)); }
+.sheet > .hold { margin: calc(5.5 * var(--u)) 0 calc(12.5 * var(--u)); }
+.pbar > .hold { margin: calc(-2 * var(--u)) 0 0; padding-top: calc(7 * var(--u)); padding-bottom: calc(7 * var(--u)); }
