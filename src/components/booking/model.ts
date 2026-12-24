@@ -40,15 +40,15 @@ export interface Draft {
 	people: number;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note' | 'safety';
+export type FieldKey = 'date' | 'option' | 'time' | 'vehicle' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note' | 'safety';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'pickup', 'dropoff', 'safety', 'fullName', 'phone', 'email', 'email2', 'note'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'vehicle', 'pickup', 'dropoff', 'safety', 'fullName', 'phone', 'email', 'email2', 'note'];
 
 /** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
  *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['pickup', 'dropoff', 'safety'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['vehicle', 'pickup', 'dropoff', 'safety'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
 /** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date, the time and the
  *  tickets; step 2 the pickup / drop-off point when the option has such zones (none: it is filled). */
@@ -443,6 +443,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (n > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
 		else if (left !== null && n > left) e.tickets = T.errSeats;
 		else if (!vr.vehicles.some((v) => fits(vr, v, n))) e.tickets = T.errNoVehicle;
+		// Owner, 24 Dec: the picked car is too small (or too big) for the group now: pick another (step 2).
+		else if (!chosenVehicle(d, product, day)) e.vehicle = T.errVehiclePick(n);
 	} else if (ticketTotal(d.tickets) < 1) e.tickets = T.errTickets;
 	else if (seats < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);
 	else if (seats > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
@@ -642,5 +644,8 @@ export function chosenVehicle(d: Draft, product: Product, day: DayAvailability |
 	if (!rule) return null;
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
-	return picked && fits(rule, picked, n) ? picked : bestVehicle(rule, n, d.optionId, day);
+	// Owner, 24 Dec: a car the client picked that no longer fits the group is unselected (null: they pick another);
+	// with no pick yet, the cheapest car that fits is shown as chosen, as before.
+	if (picked) return fits(rule, picked, n) ? picked : null;
+	return bestVehicle(rule, n, d.optionId, day);
 }

@@ -6,7 +6,7 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, OptionTier } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, OptionTier, VehicleCard } from '../../lib/types';
 import { TIERS } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
@@ -14,7 +14,7 @@ import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, fits, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, useIsPhone, waLink } from './ui';
 
@@ -551,9 +551,9 @@ export function GroupSize({ draft, up, touch, errors, product, settings, day, di
 	const gp = option ? groupPrice(product, option.id, n, day) : null;
 	const set = (x: number) => {
 		const people = Math.max(1, x);
-		const rule = option?.vehicles;
-		const picked = rule?.vehicles.find((v) => v.id === draft.vehicleId);
-		up({ people, ...(option ? { tickets: ticketsFor(product, option.id, people, draft.tickets) } : {}), ...(rule && picked && !fits(rule, picked, people) ? { vehicleId: '' } : {}) });
+		// Owner, 24 Dec: a picked car that no longer fits stays picked on the draft but shows unselected, with an error
+		// on step 2 asking for another car (it was dropped silently for the cheapest one before).
+		up({ people, ...(option ? { tickets: ticketsFor(product, option.id, people, draft.tickets) } : {}) });
 		touch('tickets');
 	};
 	return (
@@ -593,9 +593,9 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 	const least = option ? Math.max(1, capOf(product, option.id).minPeople) : 1;
 	const setGroup = (x: number) => {
 		const people = Math.max(1, x);
-		const rule = option?.vehicles;
-		const picked = rule?.vehicles.find((v) => v.id === draft.vehicleId);
-		up({ people, ...(option ? { tickets: ticketsFor(product, option.id, people, draft.tickets) } : {}), ...(rule && picked && !fits(rule, picked, people) ? { vehicleId: '' } : {}) });
+		// Owner, 24 Dec: a picked car that no longer fits stays picked on the draft but shows unselected, with an error
+		// on step 2 asking for another car (it was dropped silently for the cheapest one before).
+		up({ people, ...(option ? { tickets: ticketsFor(product, option.id, people, draft.tickets) } : {}) });
 		touch('tickets');
 	};
 	const types = option && !option.vehicles ? typesOf(product, option.id) : [];
@@ -716,39 +716,47 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const chosen = chosenVehicle(draft, product, day);
-	const offered = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day) })).filter((x) => x.r)
-		.sort((a, b) => a.r!.price - b.r!.price || seatsOf(rule, a.v) - seatsOf(rule, b.v));
-	const pics = offered.some(({ v }) => v.imageUrl);
+	const all = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day) }));
+	// Owner, 24 Dec: the cars that fit, cheapest first; then the ones that don't fit the group (greyed out, a note why).
+	const offered = all.filter((x) => x.r).sort((a, b) => a.r!.price - b.r!.price || seatsOf(rule, a.v) - seatsOf(rule, b.v));
+	const out = all.filter((x) => !x.r).sort((a, b) => seatsOf(rule, a.v) - seatsOf(rule, b.v));
+	const pics = rule.vehicles.some((v) => v.imageUrl);
+	const why = (v: VehicleCard) => (n > v.maxPeople ? T.vehicleNotFor(n, v.maxPeople) : v.ranges.length && n < v.ranges[0].from ? T.vehicleFrom(v.ranges[0].from) : T.vehicleNotFor(n, v.maxPeople));
+	const err = errors.vehicle;
 	return (
-		<section className="sec-b" id="s-vehicles">
+		<section className={`sec-b${err ? ' has-err' : ''}`} id="s-vehicles" data-field="vehicle">
 			<h2>{T.chooseVehicle}</h2>
-			{offered.length ? (
-				<div className={`vehs${errors.tickets ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle}>
-					{offered.map(({ v, r }) => {
-						const on = chosen?.id === v.id;
+			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}</span></p>}
+			{all.length > 0 && (
+				<div className={`vehs${errors.tickets || err ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle} aria-describedby={err ? 'veh-err' : undefined}>
+					{[...offered, ...out].map(({ v, r }) => {
+						const on = !!r && chosen?.id === v.id;
+						const off = !r;
 						return (
-							<label key={v.id} className={`vcard${on ? ' on' : ''}`}>
-								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
-									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('tickets'); }} />
+							<label key={v.id} className={`vcard${on ? ' on' : ''}${off ? ' dis' : ''}`}>
+								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || off}
+									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('vehicle'); }} />
 								<span className={`radio${on ? ' on' : ''}`} />
-								{/* Owner, 24 Dec: the class's image as uploaded (its green panel is baked in); a class without one shows a
-								    muted car mark while others have images (the names stay in line); no images at all = no box. */}
-								{pics && <span className={`vc-img${v.imageUrl ? '' : ' none'}`} aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={22} />}</span>}
+								{/* Owner, 24 Dec: the class's image as uploaded, bigger and unframed (its green panel is baked in); a class
+								    without one shows a muted car mark while others have images; no images at all = no box. */}
+								{pics && <span className={`vc-img${v.imageUrl ? '' : ' none'}`} aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={26} />}</span>}
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
 									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
+									{off && <small className="vc-off" id={`veh-${v.id}`}><Ic n="InfoCircle" size={11.5} />{why(v)}</small>}
 								</span>
-								<span className="vc-p">
-									<span className="num">{r!.old !== null && <s>{money(r!.old)}</s>}<b>{money(r!.price)}</b></span>
-									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r!.from, r!.to)}</small>
-								</span>
+								{r && (
+									<span className="vc-p">
+										<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>
+										<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r.from, r.to)}</small>
+									</span>
+								)}
 							</label>
 						);
 					})}
 				</div>
-			) : (
-				<p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}</span></p>
 			)}
+			{err && <span className="ferr" id="veh-err" role="alert"><Ic n="Danger" size={11.5} />{err}</span>}
 		</section>
 	);
 }
@@ -1184,7 +1192,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
 					{/* Owner, 24 Dec: the lower day price right under the estimated total. */}
 					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
-					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? T.payChooseFirst : T.sumNote}</small>
+					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? (optionOf(draft, product) && vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : T.payChooseFirst) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}

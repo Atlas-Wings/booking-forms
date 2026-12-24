@@ -127,6 +127,7 @@ export const EN = {
 	sumNote: 'You pay the driver on the day, in cash. Nothing to pay now.',
 	/** Owner, 23 Dec: online payment, but no option (no total) yet. */
 	payChooseFirst: 'Choose an option to see what you pay now.',
+	payChooseCar: 'Choose a car to see what you pay now.',
 	failedT: 'Could not send.',
 	dupT: 'We already got your booking.',
 	dupP: 'It was sent a moment ago, so we did not send it again. Check your email for the confirmation, or contact us if you need help.',
@@ -226,6 +227,10 @@ export const EN = {
 	lineTravelersX: (n: number) => `Travelers × ${n}`,
 	eachPrice: (price: string) => `(${price} each)`,
 	errNoVehicle: 'No vehicle takes this many people. Choose fewer or more people.',
+	errVehicle: 'Choose a car',
+	errVehiclePick: (n: number) => `Your car doesn't fit ${n} ${n === 1 ? 'traveler' : 'travelers'}. Choose another car.`,
+	vehicleNotFor: (n: number, max: number) => `Not available for ${n} ${n === 1 ? 'traveler' : 'travelers'} · up to ${max} seats`,
+	vehicleFrom: (from: number) => `From ${from} travelers`,
 	errVehicleGone: 'This vehicle is no longer offered. Please choose another one.',
 	errVehicleSmall: 'This vehicle is not offered for this many people. Please choose another one.',
 
