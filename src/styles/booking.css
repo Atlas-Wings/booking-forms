@@ -1099,6 +1099,5 @@ html[data-bg=grey] { --page: #f3f4f6; }
 /* Owner, 24 Dec (fix): the real class images already have the green rounded panel baked in, so the image shows as it
    is (no panel of ours); a class without an image keeps the muted car mark in a light neutral box. */
 .vc-img { padding: 0; background: none; border-radius: 0; }
-.vc-img img { border-radius: calc(7 * var(--u) * var(--rk)); }
 .vcard.on .vc-img { background: none; }
-.vc-img.none { background: var(--line-2); color: var(--faint); border-radius: calc(9 * var(--u) * var(--rk)); }
+.vcard .vc-img.none { background: var(--line-2); color: var(--faint); border-radius: calc(9 * var(--u) * var(--rk)); }
