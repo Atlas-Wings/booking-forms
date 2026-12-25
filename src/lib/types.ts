@@ -24,13 +24,10 @@ export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; pric
 /** Owner, 23 Dec: an option's itinerary (server options[].itinerary): the stops in order and the stored road route
  *  (decoded polyline; null = straight lines between the stops). */
 export interface Itinerary { stops: { name: string; lat: number; lng: number }[]; route: [number, number][] | null }
-/** Owner, 24 Dec: an option's tier (server option.tier), shown on its ticket stub. null = none (the stub keeps its image). */
-export type OptionTier = 'STARTER' | 'CLASSIC' | 'MOST_POPULAR' | 'PREMIUM' | 'ULTIMATE';
-export const TIERS: OptionTier[] = ['STARTER', 'CLASSIC', 'MOST_POPULAR', 'PREMIUM', 'ULTIMATE'];
 
 export interface ProductOption {
-	/** Owner, 24 Dec: the option's tier; null / left out = no tier. */
-	tier?: OptionTier | null;
+	/** Owner, 25 Dec: the "Most popular" ribbon on the option's card (server option.popular). */
+	popular?: boolean;
 	/** The itinerary map on step 1; null / left out = no stops with a place, no map. */
 	itinerary?: Itinerary | null;
 	/** Batch 19: booster / child seats for sale, in order (each kind once); none = []. */

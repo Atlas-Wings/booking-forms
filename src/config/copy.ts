@@ -412,9 +412,9 @@ export const EN = {
 	// Owner, 23 Dec: the itinerary map on step 1 (in place of "Why book with …").
 	itineraryT: 'Itinerary',
 	itineraryMap: (option: string) => `Map of the ${option} itinerary`,
-	// Owner, 24 Dec: the option tiers on the ticket stub (plain labels; they may change).
-	tierNames: { STARTER: 'Starter', CLASSIC: 'Classic', MOST_POPULAR: 'Most popular', PREMIUM: 'Premium', ULTIMATE: 'Ultimate' },
-	tierSr: (name: string, level: number) => `Tier: ${name}, level ${level} of 5. `,
+	// Owner, 25 Dec: the option card's ribbon, and the times under the option's name.
+	mostPopular: 'Most popular',
+	chooseStart: 'Choose start time:',
 	stopsN: (n: number) => `${n} stop${n === 1 ? '' : 's'}`,
 	whyTeamT: 'Licensed local team',
 	whyTeamS: 'Official tourist transport licence',

@@ -6,8 +6,7 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, OptionTier, VehicleCard } from '../../lib/types';
-import { TIERS } from '../../lib/types';
+import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
@@ -193,15 +192,13 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		const cards = [...box.querySelectorAll<HTMLElement>('.ocard')];
 		const measure = () => cards.forEach((c) => {
 			const top = c.getBoundingClientRect().top;
-			const parts = ['.oc-l', '.oc-inc', '.oc-t'].map((q) => c.querySelector<HTMLElement>(q)).filter((x): x is HTMLElement => !!x)
+			// Owner, 25 Dec: one cut on a phone, above the price row.
+			const parts = ['.oc-a', '.oc-pr'].map((q) => c.querySelector<HTMLElement>(q)).filter((x): x is HTMLElement => !!x)
 				.map((x) => x.getBoundingClientRect().top - top).sort((a, b) => a - b);
 			const cuts = parts.slice(1);
 			c.style.setProperty('--y1', phone && cuts[0] ? `${cuts[0]}px` : '-99px');
 			c.style.setProperty('--y2', phone && cuts[1] ? `${cuts[1]}px` : '-99px');
 			c.dataset.cuts = String(phone ? cuts.length : 0);
-			// A tier band on top (owner, 24 Dec): its notches sit where the band meets the option's text.
-			const band = phone && c.querySelector('.oc-img.tier') ? c.querySelector<HTMLElement>('.oc-l') : null;
-			c.style.setProperty('--y0', band ? `${band.getBoundingClientRect().top - top}px` : '-99px');
 		});
 		measure();
 		const ro = new ResizeObserver(measure);
@@ -270,67 +267,57 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const open = isOpenHours(o);
 						const times = o.startTimes.length > 0 || open;
 						return (
-							<div key={o.id} className={`ocard${on ? ' on' : ''}${list ? '' : ' one'}${shut ? ' shut' : ''}${times ? ' has-t' : ''}`}>
-								{/* Batch 12 (owner): a cinema ticket. The stub on the left holds the option's image; two punched
-								    holes (CSS mask) on the top and bottom edges, joined by a dashed perforation. The times part on
-								    the right is the second stub, behind a second perforation. */}
+							<div key={o.id} className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}`}>
+								{/* Owner, 25 Dec (reference mock): a ticket. Left: the radio, the name and description, then
+								    "Choose start time:" and the chips. Middle: what's included. Right, after the dashed cut (two
+								    notches): the price, "for 2 people", Free cancellation. Phone: the same parts stacked. */}
 								<div className="tk-in">
-									<label className="oc-main" htmlFor={rid}>
+									<label className="oc-a" htmlFor={rid}>
 										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
-										{/* Owner, 24 Dec: no tier and no image = the Starter stub, empty (no name, no dots), holes kept. */}
-										{o.tier ? <TierStub tier={o.tier} /> : o.imageUrl ? (
-											<span className="oc-img" aria-hidden><img src={o.imageUrl} alt="" loading="lazy" /></span>
-										) : <span className="oc-img tier t-starter t-blank" aria-hidden />}
-										{/* Owner, 22 Dec: one row. The name and the description on the left; the price, and under it
-										    Free cancellation and the length, on the right (phone: a line under the text). */}
-										<span className="oc-l">
-											<span className="oc-txt">
-												<span className="oc-h"><b>{o.name}</b></span>
-												{o.description && <span className="oc-d">{o.description}</span>}
-											</span>
-											<span className="oc-r">
-												{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
-													: gp && <span className="oc-p" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>{gp.from && <small>{T.from}</small>}
-														{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
-														<b className="num">{money(gp.price)}</b><small>{T.forPeople(draft.people)}</small></span>}
-												<span className="oc-m">
-													{product.freeCancellationHours && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
-													{o.durationMinutes && <span><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
-												</span>
-											</span>
+										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />
+										<span className="oc-txt2">
+											<b className="oc-n">{o.name}</b>
+											{o.description && <span className="oc-d">{o.description}</span>}
 										</span>
-										{list && (
-											<ul className="oc-inc" aria-label={T.included}>
-												{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={13.5} className="ok" />{x}</li>)}
-												{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="CloseCircle" size={13.5} /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
-											</ul>
-										)}
 									</label>
 									{times && (
-										<div className="oc-t" data-field={on ? 'time' : undefined}>
+										<div className="oc-times" data-field={on ? 'time' : undefined}>
 											{open ? (
-												// Open hours (sync with the back office, 22 Dec): no time to pick; the windows, and the
-												// option is picked by its card.
+												// Open hours (sync with the back office, 22 Dec): no time to pick; the windows.
 												<>
-													<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.openHoursT}</small>
+													<small className="oc-th">{T.openHoursT}</small>
 													<ul className="oc-w" aria-label={`${T.openHoursT}: ${o.name}`}>
 														{o.windows!.map((w) => <li key={w.from} className="num">{T.windowLine(w.from, w.to)}</li>)}
 													</ul>
-													<small className="oc-w-n">{T.openHoursS}</small>
 												</>
 											) : (
 												<>
-													<small className="oc-t-h"><Ic n="Clock" size={11.5} />{T.optionTimes}</small>
+													<small className="oc-th">{T.chooseStart}</small>
 													<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
 														label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
 												</>
 											)}
 										</div>
 									)}
+									{list && (
+										<ul className="oc-list" aria-label={T.included}>
+											{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={13.5} className="ok" />{x}</li>)}
+											{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="Minus" size={13.5} v="Linear" /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
+										</ul>
+									)}
+									<div className="oc-pr">
+										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
+											: gp && <span className="oc-big" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>
+												{gp.from && <small className="oc-from">{T.from}</small>}
+												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
+												<b className="num">{money(gp.price)}</b><small>{T.forPeople(draft.people)}</small></span>}
+										{product.freeCancellationHours && !shut && <span className="free sm"><Ic n="TickCircle" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
+										{o.durationMinutes && <span className="oc-dur"><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
+									</div>
 								</div>
 								<span className="tk-perf" aria-hidden />
-								{times && <span className="tk-perf r" aria-hidden />}
+								{o.popular && <span className="oc-rib">{T.mostPopular}</span>}
 							</div>
 						);
 					})}
@@ -961,19 +948,6 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	);
 }
 
-/** Owner, 24 Dec (design t6e): the option's tier on its ticket stub, in place of the image. The name in Anton, upper
- *  case, standing up (a band on top on a phone), with level dots; each tier a deeper green, Most popular the strong
- *  glossy green; a column (phone: a row) of punched holes as the tear line. The name and level are read out. */
-function TierStub({ tier }: { tier: OptionTier }) {
-	const level = TIERS.indexOf(tier) + 1;
-	return (
-		<span className={`oc-img tier t-${tier.toLowerCase().replace('_', '-')}`}>
-			<span className="sr-only">{T.tierSr(T.tierNames[tier], level)}</span>
-			<span className="tier-n" aria-hidden>{T.tierNames[tier]}</span>
-			<span className="tier-dots" aria-hidden>{TIERS.map((t, i) => <i key={t} className={i < level ? 'on' : undefined} />)}</span>
-		</span>
-	);
-}
 
 /** The receipt's notes (owner, 24 Dec): "Lower price on this day [price tag]" under the estimated total (part "low");
  *  "Free cancellation until …" under the Pay button, left (part "free"; the end of the sheet on a phone). */

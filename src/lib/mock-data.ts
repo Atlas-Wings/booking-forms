@@ -23,7 +23,7 @@
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody, Itinerary, OptionTier } from './types';
+import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody, Itinerary } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -118,6 +118,7 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch', 'Tips'] },
 			{ id: 'opt_private', itinerary: IT_PRIVATE, safety: [{ kind: 'booster', name: 'Booster seat', price: 3, maxQuantity: 4 }, { kind: 'child_seat', name: 'Child seat', price: 6, maxQuantity: 2 }], pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
 				startTimes: ['08:00', '09:00', '10:00'], prices: { adult: 45, child: 30, infant: 0 },
+				popular: true, // owner, 25 Dec: the "Most popular" ribbon
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
@@ -155,20 +156,6 @@ const sp = () => (typeof location === 'undefined' ? new URLSearchParams() : new 
 /** Dev-only switches. Always empty in a production build. */
 export const mockScenario = (): string => (isDev ? sp().get('mock') ?? '' : '');
 export const mockValue = (k: string): string => (isDev ? sp().get(k) ?? '' : '');
-/** ?mock_tiers=1 (owner, 24 Dec): the Ourika options get tiers (server option.tier), and two more options show
- *  the rest: every tier once, and one option with no tier (it keeps its image stub). */
-const TIER_OF: Record<string, OptionTier> = { opt_group: 'MOST_POPULAR', opt_private: 'PREMIUM', opt_half: 'STARTER', opt_hammam: 'ULTIMATE', opt_gardens: 'CLASSIC' };
-function withTiers(p: Product | undefined): Product | undefined {
-	if (!p || p.id !== 'prd_ourika' || mockValue('mock_tiers') !== '1') return p;
-	const [group, priv, half, gardens] = p.options;
-	const hammam: ProductOption = { ...priv, id: 'opt_hammam', itinerary: null, name: 'Private tour + hammam and massage', description: 'The private tour, then 1 h in a traditional hammam back in Marrakech.',
-		durationMinutes: 600, startTimes: ['08:00', '09:00'], prices: { adult: 79, child: 50, infant: 0 },
-		included: ['Private vehicle and driver', 'Lunch in a Berber house', 'Hammam and 30-min massage'], notIncluded: ['Tips'] };
-	const cooking: ProductOption = { ...half, id: 'opt_cooking', guide: null, name: 'Cooking class in a Berber house', description: 'Cook a tagine with a local family, then eat it together.',
-		durationMinutes: 240, startTimes: ['10:00'], prices: { adult: 30, child: 18, infant: 0 },
-		included: ['Market visit', 'Cooking class and lunch'], notIncluded: ['Transport'] };
-	return { ...p, options: [group, priv, half, hammam, gardens, cooking].map((o) => ({ ...o, tier: TIER_OF[o.id] ?? null })) };
-}
 export const mockUi = (): string[] => (isDev ? (sp().get('mock_ui') ?? '').split(',').filter(Boolean) : []);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -181,7 +168,7 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!brandId) return { status: 'inactive' }; // 400 brand_required
 	const brand = BRANDS.find((b) => b.id === brandId);
 	if (!brand || !brand.active) return { status: 'inactive' }; // 404 brand_not_found / 410 brand_inactive
-	const product = withTiers(productId ? PRODUCTS[productId.toLowerCase()] : undefined);
+	const product = (productId ? PRODUCTS[productId.toLowerCase()] : undefined);
 	if (!product) return { status: 'noProduct', brand }; // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
 	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
@@ -195,7 +182,7 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 export async function mockGetAvailability(productId: string, month: string): Promise<MonthAvailability> {
 	await wait(350);
 	if (mockScenario() === 'dayserr') throw new Error('mock');
-	const product = withTiers(PRODUCTS[productId]);
+	const product = PRODUCTS[productId];
 	const { minDay, max } = bookingWindow(DEFAULT_SETTINGS.minNoticeHours, DEFAULT_SETTINGS.bookAheadMonths);
 	const first = fromKey(`${month}-01`);
 	const days: Record<string, DayAvailability> = {};

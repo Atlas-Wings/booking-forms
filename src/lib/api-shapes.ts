@@ -4,8 +4,7 @@
 import { parseLook } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary, OptionTier } from './types';
-import { TIERS } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary } from './types';
 
 /** The back office's guide languages (GUIDE_LANGUAGES): code → English name. "other" carries its own text. */
 const GUIDE_LANG: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' };
@@ -51,8 +50,8 @@ export interface ServerForm {
 					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
 				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
 				itinerary?: unknown;
-				/** Owner, 24 Dec: STARTER | CLASSIC | MOST_POPULAR | PREMIUM | ULTIMATE | null. */
-				tier?: string | null }[];
+				/** Owner, 25 Dec: the "Most popular" ribbon. (`tier` MOST_POPULAR is read too while the server still sends it.) */
+				popular?: boolean | null; tier?: string | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -144,7 +143,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people, apiBase),
 		itinerary: mapItinerary(o.itinerary),
-		tier: (TIERS as string[]).includes(str(o.tier)) ? (str(o.tier) as OptionTier) : null,
+		popular: o.popular === true || str(o.tier) === 'MOST_POPULAR',
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
 	};

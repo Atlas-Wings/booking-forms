@@ -2,8 +2,6 @@
    Ported from design/booking-form/v3-headout-style/src/bf3.css (owner approved 9 Dec 2026):
    the summary card has the receipt SHAPE (receipt2), the details are v4 (one phone field with a flag country list). */
 @import '@fontsource-variable/plus-jakarta-sans';
-/* Owner, 24 Dec: Anton for the option tier names (self-hosted, latin only, loaded only when a tier shows). */
-@import '@fontsource/anton/latin-400.css';
 /* Batch 16c (Form settings → appearance.font): all six are self-hosted; a browser only downloads the one in use. */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/dm-sans';
@@ -31,7 +29,7 @@
 	--ink: #1d1d1f; --text: #3d3d42; --muted: #6b6b73; --faint: #a1a1aa;
 	--line: #e4e4e7; --line-2: #f4f4f5; --bg: #ffffff; --field-line: #d9d9de;
 	--page: #ffffff; --rk: 1; /* appearance: background (white = this form's own) and corners (soft = 1) */
-	--good: color-mix(in oklab, var(--accent) 88%, black); --good-soft: color-mix(in oklab, var(--accent) 8%, white); /* owner, 25 Dec: the 'good' notes follow the accent */ --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
+	--good: #15803d; --good-soft: #ecfdf3; /* owner, 25 Dec (2nd): green is a fixed meaning (lower price, free cancellation), not the accent */ --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
 	--r-in: calc(7 * var(--u) * var(--rk)); --r-btn: calc(11 * var(--u) * var(--rk)); --r-card: calc(14.5 * var(--u) * var(--rk));
 	--ring: color-mix(in oklab, var(--brand) 35%, transparent);
 	--sk: color-mix(in oklab, var(--ink) 8%, transparent);
@@ -810,7 +808,7 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 /* Owner, 22 Dec: the lines under the receipt's Pay button: left (with the receipt's text), in the accent colour. */
 .perks { align-items: flex-start; text-align: left; }
 .perks .free, .perks .free svg { justify-content: flex-start; color: var(--brand); }
-.perks .ptag.low { background: var(--brand); }
+.perks .ptag.low { background: var(--good); }
 /* Owner, 22 Dec: the long text only on the big button at the end of step 3; the receipt's button always has the
    short one ("Pay deposit €20"), like the phone bar. */
 .btn-main .pb-short { display: none; }
@@ -1015,62 +1013,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.dchip.more b { font-size: calc(9 * var(--u)); gap: calc(1.5 * var(--u)); } .dchip.more b svg { display: block; width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
 }
 
-/* Owner, 24 Dec (design t6e, "Level colours + Tear-line holes"): an option's tier on its ticket stub, in place of the
-   image. The name in Anton, upper case, standing up, with 5 level dots; each tier a little deeper green, its colour
-   right up to the top edge; Most popular = the strong glossy green with white text. A column of punched holes (a mask)
-   just inside the stub edge is the tear line: only inside the strip, the ends by the card edge and notches stay solid.
-   Phone: a band on top of the card with a row of holes along its bottom and a notch on each side. */
-.ocard .oc-img.tier { --dk: 0%; --c: color-mix(in oklab, var(--brand) var(--dk), var(--brand-soft)); --c2: color-mix(in oklab, var(--brand) var(--dk), var(--brand-tint));
-	--pe: calc(12 * var(--u)); --len: 4;
-	--hole: radial-gradient(circle at calc(100% - 6.5 * var(--u)) 50%, #0000 calc(2.4 * var(--u)), #000 calc(2.4 * var(--u) + .6px));
-	container-type: size; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: calc(7 * var(--u)); padding: var(--pe) 0;
-	background: linear-gradient(170deg, color-mix(in oklab, var(--c) 90%, #fff), var(--c) 35%, var(--c2)); color: var(--brand-d);
-	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 14%, transparent);
-	-webkit-mask: var(--hole) right top / 100% calc(10.5 * var(--u)) round content-box content-box, linear-gradient(#000 0 0) top / 100% var(--pe) no-repeat border-box, linear-gradient(#000 0 0) bottom / 100% var(--pe) no-repeat border-box;
-	mask: var(--hole) right top / 100% calc(10.5 * var(--u)) round content-box content-box, linear-gradient(#000 0 0) top / 100% var(--pe) no-repeat border-box, linear-gradient(#000 0 0) bottom / 100% var(--pe) no-repeat border-box; }
-.ocard .oc-img.tier::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .55) 50%, transparent 62%); }
-.ocard .oc-img.t-classic { --dk: 12%; }
-.ocard .oc-img.t-premium { --dk: 24%; }
-.ocard .oc-img.t-ultimate { --dk: 38%; color: color-mix(in oklab, var(--brand-d) 80%, #000); }
-.ocard .oc-img.t-most-popular { --len: 6.3; background: linear-gradient(170deg, color-mix(in oklab, var(--brand) 84%, #fff), color-mix(in oklab, var(--brand) 84%, #000)); color: #fff; box-shadow: none; }
-.ocard .oc-img.t-most-popular::after { background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .18) 50%, transparent 60%); }
-/* the name: as big as the strip allows (a short card makes it smaller, never cut) */
-.tier-n { position: relative; z-index: 1; writing-mode: vertical-rl; transform: rotate(180deg); font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase;
-	letter-spacing: .05em; line-height: 1; white-space: nowrap; font-size: min(calc(26 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
-/* the level dots (the name reads bottom to top, so do they); shifted left, clear of the holes */
-.tier-dots { position: relative; z-index: 1; display: flex; flex-direction: column-reverse; gap: calc(4 * var(--u)); margin-right: calc(20 * var(--u)); }
-.tier-dots i { width: calc(6.5 * var(--u)); height: calc(6.5 * var(--u)); border-radius: 50%; background: currentColor; opacity: .22; }
-.tier-dots i.on { opacity: 1; } .t-most-popular .tier-dots i { opacity: .35; } .t-most-popular .tier-dots i.on { opacity: 1; }
-/* the holes ARE the stub's perforation (the times part keeps its own dashed cut) */
-@media (min-width: 768px) { .ocard:has(.oc-img.tier) .tk-perf:not(.r) { display: none; } }
-@media (max-width: 767px) {
-	.ocard .oc-img.tier { --pe: calc(16 * var(--u)); --hole: radial-gradient(circle at 50% calc(100% - 5 * var(--u)), #0000 calc(2.4 * var(--u)), #000 calc(2.4 * var(--u) + .6px));
-		display: flex; order: -1; height: calc(56 * var(--u)); min-height: 0; padding: 0 var(--pe); gap: calc(12 * var(--u));
-		-webkit-mask: var(--hole) left bottom / calc(10.5 * var(--u)) 100% round content-box content-box, linear-gradient(#000 0 0) left / var(--pe) 100% no-repeat border-box, linear-gradient(#000 0 0) right / var(--pe) 100% no-repeat border-box;
-		mask: var(--hole) left bottom / calc(10.5 * var(--u)) 100% round content-box content-box, linear-gradient(#000 0 0) left / var(--pe) 100% no-repeat border-box, linear-gradient(#000 0 0) right / var(--pe) 100% no-repeat border-box; }
-	.tier-n { writing-mode: horizontal-tb; transform: none; letter-spacing: .07em; margin-bottom: calc(5 * var(--u)); font-size: min(calc(34 * var(--u)), calc((100cqw - 72 * var(--u)) / var(--len))); }
-	.tier-dots { flex-direction: row; gap: calc(5 * var(--u)); margin: 0 0 calc(5 * var(--u)); }
-	.tier-dots i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
-	/* a notch on each side where the band meets the card (--y0, from Form.tsx), with the two cuts' notches */
-	.ocard:has(.oc-img.tier) {
-		-webkit-mask: radial-gradient(circle at 0 var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
-			radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
-			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
-		-webkit-mask-composite: source-in;
-		mask: radial-gradient(circle at 0 var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y0), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
-			radial-gradient(circle at 0 var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y1), #0000 var(--nr), #000 calc(var(--nr) + .5px)),
-			radial-gradient(circle at 0 var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at 100% var(--y2), #0000 var(--nr), #000 calc(var(--nr) + .5px));
-		mask-composite: intersect; }
-	.ocard:has(.oc-img.tier) .tk-in {
-		-webkit-mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
-			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
-			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
-		-webkit-mask-composite: source-in;
-		mask: radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y0) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
-			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y1) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)),
-			radial-gradient(circle at calc(-1 * var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% + var(--bw)) calc(var(--y2) - var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
-		mask-composite: intersect; }
-}
 /* Owner, 24 Dec: the pickup card starts with no row chosen; Next without a choice marks the card like any field. */
 .sec-b.has-err .pk-when:not(:has(.pm-r.on)) { border-color: var(--bad); }
 /* Owner, 24 Dec: the drop-off appears with "Choose my pickup now", with a soft reveal (it opens below the pickup
@@ -1086,15 +1028,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard.dis .vc-img { filter: grayscale(1); opacity: .55; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(46 * var(--u)); padding: calc(3 * var(--u)) calc(4.5 * var(--u)); } }
 
-/* Owner, 24 Dec (2nd edit): tighter level dots, more room between the dots and the name, so the name sits further from
-   the stub's left edge (desktop); on a phone the dots on one line above the name, both centred, in a taller band. */
-.ocard .oc-img.tier { justify-content: flex-start; gap: calc(9 * var(--u)); padding-left: calc(9 * var(--u)); }
-.tier-dots { gap: calc(2.5 * var(--u)); margin-right: 0; }
-@media (max-width: 767px) {
-	.ocard .oc-img.tier { flex-direction: column; justify-content: center; gap: calc(4 * var(--u)); height: calc(70 * var(--u)); padding: 0 var(--pe); }
-	.tier-dots { order: -1; gap: calc(3 * var(--u)); margin: 0; }
-	.tier-n { margin: 0 0 calc(10 * var(--u)); font-size: min(calc(34 * var(--u)), calc((100cqw - 8 * var(--u)) / var(--len))); } /* clear of the holes */
-}
 
 /* Owner, 24 Dec (fix): the real class images already have the green rounded panel baked in, so the image shows as it
    is (no panel of ours); a class without an image keeps the muted car mark in a light neutral box. */
@@ -1108,48 +1041,11 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vcard .vc-img.none { display: grid; place-items: center; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(48 * var(--u)); } }
-/* Owner, 24 Dec (3rd edit, computer): no white strap in the stub (the 9u left padding shrank the holes' mask box, so a
-   strip of the stub showed the card behind it). The stub is the tier colour edge to edge, the holes punched into it;
-   the room left of the holes is split equally between the name and the level dots, with a small margin on the left. */
-@media (min-width: 768px) {
-	/* (4th edit) 9u margin on the left and 9u clear before the holes (they start 8.9u from the right edge), the rest
-	   split equally; one name size for all tiers (17u fits its 19u section with room on both sides). */
-	.ocard .oc-img.tier { display: grid; grid-template-columns: calc(9 * var(--u)) 1fr 1fr calc(18 * var(--u)); align-items: center; justify-items: center; gap: 0; padding: var(--pe) 0; }
-	.ocard .oc-img.tier .tier-n { grid-column: 2; grid-row: 1; font-size: min(calc(17 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
-	.ocard .oc-img.tier .tier-dots { grid-column: 3; grid-row: 1; }
-}
-/* Owner, 24 Dec (5th edit, computer): tighter level dots in a narrow column, and the room saved goes to the name as a
-   bigger size (one size for all tiers). Kept: 9u margin on the left, 9u clear before the holes. 23u is the largest
-   size whose "MOST POPULAR" fits the Most popular card's stub height (the container rule still shrinks it on a
-   shorter card). */
-@media (min-width: 768px) {
-	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) 1fr calc(2 * var(--u)) calc(8 * var(--u)) calc(18 * var(--u)); }
-	.ocard .oc-img.tier .tier-n { grid-column: 2; font-size: min(calc(23 * var(--u)), calc((100cqh - 12 * var(--u)) / var(--len))); }
-	.ocard .oc-img.tier .tier-dots { grid-column: 4; gap: calc(1.5 * var(--u)); }
-	.ocard .oc-img.tier .tier-dots i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
-}
-/* Owner, 24 Dec (6th edit): the tier name stretched: taller, condensed letters (a scale across the letters only, so
-   the word's length stays within the card). Computer: the name section takes all the room up to a 1u gap before the
-   dots, and the letters are scaled to fill it. Phone: the letters are a little taller where the band has room. */
-@media (min-width: 768px) {
-	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) 1fr calc(1 * var(--u)) calc(8 * var(--u)) calc(18 * var(--u)); }
-	.ocard .oc-img.tier .tier-n { margin-left: calc(1 * var(--u)); transform: rotate(180deg) scaleX(var(--tier-sx, 1.5)); } /* the ink then spans 9u to 38u */
-}
-@media (max-width: 767px) {
-	.ocard .oc-img.tier .tier-n { transform: scaleY(var(--tier-sy, 1.15)); transform-origin: 50% 0; } /* grows down, clear of the dots */
-}
 /* Owner, 24 Dec (car cards): a car that doesn't fit the group stays in the list, greyed out and not selectable, with
    a short note why (minimal styling: the card's look waits for the new "Choose your car" design). */
 .vcard.dis .vc-img img { filter: grayscale(1); opacity: .5; } .vcard.dis .two small { color: var(--faint); }
 .vcard .two small.vc-off { color: var(--muted); font-weight: 600; margin-top: calc(2 * var(--u)); align-items: flex-start; } .vcard .two small.vc-off svg { margin-top: .2em; }
 .novh + .vehs { margin-top: calc(9 * var(--u)); }
-/* Owner, 24 Dec (7th edit, computer): the level dots centred between the name and the holes (same gap on each side);
-   the name and its stretch are unchanged. The holes start 8.9u from the right edge, so the last column is 9u and the
-   dots sit in the column between (the small nudge evens the name's ink offset). */
-@media (min-width: 768px) {
-	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) calc(29 * var(--u)) 1fr calc(9 * var(--u)); }
-	.ocard .oc-img.tier .tier-dots { grid-column: 3; margin-left: calc(.6 * var(--u)); }
-}
 /* Owner, 24 Dec ("Choose your car", Art direction's option B, plain): no card border, no ticket shape. Plain rows
    split by one straight line: the big car image as uploaded (whole, at its own 3:2 ratio, nothing behind or around it),
    the name and seats, then the price and the radio on the right (phone: the price under the name). The chosen row has
@@ -1181,11 +1077,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.vcard:not(:has(.vc-p)) .two { grid-row: 1 / span 2; align-self: center; }
 	.vcard b { font-size: calc(16 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
 }
-/* Owner, 24 Dec: Most popular in Ultimate's colour (the same deep green gradient and dark green name), keeping its own
-   sharper glossy sheen; its dots follow the other tiers' look. */
-.ocard .oc-img.t-most-popular { --dk: 38%; background: linear-gradient(170deg, color-mix(in oklab, var(--c) 90%, #fff), var(--c) 35%, var(--c2)); color: color-mix(in oklab, var(--brand-d) 80%, #000); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 14%, transparent); }
-.ocard .oc-img.t-most-popular::after { background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .38) 50%, transparent 60%); }
-.t-most-popular .tier-dots i { opacity: .22; } .t-most-popular .tier-dots i.on { opacity: 1; }
 /* Owner, 25 Dec (design/local-guide FINAL2): "Local guide" between Safety and the add-ons. Nothing frames the block;
    only the language tiles have an outline. "€25 / per booking" then the switch (far right, as the add-on switches). */
 .gd-row { cursor: pointer; } .gd-row.req { cursor: default; }
@@ -1220,6 +1111,77 @@ html[data-bg=grey] { --page: #f3f4f6; }
 @media (max-width: 767px) {
 	.gd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.gd-t { padding: calc(12 * var(--u)) calc(11 * var(--u)); font-size: calc(14 * var(--u)); } .gd-t.on { padding: calc(11.5 * var(--u)) calc(10.5 * var(--u)); }
+}
+/* Owner, 25 Dec (reference mock): the date strip's price tags have fixed meanings: a lower price = a solid green tag,
+   a higher price = plain rose-red text (no tag). */
+.dchip .ptag.low { background: #16a34a; color: #fff; }
+.dchip .ptag.high { background: none; color: #c2185b; clip-path: none; padding: 0; transform: none; font-weight: 600; }
+.dchip .ptag.high::before { display: none; }
+/* Owner, 25 Dec (reference mock): the option card. Left: the radio, the name and description, then "Choose start
+   time:" and the chips; middle: what's included; right, after the dashed cut with its two notches: the price,
+   "for 2 people", Free cancellation. Selected = the accent edge and a light accent tint. A "Most popular" ribbon. */
+.ocard.v2 { --tw: calc(128 * var(--u)); }
+.ocard.v2 .tk-in { grid-template-columns: calc(46 * var(--u)) minmax(0, 1fr) minmax(0, calc(200 * var(--u))) var(--tw); grid-template-areas: "rd a l p" "rd t l p"; grid-template-rows: auto 1fr; }
+.ocard.v2.no-list .tk-in { grid-template-columns: calc(46 * var(--u)) minmax(0, 1fr) var(--tw); grid-template-areas: "rd a p" "rd t p"; }
+.ocard.v2 .oc-a { display: contents; cursor: pointer; }
+.ocard.v2.shut .oc-a { cursor: not-allowed; }
+.oc-rd { grid-area: rd; align-self: center; justify-self: end; width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #c9c9cf; background: #fff; cursor: pointer; transition: border-width .12s, border-color .12s; }
+.oc-rd.on { border: calc(6 * var(--u)) solid var(--brand); }
+.ocard.v2.shut .oc-rd { background: var(--line-2); border-color: var(--line); cursor: not-allowed; }
+.oc-txt2 { grid-area: a; display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding: calc(16 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u)); min-width: 0; cursor: pointer; }
+.oc-n { font-size: calc(16 * var(--u)); font-weight: 650; color: var(--ink); line-height: 1.3; }
+.oc-txt2 .oc-d { font-size: calc(13 * var(--u)); color: var(--muted); line-height: 1.45; }
+.oc-times { grid-area: t; display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(4 * var(--u)) calc(14 * var(--u)) calc(16 * var(--u)); min-width: 0; cursor: default; }
+.oc-th { font-size: calc(11.5 * var(--u)); color: var(--muted); font-weight: 500; }
+.oc-times .times { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); }
+.oc-times .tchip { min-width: 0; height: calc(31 * var(--u)); padding: 0 calc(9.5 * var(--u)); justify-content: center; border-radius: calc(7 * var(--u) * var(--rk)); }
+.oc-times .tchip b { font-size: calc(13 * var(--u)); }
+.oc-times .oc-w { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); font-size: calc(12.5 * var(--u)); }
+.oc-list { grid-area: l; align-self: center; margin: calc(16 * var(--u)) 0; padding: calc(2 * var(--u)) calc(16 * var(--u)); border-left: 1px solid var(--line); list-style: none; display: flex; flex-direction: column; gap: calc(7 * var(--u)); font-size: calc(13 * var(--u)); color: var(--ink); min-width: 0; }
+.oc-list li { display: flex; gap: calc(7 * var(--u)); align-items: flex-start; } .oc-list .ok { color: var(--good); flex: none; margin-top: calc(2 * var(--u)); }
+.oc-list .no { color: var(--muted); } .oc-list .no svg { color: var(--faint); flex: none; margin-top: calc(2 * var(--u)); }
+.oc-pr { grid-area: p; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); padding: calc(16 * var(--u)) calc(10 * var(--u)); text-align: center; background: #fcfcfc; }
+.oc-big { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.oc-big b { font-size: calc(26 * var(--u)); font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+.oc-big small { font-size: calc(11.5 * var(--u)); color: var(--muted); } .oc-big .oc-from { font-size: calc(11 * var(--u)); }
+.oc-big s { font-size: calc(12 * var(--u)); color: var(--faint); }
+.oc-pr .free.sm { justify-content: center; font-size: calc(11.5 * var(--u)); }
+.oc-dur { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(11 * var(--u)); color: var(--muted); }
+.oc-pr .oc-x { flex-direction: column; text-align: center; font-size: calc(12 * var(--u)); }
+.ocard.v2.on .tk-in { background: color-mix(in oklab, var(--accent) 5%, white); }
+.ocard.v2.on .oc-pr { background: color-mix(in oklab, var(--accent) 8%, white); }
+.ocard.v2.shut .oc-pr { background: var(--line-2); } .ocard.v2.shut .oc-n, .ocard.v2.shut .oc-d, .ocard.v2.shut .oc-list, .ocard.v2.shut .oc-th { color: var(--faint); }
+.oc-rib { position: absolute; z-index: 2; top: calc(12 * var(--u)); right: 0; padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: calc(4 * var(--u)) 0 0 calc(4 * var(--u)); background: var(--brand-d); color: #fff; font-size: calc(10 * var(--u)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; pointer-events: none; }
+@media (min-width: 768px) {
+	/* one cut, before the price column: the notches at the top and bottom edges, the dashed line between them */
+	.ocard.v2 {
+		-webkit-mask: radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(100% - var(--tw) - var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		mask-composite: intersect; }
+	.ocard.v2 .tk-in {
+		-webkit-mask: radial-gradient(circle at calc(100% - var(--tw)) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% - var(--tw)) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at calc(100% - var(--tw)) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at calc(100% - var(--tw)) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		mask-composite: intersect; }
+	.ocard.v2 .tk-perf { left: auto; right: calc(var(--tw) + var(--bw) - 1px); }
+}
+@media (max-width: 767px) {
+	/* the same parts stacked: radio + name/description, the times, what's included, then the price row (after the cut) */
+	.ocard.v2 .tk-in, .ocard.v2.no-list .tk-in { grid-template-columns: calc(38 * var(--u)) minmax(0, 1fr); grid-template-areas: "rd a" "t t" "l l" "p p"; grid-template-rows: auto auto 1fr auto; }
+	.oc-rd { align-self: start; margin-top: calc(16 * var(--u)); justify-self: end; }
+	.oc-txt2 { padding: calc(14 * var(--u)) calc(14 * var(--u)) calc(4 * var(--u)) calc(11 * var(--u)); }
+	.oc-times { padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u)); }
+	.oc-list { align-self: start; margin: 0 calc(14 * var(--u)); padding: calc(10 * var(--u)) 0 calc(12 * var(--u)); border-left: 0; border-top: 1px solid var(--line); }
+	.oc-pr { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: calc(12 * var(--u)) calc(14 * var(--u)); text-align: left; column-gap: calc(9 * var(--u)); }
+	.oc-big { flex-direction: row; align-items: baseline; gap: calc(5 * var(--u)); } .oc-big b { font-size: calc(21 * var(--u)); }
+	.oc-pr .oc-x { flex-direction: row; text-align: left; }
+	.oc-rib { top: calc(9 * var(--u)); }
+}
+.oc-pr .free.sm { flex-wrap: nowrap; white-space: nowrap; }
+@media (min-width: 768px) {
+	.ocard.v2 { --tw: calc(140 * var(--u)); }
+	.ocard.v2:has(.oc-rib) .oc-pr { padding-top: calc(32 * var(--u)); } /* the ribbon sits above the price */
 }
 /* Owner, 25 Dec (with F2): the car's panel is drawn by us, behind a plain car image, in the form accent. Same geometry
    as the back office: a 3:2 box; the panel 15.1667%–62.3333% across, full height, corners 9.894% / 7%; the image fits
