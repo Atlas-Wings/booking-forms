@@ -14,7 +14,7 @@ import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, seatsOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, TextInput, useIsPhone, waLink } from './ui';
 
@@ -715,10 +715,10 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const chosen = chosenVehicle(draft, product, day);
+	// Owner, 24 Dec: the cars in the back office's order; one that doesn't fit the group stays in its place, greyed out
+	// with a note why.
 	const all = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day) }));
-	// Owner, 24 Dec: the cars that fit, cheapest first; then the ones that don't fit the group (greyed out, a note why).
-	const offered = all.filter((x) => x.r).sort((a, b) => a.r!.price - b.r!.price || seatsOf(rule, a.v) - seatsOf(rule, b.v));
-	const out = all.filter((x) => !x.r).sort((a, b) => seatsOf(rule, a.v) - seatsOf(rule, b.v));
+	const offered = all.filter((x) => x.r);
 	const pics = rule.vehicles.some((v) => v.imageUrl);
 	const why = (v: VehicleCard) => (n > v.maxPeople ? T.vehicleNotFor(n, v.maxPeople) : v.ranges.length && n < v.ranges[0].from ? T.vehicleFrom(v.ranges[0].from) : T.vehicleNotFor(n, v.maxPeople));
 	const err = errors.vehicle;
@@ -728,7 +728,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}</span></p>}
 			{all.length > 0 && (
 				<div className={`vehs${errors.tickets || err ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle} aria-describedby={err ? 'veh-err' : undefined}>
-					{[...offered, ...out].map(({ v, r }) => {
+					{all.map(({ v, r }) => {
 						const on = !!r && chosen?.id === v.id;
 						const off = !r;
 						return (

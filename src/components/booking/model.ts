@@ -645,7 +645,7 @@ export function chosenVehicle(d: Draft, product: Product, day: DayAvailability |
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
 	// Owner, 24 Dec: a car the client picked that no longer fits the group is unselected (null: they pick another);
-	// with no pick yet, the cheapest car that fits is shown as chosen, as before.
+	// with no pick yet, the first car that fits, in the back office's order, is shown as chosen.
 	if (picked) return fits(rule, picked, n) ? picked : null;
-	return bestVehicle(rule, n, d.optionId, day);
+	return rule.vehicles.find((v) => vehicleRow(v, n, d.optionId, day)) ?? null;
 }
