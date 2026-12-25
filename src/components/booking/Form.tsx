@@ -13,10 +13,10 @@ import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, GUIDE_MAX_LANGS, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
-import { Field, TextInput, useIsPhone, waLink } from './ui';
+import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
 type Set = (fn: (d: Draft) => Draft) => void;
 
@@ -532,8 +532,9 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis, 
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<Safety draft={draft} product={product} errors={errors} disabled={dis} onChange={(kind, n) => { up({ safety: { ...(draft.safety ?? {}), [kind]: n } }); touch('safety'); }} />
-			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })}
-				onGuide={(on) => up({ guide: on })} />
+			<GuideSection draft={draft} product={product} errors={errors} disabled={dis} onSwitch={(on) => { up({ guide: on }); if (!on) touch('guide'); }}
+				onLangs={(codes) => { up({ guideLangs: codes }); touch('guide'); }} />
+			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
 		</>
 	);
 }
@@ -643,7 +644,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 					<span className="num tls">{r.sum ?? '—'}</span>
 				</div>
 			))}
-			{rest.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
 			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
 			{extra}
@@ -913,7 +914,8 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		const g = guideOf(draft, product);
 		// Batch 19: the safety items, before the guide and the add-ons: "Child seat × 2  €10".
 		for (const x of chosenSafety(draft, product)) lines.push({ k: `s-${x.item.kind}`, label: x.item.name, each: `× ${x.n}`, sum: x.amount > 0 ? money(x.amount) : T.free });
-		if (g) lines.push({ k: 'guide', label: T.guideT(g.type), each: null, sum: money(g.price) });
+		// Owner, 25 Dec: "Local guide EN · FR  €25" (or "· Included").
+		if (g) lines.push({ k: 'guide', label: T.guideT(g.type), each: guideLangsOf(draft, product).map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
@@ -1099,35 +1101,87 @@ function Safety({ draft, product, errors, disabled, onChange }: { draft: Draft; 
 	);
 }
 
+/** The guide languages' flags, as the back office (GUIDE_LANGUAGES, country-flag-icons 3x2): Arabic = Morocco;
+ *  "other" = a globe with the back office's free text. */
+const GUIDE_FLAG: Record<string, string> = { en: 'GB', fr: 'FR', es: 'ES', it: 'IT', ar: 'MA' };
+
+/** Owner, 25 Dec (design/local-guide FINAL2): "Local guide" between Safety and "Enhance your experience". For sale:
+ *  "€25 per booking" then a switch; off = the row only; on = the language tiles (1 or 2) and "Guide added · …".
+ *  Included: an "Included" pill, a lock and the switch on (locked), no price; the client picks the languages.
+ *  No guide on the option: nothing. */
+function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: { draft: Draft; product: Product; errors: Errors; disabled: boolean;
+	onSwitch: (on: boolean) => void; onLangs: (codes: string[]) => void }) {
+	const guide = optionOf(draft, product)?.guide ?? null;
+	if (!guide) return null;
+	const money = moneyFmt(product.currency);
+	const on = guide.included || !!draft.guide;
+	const picked = guideLangsOf(draft, product);
+	const full = picked.length >= GUIDE_MAX_LANGS;
+	const names = picked.map((l) => l.label).join(', ');
+	const toggle = (code: string) => {
+		const cur = picked.map((l) => l.code);
+		onLangs(cur.includes(code) ? cur.filter((c) => c !== code) : full ? cur : [...cur, code]);
+	};
+	const hint = <span className={`gd-hint${full && guide.languages.length > GUIDE_MAX_LANGS ? ' max' : ''}`}><Ic n="InfoCircle" size={12.5} v="Bold" />{full && guide.languages.length > GUIDE_MAX_LANGS ? T.guideMax : T.guidePick}</span>;
+	return (
+		<section className={`sec-b gd-sec${errors.guide ? ' has-err' : ''}`} id="s-guide" data-field="guide">
+			<h2>{T.guideSecT}</h2>
+			<p className="sub">{guide.included ? T.guideSecSIncl : T.guideSecS}</p>
+			<label className={`add gd-row${on ? ' on' : ''}${guide.included ? ' req' : ''}`}>
+				<span className="add-i" aria-hidden><Ic n="Teacher" size={16} /></span>
+				<span className="two grow">
+					<b className="ell" title={T.guideT(guide.type)}>{T.guideT(guide.type)}</b>
+					<small>{guide.included ? T.guideSubIncl : on ? T.guideSubOn : T.guideSubOff}</small>
+				</span>
+				{guide.included
+					? <><span className="gd-inc"><Ic n="TickCircle" size={12.5} v="Bold" />{T.guideIncluded}</span><span className="gd-lock" aria-hidden><Ic n="Lock1" size={12.5} /></span></>
+					: <span className="gd-p"><b className="num">{money(guide.price ?? 0)}</b><small>{T.guidePerBooking}</small></span>}
+				<input type="checkbox" role="switch" className="sr-only" checked={on} disabled={disabled} aria-disabled={guide.included || undefined}
+					aria-label={T.guideT(guide.type)} onChange={(e) => { if (!guide.included) onSwitch(e.target.checked); }} />
+				<span className={`sw${on ? ' on' : ''}`} aria-hidden><span /></span>
+			</label>
+			{on && (
+				<div className="gd-body">
+					{!guide.included && <div className="gd-h"><b>{T.guideLangsT}</b>{hint}</div>}
+					<div className="gd-tiles" role="group" aria-label={T.guideLangsT}>
+						{guide.languages.map((l) => {
+							const sel = picked.some((p) => p.code === l.code), off = !sel && full;
+							return (
+								<button type="button" key={l.code} role="checkbox" aria-checked={sel} disabled={disabled || off} className={`gd-t${sel ? ' on' : ''}${off ? ' off' : ''}`} onClick={() => toggle(l.code)}>
+									{GUIDE_FLAG[l.code] ? <Flag iso={GUIDE_FLAG[l.code]} /> : <span className="gd-globe" aria-hidden><Ic n="Global" size={12.5} v="Linear" /></span>}
+									<span className="gd-n ell">{l.label}</span>
+									<span className="gd-cb" aria-hidden>{sel && <Ic n="TickSquare" size={14} v="Bold" />}</span>
+								</button>
+							);
+						})}
+					</div>
+					<div className="gd-f">
+						{picked.length > 0 && <span className="gd-ok"><Ic n="TickCircle" size={13.5} v="Bold" />{guide.included ? T.guideYours(names) : T.guideAdded(names)}</span>}
+						{guide.included ? hint : picked.length > 0 && <b className="num gd-plus">+{money(guide.price ?? 0)}</b>}
+					</div>
+				</div>
+			)}
+			{errors.guide && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.guide}</span>}
+		</section>
+	);
+}
+
 /** The add-on's perk type → its icon, the same as the back office (product-perks TYPE_ICON, Iconsax Bulk). */
 const PERK_ICON: Record<string, IconName> = { food_drinks: 'Coffee', accommodation: 'Building', transport: 'Car', experience: 'MagicStar', fees: 'Ticket', other: 'AddSquare' };
 
 /** Batch 12 (design/batch-12/PLAN.md §2-3): "Experience add-ons" of the chosen option. A paid one is a plain row
  *  with a switch on the right (owner, 17 Dec); a required one is switched on and locked, with a small "Required" tag. Included ones are part of the
  *  trip (the option card lists them), so they are not shown here. */
-function AddOns({ draft, product, disabled, onToggle, onGuide }: { draft: Draft; product: Product; disabled: boolean; onToggle: (id: string, on: boolean) => void; onGuide: (on: boolean) => void }) {
+function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product: Product; disabled: boolean; onToggle: (id: string, on: boolean) => void }) {
 	const list = addOnsOf(product, draft.optionId).filter((a) => a.pricing !== 'included');
-	// Sync with the back office (22 Dec): the option's guide for sale (not included), first in the list.
-	const guide = optionOf(draft, product)?.guide ?? null;
-	if (!list.length && !guide) return null;
+	// Owner, 25 Dec: the option's guide has its own section (GuideSection), no longer a row here.
+	if (!list.length) return null;
 	const money = moneyFmt(product.currency);
 	return (
 		<section className="sec-b" id="s-addons">
 			<h2>{T.addOnsTitle}</h2>
 			<p className="sub">{T.addOnsS}</p>
 			<div className="adds" role="group" aria-label={T.addOnsT}>
-				{guide && (
-					<label className={`add${draft.guide ? ' on' : ''}`}>
-						<span className="add-i" aria-hidden><Ic n="Teacher" size={16} /></span>
-						<span className="two grow">
-							<b className="ell" title={T.guideT(guide.type)}>{T.guideT(guide.type)}</b>
-							<small>{[guide.languages.length ? T.guideLangs(guide.languages) : '', T.addOnPerGroup(money(guide.price))].filter(Boolean).join(' · ')}</small>
-						</span>
-						<span className="num add-p">{money(guide.price)}</span>
-						<input type="checkbox" role="switch" className="sr-only" checked={!!draft.guide} disabled={disabled} onChange={(e) => onGuide(e.target.checked)} />
-						<span className={`sw${draft.guide ? ' on' : ''}`} aria-hidden><span /></span>
-					</label>
-				)}
 				{list.map((a) => {
 					const on = a.required || draft.addOns.includes(a.id);
 					const each = a.peoplePrices ? T.addOnByType : a.price === null ? '' : a.pricing === 'perPerson' ? T.addOnPerPerson(money(a.price)) : T.addOnPerGroup(money(a.price));
@@ -1183,7 +1237,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} cars={stepNo >= 2} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
-							{lines.map((l) => <div key={l.k} className="ln"><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 							{promoLine}
 						</div>
 					)}

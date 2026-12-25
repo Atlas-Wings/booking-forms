@@ -7,6 +7,9 @@ import { T } from '../config/copy';
 import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary, OptionTier } from './types';
 import { TIERS } from './types';
 
+/** The back office's guide languages (GUIDE_LANGUAGES): code → English name. "other" carries its own text. */
+const GUIDE_LANG: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' };
+
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
 /** GET /api/public/form?brand=…&product=… → 200. */
@@ -125,9 +128,11 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		// Open hours: the windows, valid and in order (a start time list is ignored then).
 		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) < str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
 		types: optionTypes(o.people),
-		// A guide for sale: provided and not included (the server's guideForSale), with its price per booking.
-		guide: o.guide?.provided === true && o.guide.included === false && money(o.guide.price) !== null
-			? { price: money(o.guide.price)!, type: str(o.guide.type) || null, languages: (o.guide.languages ?? []).map((l) => (l === 'other' ? str(o.guide?.otherLanguage) : str(l))).filter(Boolean).slice(0, 6) }
+		// Owner, 25 Dec (Local guide): the option's guide, included (no price) or for sale (its price per booking).
+		// A guide for sale with no price is left out. Languages keep their code ("other" = the free text as its label).
+		guide: o.guide?.provided === true && (o.guide.included === true || money(o.guide.price) !== null)
+			? { included: o.guide.included === true, price: o.guide.included === true ? null : money(o.guide.price), type: str(o.guide.type) || null,
+				languages: (o.guide.languages ?? []).map((l) => ({ code: str(l).toLowerCase(), label: l === 'other' ? str(o.guide?.otherLanguage).slice(0, 40) : GUIDE_LANG[str(l).toLowerCase()] ?? '' })).filter((l) => l.code && l.label).slice(0, 6) }
 			: null,
 		capacity: minP >= 1 && maxP >= minP ? { minPeople: minP, maxPeople: maxP } : null,
 		included: lines(o.included),

@@ -1186,3 +1186,38 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .ocard .oc-img.t-most-popular { --dk: 38%; background: linear-gradient(170deg, color-mix(in oklab, var(--c) 90%, #fff), var(--c) 35%, var(--c2)); color: color-mix(in oklab, var(--brand-d) 80%, #000); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 14%, transparent); }
 .ocard .oc-img.t-most-popular::after { background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .38) 50%, transparent 60%); }
 .t-most-popular .tier-dots i { opacity: .22; } .t-most-popular .tier-dots i.on { opacity: 1; }
+/* Owner, 25 Dec (design/local-guide FINAL2): "Local guide" between Safety and the add-ons. Nothing frames the block;
+   only the language tiles have an outline. "€25 / per booking" then the switch (far right, as the add-on switches). */
+.gd-row { cursor: pointer; } .gd-row.req { cursor: default; }
+.gd-p { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.gd-p b { font-size: calc(14.5 * var(--u)); font-weight: 700; color: var(--ink); } .gd-p small { font-size: calc(11 * var(--u)); color: var(--muted); }
+.gd-row:not(.on) .gd-p b { color: var(--muted); font-weight: 500; }
+.gd-inc { flex: none; display: inline-flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: 999px; background: var(--brand-soft); color: var(--brand-d); font-size: calc(12 * var(--u)); font-weight: 650; }
+.gd-lock { flex: none; display: grid; place-items: center; color: var(--muted); }
+.gd-row.req .sw { opacity: .55; }
+.gd-body { display: flex; flex-direction: column; gap: calc(10 * var(--u)); padding: calc(2 * var(--u)) 0 calc(4 * var(--u)); }
+.gd-h { display: flex; align-items: center; justify-content: space-between; gap: calc(9 * var(--u)); } .gd-h b { font-size: calc(13 * var(--u)); font-weight: 600; color: var(--ink); }
+.gd-hint { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); font-size: calc(12 * var(--u)); color: var(--muted); } .gd-hint svg { color: var(--faint); }
+.gd-hint.max { color: #b45309; } .gd-hint.max svg { color: #f2c94c; }
+.gd-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(7 * var(--u)); }
+.gd-t { display: flex; align-items: center; gap: calc(7 * var(--u)); min-width: 0; padding: calc(9 * var(--u)); border: 1px solid var(--line); border-radius: calc(9 * var(--u) * var(--rk)); background: #fff; font: inherit; font-size: calc(13 * var(--u)); font-weight: 500; color: var(--ink); text-align: left; cursor: pointer; }
+.gd-t .flag { flex: none; width: calc(21 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3 * var(--u)); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); object-fit: cover; }
+.gd-globe { flex: none; width: calc(21 * var(--u)); height: calc(14 * var(--u)); display: grid; place-items: center; border-radius: calc(3 * var(--u)); background: var(--line-2); color: var(--muted); }
+.gd-n { flex: 1; min-width: 0; }
+.gd-cb { flex: none; width: calc(16 * var(--u)); height: calc(16 * var(--u)); display: grid; place-items: center; border: 1.5px solid #c9c9cf; border-radius: calc(4 * var(--u) * var(--rk)); color: var(--brand); }
+.gd-t.on { border: 1.5px solid var(--brand); background: color-mix(in oklab, var(--accent) 6%, white); color: var(--brand-d); font-weight: 600; padding: calc(8.5 * var(--u)); }
+.gd-t.on .gd-cb { border: 0; }
+.gd-t.on .gd-cb svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+.gd-t.off { cursor: not-allowed; color: var(--faint); background: var(--bg, #fafafa); }
+.gd-t.off .flag { filter: grayscale(1); opacity: .5; } .gd-t.off .gd-globe { opacity: .5; } .gd-t.off .gd-cb { border-color: var(--line); }
+.gd-t:focus-visible { outline: calc(2 * var(--u)) solid var(--brand); outline-offset: calc(2 * var(--u)); }
+.gd-f { display: flex; align-items: center; justify-content: space-between; gap: calc(9 * var(--u)); flex-wrap: wrap; min-height: calc(18 * var(--u)); }
+.gd-ok { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 600; color: var(--brand-d); } .gd-ok svg { color: color-mix(in oklab, var(--accent) 55%, white); }
+.gd-plus { font-size: calc(13.5 * var(--u)); color: var(--ink); margin-left: auto; }
+.gd-sec.has-err .gd-tiles .gd-t:not(.off) { border-color: var(--bad); }
+/* The guide line in the receipt in the accent: "Local guide EN · FR   €25". */
+.ln[data-k="guide"] > span:first-child, .ln[data-k="guide"] > .num { color: var(--brand-d); font-weight: 600; } .ln[data-k="guide"] small { font-weight: 500; }
+@media (max-width: 767px) {
+	.gd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.gd-t { padding: calc(12 * var(--u)) calc(11 * var(--u)); font-size: calc(14 * var(--u)); } .gd-t.on { padding: calc(11.5 * var(--u)) calc(10.5 * var(--u)); }
+}

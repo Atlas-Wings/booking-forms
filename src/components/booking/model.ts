@@ -23,8 +23,10 @@ export interface Draft {
 	note?: string;
 	/** Batch 12: the optional add-ons the client added (ids). Required ones are always in, not listed here. */
 	addOns: string[];
-	/** Sync with the back office (22 Dec): the client added the option's guide (sold per booking). */
+	/** The client switched on the option's guide for sale (an included guide is always on). */
 	guide?: boolean;
+	/** Owner, 25 Dec (Local guide): the guide's languages picked (codes, at most 2). */
+	guideLangs?: string[];
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
 	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}).
@@ -40,15 +42,15 @@ export interface Draft {
 	people: number;
 }
 export type Errors = Partial<Record<FieldKey, string>>;
-export type FieldKey = 'date' | 'option' | 'time' | 'vehicle' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note' | 'safety';
+export type FieldKey = 'date' | 'option' | 'time' | 'vehicle' | 'pickup' | 'dropoff' | 'tickets' | 'fullName' | 'phone' | 'email' | 'email2' | 'language' | 'note' | 'safety' | 'guide';
 /** The order of the fields on the page (for "scroll to the first error"). */
 // No Language field (owner, 17 Dec): the request sends the browser language if offered, else the first offered one.
-export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'vehicle', 'pickup', 'dropoff', 'safety', 'fullName', 'phone', 'email', 'email2', 'note'];
+export const FIELD_ORDER: FieldKey[] = ['date', 'tickets', 'option', 'time', 'vehicle', 'pickup', 'dropoff', 'safety', 'guide', 'fullName', 'phone', 'email', 'email2', 'note'];
 
 /** Batch 12: the form is 3 pages. Owner, 22 Dec: 1 = date, option and its time, then the number of tickets;
  *  2 = pickup / drop-off and add-ons ("Pickup & extras"; skipped when the option has none); 3 = your details + pay/send. */
 export type StepNo = 1 | 2 | 3;
-export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['vehicle', 'pickup', 'dropoff', 'safety'], 3: ['fullName', 'phone', 'email', 'email2'] };
+export const STEP_FIELDS: Record<StepNo, FieldKey[]> = { 1: ['date', 'option', 'time', 'tickets'], 2: ['vehicle', 'pickup', 'dropoff', 'safety', 'guide'], 3: ['fullName', 'phone', 'email', 'email2'] };
 export const stepOfField = (k: FieldKey): StepNo => (STEP_FIELDS[1].includes(k) ? 1 : STEP_FIELDS[2].includes(k) ? 2 : 3);
 /** How much of a step is filled (0..1): its required fields with no error. Step 1 counts the date, the time and the
  *  tickets; step 2 the pickup / drop-off point when the option has such zones (none: it is filled). */
@@ -61,8 +63,12 @@ export function hasExtras(d: Draft, product: Product): boolean {
 	// Owner, 23 Dec: a vehicle option always has step 2 (its car is chosen there).
 	return !!optionOf(d, product)?.vehicles || !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || !!optionOf(d, product)?.safety?.length || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
-/** The option's guide, when the client added it and the option sells one. */
-export const guideOf = (d: Draft, product: Product) => (d.guide ? optionOf(d, product)?.guide ?? null : null);
+/** The option's guide when it is on: included (always), or for sale and switched on by the client. */
+export const guideOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide ?? null; return g && (g.included || d.guide) ? g : null; };
+/** Owner, 25 Dec: a client picks at most 2 of the guide's languages. */
+export const GUIDE_MAX_LANGS = 2;
+/** The picked languages that the option's guide speaks (in the guide's order). */
+export const guideLangsOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide; return g ? g.languages.filter((l) => (d.guideLangs ?? []).includes(l.code)).slice(0, GUIDE_MAX_LANGS) : []; };
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
 export function stripStartFor(date: string, minDay: Date): Date {
 	if (!date) return minDay;
@@ -202,7 +208,8 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
 		dropoff: option && d.optionId === option.id && option.dropoff && d.dropoff ? d.dropoff : null,
-		guide: !!(option && d.optionId === option.id && option.guide && d.guide),
+		guide: !!(option && d.optionId === option.id && option.guide && !option.guide.included && d.guide),
+		guideLangs: option && d.optionId === option.id && option.guide ? (Array.isArray(d.guideLangs) ? d.guideLangs : []).filter((c) => option.guide!.languages.some((l) => l.code === c)).slice(0, GUIDE_MAX_LANGS) : [],
 		// Batch 19: only the kinds the option offers, at most their limit.
 		safety: option ? Object.fromEntries((option.safety ?? []).map((x) => [x.kind, Math.max(0, Math.min(x.maxQuantity, Math.floor(Number(d.safety?.[x.kind]) || 0)))]).filter(([, n]) => (n as number) > 0)) : {},
 	};
@@ -378,7 +385,7 @@ export function estimateTotal(d: Draft, product: Product, day: DayAvailability |
 	for (const x of chosenSafety(d, product)) sum += x.amount;
 	// The guide, per booking (server BookingPricing: the option's guide price once).
 	const g = guideOf(d, product);
-	if (g) sum += g.price;
+	if (g && !g.included && g.price) sum += g.price;
 	const rule = vehicleRule(d, product);
 	if (rule) {
 		const v = chosenVehicle(d, product, day);
@@ -434,6 +441,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (z === null) e.dropoff = T.errDropoffOut;
 		else if ((d.dropoff?.address ?? '').trim().length > 200) e.dropoff = T.errPickupLong;
 	}
+	// Owner, 25 Dec (rule for now): a guide that is on (or included) needs at least one language.
+	if (guideOf(d, product) && !guideLangsOf(d, product).length) e.guide = T.errGuideLang;
 	const vr = option?.vehicles ?? null;
 	if (!option) { /* no option yet: its rows are not known; the option error asks for it */ }
 	else if (vr) {
@@ -491,7 +500,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		website: anti.website,
 		startedAt: anti.startedAt,
 		extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })),
-		...(guideOf(d, product) ? { guide: true } : {}),
+		// Owner, 25 Dec: {languages} when the guide is on, null when the option's guide is off; left out without a guide.
+		...(optionOf(d, product)?.guide ? { guide: guideOf(d, product) ? { languages: guideLangsOf(d, product).map((l) => l.code) } : null } : {}),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
 		// Batch 17: the promo code (the server checks it again and works out the price itself).

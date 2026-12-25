@@ -52,7 +52,7 @@ export interface ProductOption {
 	windows?: { from: string; to: string }[];
 	/** A guide the client can add (options[].guide: provided and not included): its price per booking, its type
 	 *  (driver, local, certified, cookingInstructor) and languages. null = none for sale (none, or included). */
-	guide?: { price: number; type: string | null; languages: string[] } | null;
+	guide?: OptionGuide | null;
 	/** The option's people per booking (options[].capacity); left out = the product's. */
 	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
@@ -266,8 +266,9 @@ export interface BookingRequest {
 	pickup?: PickupChoice;
 	/** byVehicle / bySeat options: the chosen vehicle card (left out = the server picks the cheapest that fits). */
 	vehicleClassId?: string;
-	/** Sync with the back office (22 Dec): true = add the option's guide (its price per booking). */
-	guide?: boolean;
+	/** Owner, 25 Dec (Local guide): the guide's languages the client picked (codes; "other" = the back office's free
+	 *  text), or null when the option's guide is off. Left out when the option has no guide. */
+	guide?: { languages: string[] } | null;
 	/** Batch 16: the spot hold this booking turns into (POST /api/public/holds). */
 	holdToken?: string;
 	/** Owner, 22 Dec: the client's note ("Add a note"), trimmed, max 500; left out when empty or not ticked. */
@@ -329,4 +330,14 @@ export interface LeadBody {
 	productId?: string; optionId?: string; date?: string; time?: string; tickets?: Record<string, number>;
 	vehicleClassId?: string; extras?: { id: string; quantity: number }[]; safety?: { kind: string; quantity: number }[]; pickup?: 'zone' | 'address' | 'later';
 	estimatedTotal?: number; fullName?: string; email?: string; phone?: { country: string; e164: string }; language?: string; step?: 2 | 3;
+}
+
+/** Owner, 25 Dec (Local guide, design/local-guide FINAL2): the option's guide. Included = part of the trip (no price,
+ *  always on); else sold per booking (`price`). `languages`: what the guide speaks, in the back office's order;
+ *  the client picks 1 or 2 of them. */
+export interface OptionGuide {
+	included: boolean;
+	price: number | null;
+	type: string | null;
+	languages: { code: string; label: string }[];
 }
