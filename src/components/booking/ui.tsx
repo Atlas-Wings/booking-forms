@@ -14,7 +14,7 @@ export function Logo({ brand, size = 25 }: { brand: Brand; size?: number }) {
 	useEffect(() => setBroken(false), [brand.logoUrl]);
 	const img = brand.logoUrl && !broken;
 	return (
-		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: size, height: size, background: img ? undefined : brand.color, fontSize: Math.round(size * 0.72) / 2 }}>
+		<span className={`b-logo${img ? ' has-img' : ''}`} aria-hidden style={{ width: size, height: size, background: img ? undefined : 'var(--accent)', /* owner, 25 Dec: the initials follow the form accent */ fontSize: Math.round(size * 0.72) / 2 }}>
 			{img ? <img src={brand.logoUrl!} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : brand.initials}
 		</span>
 	);

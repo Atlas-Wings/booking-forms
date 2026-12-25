@@ -31,7 +31,7 @@
 	--ink: #1d1d1f; --text: #3d3d42; --muted: #6b6b73; --faint: #a1a1aa;
 	--line: #e4e4e7; --line-2: #f4f4f5; --bg: #ffffff; --field-line: #d9d9de;
 	--page: #ffffff; --rk: 1; /* appearance: background (white = this form's own) and corners (soft = 1) */
-	--good: #15803d; --good-soft: #ecfdf3; --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
+	--good: color-mix(in oklab, var(--accent) 88%, black); --good-soft: color-mix(in oklab, var(--accent) 8%, white); /* owner, 25 Dec: the 'good' notes follow the accent */ --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
 	--r-in: calc(7 * var(--u) * var(--rk)); --r-btn: calc(11 * var(--u) * var(--rk)); --r-card: calc(14.5 * var(--u) * var(--rk));
 	--ring: color-mix(in oklab, var(--brand) 35%, transparent);
 	--sk: color-mix(in oklab, var(--ink) 8%, transparent);
@@ -118,10 +118,10 @@ html { scroll-behavior: smooth; }
 .dchip.wait { cursor: progress; } .dchip.wait .dp { color: var(--faint); }
 /* Owner, 22 Dec: the darker teal (its text colour) for the border, the icon and the chevron too; a slightly
    stronger fill, so the tile still stands out from the white date chips. */
-.dchip.more { flex: 0 0 calc(93.5 * var(--u)); gap: calc(5.5 * var(--u)); border: 1.5px solid var(--brand-d); background: #dcefe9; color: var(--brand-d); }
+.dchip.more { flex: 0 0 calc(93.5 * var(--u)); gap: calc(5.5 * var(--u)); border: 1.5px solid var(--brand-d); background: color-mix(in oklab, var(--accent) 14%, white); color: var(--brand-d); }
 .dchip.more svg { color: var(--brand-d); } .dchip.more b { display: block; white-space: normal; font-size: calc(11.5 * var(--u)); color: var(--brand-d); line-height: 1.2; text-align: center; }
 .dchip.more b svg { display: inline; vertical-align: -1px; margin-left: calc(2 * var(--u)); }
-.dchip.more:hover:not(:disabled) { border-color: #00513f; background: #cfe8e0; }
+.dchip.more:hover:not(:disabled) { border-color: color-mix(in oklab, var(--accent) 62%, black); background: color-mix(in oklab, var(--accent) 20%, white); }
 .sec-b.has-err .dchip:not(.dis):not(.more) { border-color: var(--bad); }
 
 /* times */
@@ -504,7 +504,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .sec-b.has-err .ocard { --edge: var(--bad); }
 .oc-img { position: relative; display: grid; place-items: center; min-height: 100%; background: linear-gradient(160deg, var(--brand-soft), var(--brand-tint)); color: var(--brand); overflow: hidden; }
 .oc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ocard.on .oc-img { background: linear-gradient(160deg, #d9efe8, #bfe2d7); }
+.ocard.on .oc-img { background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 15%, white), color-mix(in oklab, var(--accent) 26%, white)); }
 .tk-perf { position: absolute; left: calc(var(--stub) + var(--bw) - 1px); top: calc(var(--nr) + calc(4.5 * var(--u))); bottom: calc(var(--nr) + calc(4.5 * var(--u))); border-left: calc(2 * var(--u)) dashed #d4d4da; pointer-events: none; }
 .ocard.on .tk-perf { border-left-color: var(--brand-line); }
 .tk-check { position: absolute; left: calc(9 * var(--u)); top: calc(9 * var(--u)); width: calc(23.5 * var(--u)); height: calc(23.5 * var(--u)); display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--brand); box-shadow: 0 1px calc(2.5 * var(--u)) rgb(0 0 0 / .15); }
@@ -544,7 +544,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .ocard.has-t .oc-img { grid-row: 1 / span 2; }
 .ocard.has-t .oc-inc { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); background: #fff; }
 .oc-t { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: calc(9 * var(--u)); padding: calc(14.5 * var(--u)) calc(12.5 * var(--u)); background: #fcfcfc; cursor: default; }
-.ocard.on .oc-t { background: #f6fbf9; }
+.ocard.on .oc-t { background: color-mix(in oklab, var(--accent) 4%, white); }
 .oc-t-h { display: inline-flex; align-items: center; gap: calc(4.5 * var(--u)); font-size: calc(11 * var(--u)); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .oc-t .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(5.5 * var(--u)); }
 .oc-t .tchip { min-width: 0; height: calc(34 * var(--u)); padding: 0; justify-content: center; border-radius: calc(7 * var(--u) * var(--rk)); text-align: center; }
@@ -664,7 +664,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.ocard.has-t.one .tk-in { grid-template-columns: var(--stub) minmax(0, 1fr) var(--tw); }
 	.ocard.has-t .oc-img { grid-row: auto; }
 	.ocard.has-t .oc-inc { grid-column: auto; border-top: 0; border-left: 1px solid var(--line); background: #fcfcfc; padding: calc(16 * var(--u)) calc(14.5 * var(--u)); }
-	.ocard.has-t.on .oc-inc { background: #fbfdfc; }
+	.ocard.has-t.on .oc-inc { background: color-mix(in oklab, var(--accent) 2%, white); }
 	.ocard.has-t.shut .oc-inc { background: var(--line-2); }
 	.ocard.has-t .oc-t { grid-column: auto; grid-row: auto; }
 	.ocard.has-t .oc-l { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "d" "m" "p"; align-content: start; gap: calc(7 * var(--u)); padding: calc(16 * var(--u)) calc(14.5 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); }
@@ -959,7 +959,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.ocard > .tk-in { flex: 1; align-content: start; }
 	/* the parts in this order: option, what's included, the start times (the times part takes any extra height) */
 	.ocard .oc-l { order: 0; } .ocard .oc-inc, .ocard.has-t .oc-inc { order: 1; border-top: 0; background: #fff; } .ocard .oc-t { order: 2; border-top: 0; align-self: stretch; }
-	.ocard.on .oc-t { background: #f6fbf9; } .ocard.shut .oc-inc, .ocard.shut .oc-t { background: var(--line-2); }
+	.ocard.on .oc-t { background: color-mix(in oklab, var(--accent) 4%, white); } .ocard.shut .oc-inc, .ocard.shut .oc-t { background: var(--line-2); }
 	.ocard .tk-in { grid-auto-rows: auto; } .ocard.has-t .tk-in { grid-template-rows: auto auto 1fr; } .ocard.has-t.one .tk-in { grid-template-rows: auto 1fr; }
 	/* the notches: real holes on both sides at each cut (the edge layer and the white layer, as on a computer) */
 	.ocard, .ocard.has-t {
