@@ -1221,3 +1221,10 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.gd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.gd-t { padding: calc(12 * var(--u)) calc(11 * var(--u)); font-size: calc(14 * var(--u)); } .gd-t.on { padding: calc(11.5 * var(--u)) calc(10.5 * var(--u)); }
 }
+/* Owner, 25 Dec (with F2): the car's panel is drawn by us, behind a plain car image, in the form accent. Same geometry
+   as the back office: a 3:2 box; the panel 15.1667%–62.3333% across, full height, corners 9.894% / 7%; the image fits
+   the whole box (files are 600 × 400). Old images still carry a painted panel until they are uploaded again. */
+.vcard .vc-img:not(.none) { position: relative; overflow: hidden; }
+.vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--accent); }
+.vcard .vc-img:not(.none) img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
+.vcard.dis .vc-img:not(.none)::before { background: var(--line); }
