@@ -55,6 +55,14 @@ const BUILD_YEAR = 2026;
 // `?cancelled=REF&token=…` → free the held seats, then the form again with "Payment cancelled — try again".
 // The draft stays in sessionStorage while the client is on Stripe's page (cleared once the booking is confirmed).
 const PAY_KEY = 'aw_booking_pay';
+/** Owner, 25 Dec: set when a booking is finished. A page the browser brings back from its back/forward cache with
+ *  the old booking still filled in sees it and loads again, empty (the saved draft is gone by then). */
+const DONE_KEY = 'aw_booking_done';
+/** A booking is finished: nothing of it stays saved, so Back or a reload (even a hard one) starts an empty form. */
+function finishBooking(productId: string) {
+	clearDraft(productId);
+	try { sessionStorage.removeItem(PAY_KEY); sessionStorage.setItem(DONE_KEY, '1'); } catch { /* storage blocked */ }
+}
 // A payment link from the back office (or a "paid" return in another browser) has no draft here: it lands on
 // `?paid=REF` or `?payment=cancelled&reference=REF` and gets a short page of its own ("other").
 type Back = { kind: 'paid'; ref: string } | { kind: 'cancelled'; ref: string; token: string } | { kind: 'other'; ref: string; ok: boolean } | null;
@@ -129,12 +137,19 @@ export default function BookingApp() {
 	const held = useRef<{ sig: string; reference: string; clientSecret: string; amount: number; expiresAt: number } | null>(null);
 	// "Back" from Stripe can restore this page as it was (back/forward cache), locked: unlock it.
 	useEffect(() => {
-		const show = (e: PageTransitionEvent) => { if (e.persisted) { inFlight.current = false; setSending(false); } };
+		const show = (e: PageTransitionEvent) => {
+			if (!e.persisted) return;
+			// The booking was finished in this tab since this page was left: don't show (or save again) its data.
+			let finished = false;
+			try { finished = sessionStorage.getItem(DONE_KEY) === '1'; } catch { /* ignore */ }
+			if (finished) { location.reload(); return; }
+			inFlight.current = false; setSending(false);
+		};
 		window.addEventListener('pageshow', show);
 		return () => window.removeEventListener('pageshow', show);
 	}, []);
 	const attemptKey = useRef<{ sig: string; key: string } | null>(null); // the Idempotency-Key of this booking attempt
-	const [done, setDone] = useState<{ reference: string; draft: Draft } | null>(null);
+	const [done, setDone] = useState<{ reference: string; draft: Draft; amount?: number | null } | null>(null);
 	const [choice, setChoice] = useState<PayChoice>('deposit');
 	// Owner, 22 Dec: the way to pay on this page (card fields, or Google Pay with its own button).
 	const [method, setMethod] = useState<PayMethod>('card');
@@ -151,6 +166,8 @@ export default function BookingApp() {
 
 	const fetchForm = useCallback(async () => {
 		setLoad('loading');
+		// A fresh page: a finished booking's flag has done its job (its draft was cleared when it finished).
+		try { sessionStorage.removeItem(DONE_KEY); } catch { /* ignore */ }
 		// No aw_brand in the link (or saved): PUBLIC_BRAND_ID, else the back office's default brand.
 		const r = await getForm(arrival.current.product, arrival.current.brand ?? (import.meta.env.PUBLIC_BRAND_ID || null), arrival.current.productName);
 		if (r.status === 'noProduct') { setStateBrand(r.brand); setLoad('noProduct'); return; }
@@ -186,8 +203,11 @@ export default function BookingApp() {
 		const b = back.current;
 		if (load !== 'ok' || b?.kind !== 'paid') return;
 		back.current = null;
-		setDone({ reference: b.ref, draft });
+		// The "Booked" page keeps what it shows in memory; the saved draft and payment note go now (owner, 25 Dec).
+		const pend = readPending();
+		setDone({ reference: b.ref, draft, amount: pend?.reference === b.ref ? pend.amount : null });
 		setPaid({ ref: b.ref, state: 'wait' });
+		if (product) finishBooking(product.id);
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 	const waitRef = paid?.state === 'wait' ? paid.ref : null;
 	useEffect(() => {
@@ -516,7 +536,7 @@ export default function BookingApp() {
 				return false;
 			}
 			attemptKey.current = null; // booked: a next booking is a new attempt
-			clearDraft(product.id);
+			finishBooking(product.id);
 			setPayCancelled(false);
 			setDone({ reference: res.reference, draft });
 			window.scrollTo({ top: 0 });
@@ -649,8 +669,8 @@ export default function BookingApp() {
 	} else if (load === 'noProduct') {
 		body = <StateCard title={T.noProductT} text={T.noProductP}><a className="btn-ghost2" href={brand.website}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.backToSite}</a></StateCard>;
 	} else if (done && product) {
-		body = <Success reference={done.reference} draft={done.draft} product={product} brand={brand} day={day} paid={paid?.state ?? null}
-			onRetry={() => { setDone(null); setPaid(null); setPayCancelled(true); sessionStorage.removeItem(PAY_KEY); }} />;
+		body = <Success reference={done.reference} draft={done.draft} amount={done.amount ?? null} product={product} brand={brand} day={day} paid={paid?.state ?? null}
+			onRetry={() => { setDone(null); setPaid(null); setPayCancelled(true); try { sessionStorage.removeItem(PAY_KEY); sessionStorage.removeItem(DONE_KEY); } catch { /* ignore */ } }} />;
 	}
 
 	return (
@@ -719,7 +739,7 @@ export default function BookingApp() {
 	);
 }
 
-function Success({ reference, draft, product, brand, day, paid, onRetry }: { reference: string; draft: Draft; product: Product; brand: Brand; day: DayAvailability | null; paid: PaidState | null; onRetry: () => void }) {
+function Success({ reference, draft, amount, product, brand, day, paid, onRetry }: { reference: string; draft: Draft; amount: number | null; product: Product; brand: Brand; day: DayAvailability | null; paid: PaidState | null; onRetry: () => void }) {
 	const [copied, setCopied] = useState(false);
 	const first = draft.fullName.trim().split(/\s+/)[0];
 	const copy = async () => {
@@ -741,8 +761,7 @@ function Success({ reference, draft, product, brand, day, paid, onRetry }: { ref
 		);
 	}
 	const booked = paid === 'ok' || paid === 'late';
-	const pend = booked ? readPending() : null;
-	const paidAmount = pend?.reference === reference ? pend.amount : null;
+	const paidAmount = booked ? amount : null;
 	const rest = paidAmount && est !== null ? Math.round((est - paidAmount) * 100) / 100 : 0;
 	const restTxt = rest > 0 ? moneyFmt(product.currency)(rest) : null;
 	return (
