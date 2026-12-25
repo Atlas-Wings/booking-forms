@@ -242,17 +242,19 @@ button.in { all: unset; box-sizing: border-box; position: relative; height: calc
 .lines { display: flex; flex-direction: column; gap: calc(5.5 * var(--u)); padding-top: calc(12.5 * var(--u)); border-top: 1px solid var(--line); font-size: calc(12.5 * var(--u)); color: var(--ink); } .ln { display: flex; justify-content: space-between; gap: calc(9 * var(--u)); } .ln small { color: var(--muted); }
 .sum .tot { padding-top: calc(11 * var(--u)); border-top: 1px solid var(--line); }
 /* the receipt SHAPE (owner, 9 Dec): torn zigzag top + bottom, round notches where the header meets the body.
+   Owner, 25 Dec: the body pieces overlap the torn edges by 1px each side (+ 2px), so no zoom or scroll position
+   leaves a rounding gap that the outline draws as a grey line above the teeth.
    Only the outline changes; the border becomes a drop-shadow outline (a mask would cut a normal border). */
 .rshape { --t: calc(9 * var(--u)); --zz: calc(14.5 * var(--u)); --ny: calc(108 * var(--u)); filter: drop-shadow(0 0 .6px rgba(0, 0, 0, .55)) drop-shadow(0 calc(5.5 * var(--u)) calc(12.5 * var(--u)) rgba(0, 0, 0, .07)); }
 .rshape > .sum { border: 0; border-radius: 0;
 	-webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--zz) var(--t) repeat-x,
 		conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--zz) var(--t) repeat-x,
-		radial-gradient(circle calc(8 * var(--u)) at 0 calc(var(--ny) - var(--t)), #0000 96%, #000) left center / 51% calc(100% - 2 * var(--t)) no-repeat,
-		radial-gradient(circle calc(8 * var(--u)) at 100% calc(var(--ny) - var(--t)), #0000 96%, #000) right center / 51% calc(100% - 2 * var(--t)) no-repeat;
+		radial-gradient(circle calc(8 * var(--u)) at 0 calc(var(--ny) - var(--t)), #0000 96%, #000) left center / 51% calc(100% - 2 * var(--t) + 2px) no-repeat,
+		radial-gradient(circle calc(8 * var(--u)) at 100% calc(var(--ny) - var(--t)), #0000 96%, #000) right center / 51% calc(100% - 2 * var(--t) + 2px) no-repeat;
 	mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--zz) var(--t) repeat-x,
 		conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--zz) var(--t) repeat-x,
-		radial-gradient(circle calc(8 * var(--u)) at 0 calc(var(--ny) - var(--t)), #0000 96%, #000) left center / 51% calc(100% - 2 * var(--t)) no-repeat,
-		radial-gradient(circle calc(8 * var(--u)) at 100% calc(var(--ny) - var(--t)), #0000 96%, #000) right center / 51% calc(100% - 2 * var(--t)) no-repeat; }
+		radial-gradient(circle calc(8 * var(--u)) at 0 calc(var(--ny) - var(--t)), #0000 96%, #000) left center / 51% calc(100% - 2 * var(--t) + 2px) no-repeat,
+		radial-gradient(circle calc(8 * var(--u)) at 100% calc(var(--ny) - var(--t)), #0000 96%, #000) right center / 51% calc(100% - 2 * var(--t) + 2px) no-repeat; }
 .rshape > .sum > .sum-img { padding-top: calc(21.5 * var(--u)); }
 .rshape > .sum > .sum-b { padding-bottom: calc(25 * var(--u)); }
 .rshape.in-sheet { --ny: calc(-90 * var(--u)); } /* no header in the sheet: no notches */
