@@ -1150,3 +1150,34 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.ocard .oc-img.tier { grid-template-columns: calc(9 * var(--u)) calc(29 * var(--u)) 1fr calc(9 * var(--u)); }
 	.ocard .oc-img.tier .tier-dots { grid-column: 3; margin-left: calc(.6 * var(--u)); }
 }
+/* Owner, 24 Dec ("Choose your car", Art direction's option B, plain): no card border, no ticket shape. Plain rows
+   split by one straight line: the big car image as uploaded (whole, at its own 3:2 ratio, nothing behind or around it),
+   the name and seats, then the price and the radio on the right (phone: the price under the name). The chosen row has
+   a light accent tint. A car that doesn't fit stays in its place, greyed out, with a note in the spot-hold box's rose. */
+.vehs { gap: 0; }
+.vcard { position: relative; gap: calc(18 * var(--u)); padding: calc(14.5 * var(--u)) calc(12.5 * var(--u)); border: 0; border-radius: 0; background: none; min-height: 0; }
+.vcard + .vcard { border-top: 1px solid var(--line); }
+.vcard:hover:not(.dis):not(.on) { border-color: var(--line); background: var(--line-2); }
+.vcard.on { border: 0; background: color-mix(in oklab, var(--brand-soft) 70%, #fff); }
+.vcard.on + .vcard { border-top: 1px solid var(--line); }
+.vcard:has(input:focus-visible) { outline-offset: calc(-2 * var(--u)); }
+.vcard.dis { background: none; }
+.vcard .vc-img { order: 0; width: calc(210 * var(--u)); height: calc(140 * var(--u)); padding: 0; overflow: visible; background: none; border-radius: 0; }
+.vcard .vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+.vcard .vc-img.none { background: var(--line-2); border-radius: calc(11 * var(--u) * var(--rk)); }
+.vcard .two { order: 1; gap: calc(3 * var(--u)); }
+.vcard b { font-size: calc(17 * var(--u)); }
+.vcard .two small { font-size: calc(12.5 * var(--u)); }
+.vcard .vc-p { order: 2; } .vcard .vc-p b { font-size: calc(19 * var(--u)); }
+.vcard > .radio { order: 3; flex: none; }
+.vcard .two small.vc-off { align-self: flex-start; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); padding: calc(3 * var(--u)) calc(9 * var(--u)); border: 1px solid #f6d2df; border-radius: 99px; background: #fdf1f5; color: #8f1747; font-weight: 600; font-size: calc(11.5 * var(--u)); white-space: normal; }
+.vcard .two small.vc-off svg { margin: 0; color: #c2185b; flex: none; }
+.vcard.dis .vc-img img { filter: grayscale(1); opacity: .45; } .vcard.dis b, .vcard.dis .two small:not(.vc-off) { color: var(--faint); }
+@media (max-width: 767px) {
+	.vcard { display: grid; grid-template-columns: calc(124 * var(--u)) minmax(0, 1fr) auto; grid-template-areas: "img two radio" "img price radio"; align-items: center; column-gap: calc(12.5 * var(--u)); row-gap: calc(4 * var(--u)); padding: calc(12.5 * var(--u)) calc(7 * var(--u)); }
+	.vcard .vc-img { grid-area: img; width: calc(124 * var(--u)); height: calc(83 * var(--u)); }
+	.vcard .two { grid-area: two; align-self: end; } .vcard .vc-p { grid-area: price; align-self: start; text-align: left; align-items: flex-start; }
+	.vcard > .radio { grid-area: radio; }
+	.vcard:not(:has(.vc-p)) .two { grid-row: 1 / span 2; align-self: center; }
+	.vcard b { font-size: calc(16 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
+}
