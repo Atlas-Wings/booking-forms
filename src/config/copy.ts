@@ -413,7 +413,6 @@ export const EN = {
 	itineraryT: 'Itinerary',
 	itineraryMap: (option: string) => `Map of the ${option} itinerary`,
 	// Owner, 25 Dec: the option card's ribbon, and the times under the option's name.
-	mostPopular: 'Most popular',
 	chooseStart: 'Choose start time:',
 	stopsN: (n: number) => `${n} stop${n === 1 ? '' : 's'}`,
 	whyTeamT: 'Licensed local team',

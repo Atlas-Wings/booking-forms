@@ -208,7 +208,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	// The position dots: the card nearest the scroller's left edge.
 	const onOptsScroll = () => {
 		const box = optsRef.current;
-		const first = box?.querySelector<HTMLElement>('.ocard');
+		const first = box?.querySelector<HTMLElement>('.oc-wrap');
 		if (!box || !first) return;
 		setOptAt(Math.round(box.scrollLeft / (first.offsetWidth + parseFloat(getComputedStyle(box).columnGap || '0'))));
 	};
@@ -216,7 +216,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	useEffect(() => {
 		const box = optsRef.current;
 		const on = box?.querySelector<HTMLElement>('.ocard.on');
-		if (phone && box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - parseFloat(getComputedStyle(box).paddingLeft || '0');
+		const card = on?.closest<HTMLElement>('.oc-wrap') ?? on;
+		if (phone && box && card) box.scrollLeft = card.offsetLeft - box.offsetLeft - parseFloat(getComputedStyle(box).paddingLeft || '0');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [phone]);
 	return (
@@ -267,7 +268,9 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const open = isOpenHours(o);
 						const times = o.startTimes.length > 0 || open;
 						return (
-							<div key={o.id} className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}`}>
+							// The ribbon sticks out past the card's edge, so it sits beside the (masked) ticket in a wrapper.
+							<div key={o.id} className={`oc-wrap${o.ribbon ? ' has-rib' : ''}`}>
+							<div className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}`}>
 								{/* Owner, 25 Dec (reference mock): a ticket. Left: the radio, the name and description, then
 								    "Choose start time:" and the chips. Middle: what's included. Right, after the dashed cut (two
 								    notches): the price, "for 2 people", Free cancellation. Phone: the same parts stacked. */}
@@ -317,7 +320,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 									</div>
 								</div>
 								<span className="tk-perf" aria-hidden />
-								{o.popular && <span className="oc-rib">{T.mostPopular}</span>}
+							</div>
+							{o.ribbon && <span className="oc-rib">{o.ribbon}</span>}
 							</div>
 						);
 					})}
@@ -848,9 +852,12 @@ export function FormColumn(props: ColumnProps) {
 						<section className="sec-b end" id="s-send">
 							<Legal brand={brand} request={!pay} />
 							{failed && <Notice n={failed} />}
-							<SendButton sending={sending} disabled={loading || blocked} onSend={onSend} className="w big desk-only" pay={pay} />
-							<button type="button" className="lnk back desk-only" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={13.5} />{skip2 ? T.backTo1 : T.backTo2}</button>
 						</section>
+						{/* Owner, 25 Dec: the same buttons as steps 1–2: ← Back (outline) on the left, the main button on the right. */}
+						<div className="stepnav desk-only">
+							<button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.back}</button>
+							<SendButton sending={sending} disabled={loading || blocked} onSend={onSend} pay={pay} />
+						</div>
 					</>
 				)}
 

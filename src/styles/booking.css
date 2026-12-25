@@ -1153,7 +1153,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .ocard.v2.on .tk-in { background: color-mix(in oklab, var(--accent) 5%, white); }
 .ocard.v2.on .oc-pr { background: color-mix(in oklab, var(--accent) 8%, white); }
 .ocard.v2.shut .oc-pr { background: var(--line-2); } .ocard.v2.shut .oc-n, .ocard.v2.shut .oc-d, .ocard.v2.shut .oc-list, .ocard.v2.shut .oc-th { color: var(--faint); }
-.oc-rib { position: absolute; z-index: 2; top: calc(12 * var(--u)); right: 0; padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: calc(4 * var(--u)) 0 0 calc(4 * var(--u)); background: var(--brand-d); color: #fff; font-size: calc(10 * var(--u)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; pointer-events: none; }
 @media (min-width: 768px) {
 	/* one cut, before the price column: the notches at the top and bottom edges, the dashed line between them */
 	.ocard.v2 {
@@ -1178,12 +1177,29 @@ html[data-bg=grey] { --page: #f3f4f6; }
 	.oc-pr { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: calc(12 * var(--u)) calc(14 * var(--u)); text-align: left; column-gap: calc(9 * var(--u)); }
 	.oc-big { flex-direction: row; align-items: baseline; gap: calc(5 * var(--u)); } .oc-big b { font-size: calc(21 * var(--u)); }
 	.oc-pr .oc-x { flex-direction: row; text-align: left; }
-	.oc-rib { top: calc(9 * var(--u)); }
 }
 .oc-pr .free.sm { flex-wrap: nowrap; white-space: nowrap; }
 @media (min-width: 768px) {
 	.ocard.v2 { --tw: calc(140 * var(--u)); }
-	.ocard.v2:has(.oc-rib) .oc-pr { padding-top: calc(32 * var(--u)); } /* the ribbon sits above the price */
+	.oc-wrap.has-rib .oc-pr { padding-top: calc(34 * var(--u)); } /* the ribbon sits above the price */
+}
+/* Owner, 25 Dec (replica of the owner's mock): the option's ribbon. A strip with rounded left corners that sticks out
+   past the card's right edge, a folded tail under the part that sticks out, a top-to-bottom gradient with a sheen, in
+   the form accent family; small bold upper-case white text (the back office text, max 24). */
+.oc-wrap { position: relative; }
+.oc-rib { --rp: calc(7 * var(--u)); position: absolute; z-index: 3; top: calc(13 * var(--u)); right: calc(-1 * var(--rp)); max-width: calc(100% - 24 * var(--u));
+	display: flex; align-items: center; height: calc(20 * var(--u)); padding: 0 calc(10 * var(--u)) 0 calc(11 * var(--u)); border-radius: calc(5 * var(--u)) 0 0 calc(5 * var(--u));
+	background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 78%, white) 0%, var(--accent) 48%, color-mix(in oklab, var(--accent) 86%, black) 100%);
+	color: #fff; font-size: calc(10.5 * var(--u)); font-weight: 800; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+	box-shadow: 0 calc(1 * var(--u)) calc(2.5 * var(--u)) rgb(0 0 0 / .18); pointer-events: none; }
+.oc-rib::before { content: ""; position: absolute; inset: 0 0 50% 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0)); pointer-events: none; }
+.oc-rib::after { content: ""; position: absolute; right: 0; top: 100%; border-top: var(--rp) solid color-mix(in oklab, var(--accent) 55%, black); border-right: var(--rp) solid transparent; }
+.oc-wrap .oc-rib { overflow: visible; } /* the tail hangs below the strip */
+@media (max-width: 767px) {
+	.opts > .oc-wrap { flex: 0 0 76vw; scroll-snap-align: start; display: flex; }
+	.oc-wrap > .ocard { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+	.oc-rib { --rp: calc(5 * var(--u)); top: calc(10 * var(--u)); }
+	.oc-wrap.has-rib .oc-txt2 { padding-right: calc(96 * var(--u)); } /* the name clears the ribbon */
 }
 /* Owner, 25 Dec (with F2): the car's panel is drawn by us, behind a plain car image, in the form accent. Same geometry
    as the back office: a 3:2 box; the panel 15.1667%–62.3333% across, full height, corners 9.894% / 7%; the image fits
@@ -1192,3 +1208,9 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--accent); }
 .vcard .vc-img:not(.none) img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
 .vcard.dis .vc-img:not(.none)::before { background: var(--line); }
+/* Owner, 25 Dec: the Deposit / Full price choice looks like the other choices (option cards, pickup rows): the picked
+   one has a light accent tint, an accent edge and an accent radio; the text stays ink. */
+.ptg-o.on { background: color-mix(in oklab, var(--accent) 6%, white); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--brand); }
+.ptg-o.on .two b, .ptg-o.on .ptg-a { color: var(--ink); } .ptg-o.on .two small { color: var(--muted); }
+.ptg-o.on .radio.on { border-color: var(--brand); background: #fff; }
+.ptg { overflow: hidden; }

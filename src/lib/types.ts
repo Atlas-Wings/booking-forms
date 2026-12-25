@@ -26,8 +26,8 @@ export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; pric
 export interface Itinerary { stops: { name: string; lat: number; lng: number }[]; route: [number, number][] | null }
 
 export interface ProductOption {
-	/** Owner, 25 Dec: the "Most popular" ribbon on the option's card (server option.popular). */
-	popular?: boolean;
+	/** Owner, 25 Dec: the ribbon strip on the option's card (server option.ribbon, plain text, at most 24); null = none. */
+	ribbon?: string | null;
 	/** The itinerary map on step 1; null / left out = no stops with a place, no map. */
 	itinerary?: Itinerary | null;
 	/** Batch 19: booster / child seats for sale, in order (each kind once); none = []. */

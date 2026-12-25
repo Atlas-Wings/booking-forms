@@ -118,10 +118,11 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch', 'Tips'] },
 			{ id: 'opt_private', itinerary: IT_PRIVATE, safety: [{ kind: 'booster', name: 'Booster seat', price: 3, maxQuantity: 4 }, { kind: 'child_seat', name: 'Child seat', price: 6, maxQuantity: 2 }], pickup: PICKUP_PLACES, name: 'Guided private tour + lunch', description: 'Only your group, your own driver and guide. Leave when you want.', durationMinutes: 480,
 				startTimes: ['08:00', '09:00', '10:00'], prices: { adult: 45, child: 30, infant: 0 },
-				popular: true, // owner, 25 Dec: the "Most popular" ribbon
+				ribbon: 'Most popular', // owner, 25 Dec: the option's ribbon (back office text)
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
+				ribbon: 'Best value',
 				guide: GUIDE_SALE, // owner, 25 Dec (Local guide): a guide for sale, 5 languages; ?mock_guide=included | off
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.

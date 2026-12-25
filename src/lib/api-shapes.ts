@@ -50,8 +50,8 @@ export interface ServerForm {
 					rings?: { id?: string; radiusKm?: number; price?: number | null }[] | null } | null;
 				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
 				itinerary?: unknown;
-				/** Owner, 25 Dec: the "Most popular" ribbon. (`tier` MOST_POPULAR is read too while the server still sends it.) */
-				popular?: boolean | null; tier?: string | null }[];
+				/** Owner, 25 Dec: the ribbon text on the option's card (back office switch + text, at most 24); null = none. */
+				ribbon?: string | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -143,7 +143,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		dropoff: o.dropoff?.mode === 'radius' ? mapPickup(o.dropoff) : null,
 		vehicles: mapVehicles(o.people, apiBase),
 		itinerary: mapItinerary(o.itinerary),
-		popular: o.popular === true || str(o.tier) === 'MOST_POPULAR',
+		// One line of plain text (rendered as text), at most 24 characters.
+		ribbon: str(o.ribbon).replace(/\s+/g, ' ').trim().slice(0, 24) || null,
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
 	};
