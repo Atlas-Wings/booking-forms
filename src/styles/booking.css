@@ -29,7 +29,7 @@
 	--ink: #1d1d1f; --text: #3d3d42; --muted: #6b6b73; --faint: #a1a1aa;
 	--line: #e4e4e7; --line-2: #f4f4f5; --bg: #ffffff; --field-line: #d9d9de;
 	--page: #ffffff; --rk: 1; /* appearance: background (white = this form's own) and corners (soft = 1) */
-	--good: #15803d; --good-soft: #ecfdf3; /* owner, 25 Dec (2nd): green is a fixed meaning (lower price, free cancellation), not the accent */ --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
+	--good: #008768; --good-soft: color-mix(in oklab, #008768 9%, white); /* owner, 25 Dec: a fixed green (our #008768) for lower price and free cancellation, not the accent */ --bad: #c62828; --bad-soft: #fdecec; --warn: #b45309;
 	--r-in: calc(7 * var(--u) * var(--rk)); --r-btn: calc(11 * var(--u) * var(--rk)); --r-card: calc(14.5 * var(--u) * var(--rk));
 	--ring: color-mix(in oklab, var(--brand) 35%, transparent);
 	--sk: color-mix(in oklab, var(--ink) 8%, transparent);
@@ -809,7 +809,7 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .note-n.near { color: var(--warn); font-weight: 600; } .note-n.max { color: var(--bad); font-weight: 600; }
 /* Owner, 22 Dec: the lines under the receipt's Pay button: left (with the receipt's text), in the accent colour. */
 .perks { align-items: flex-start; text-align: left; }
-.perks .free, .perks .free svg { justify-content: flex-start; color: var(--brand); }
+.perks .free, .perks .free svg { justify-content: flex-start; color: var(--good); } /* owner, 25 Dec: fixed green */
 .perks .ptag.low { background: var(--good); }
 /* Owner, 22 Dec: the long text only on the big button at the end of step 3; the receipt's button always has the
    short one ("Pay deposit €20"), like the phone bar. */
@@ -872,7 +872,7 @@ textarea::-webkit-scrollbar-track { margin-block: calc(5 * var(--u)); } textarea
 .pk-later { display: flex; gap: calc(9 * var(--u)); align-items: flex-start; margin: 0; padding: calc(11 * var(--u)) calc(12.5 * var(--u)); border-radius: calc(11 * var(--u) * var(--rk)); background: var(--line-2); font-size: calc(13 * var(--u)); line-height: 1.5; color: var(--text); }
 .pk-later .wa-i { flex: none; margin-top: calc(1 * var(--u)); color: #16a34a; }
 /* Owner, 23 Dec: the phone hero card's "Free cancellation" in the accent (the date part stays muted). */
-.ph-sumcard .free, .ph-sumcard .free svg { color: var(--brand); }
+.ph-sumcard .free, .ph-sumcard .free svg { color: var(--good); }
 /* Owner, 23 Dec: the chosen day: its plain price (never a tag, no arrow); white in the dialog. */
 .cmd.on.high small, .cmd.on.low small { color: #fff; background: none; padding: 0; font-weight: 600; }
 /* Owner, 23 Dec: "Full" reads differently from "Higher price" by shape: a grey outlined pill (no price). */
@@ -1116,7 +1116,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 }
 /* Owner, 25 Dec (reference mock): the date strip's price tags have fixed meanings: a lower price = a solid green tag,
    a higher price = plain rose-red text (no tag). */
-.dchip .ptag.low { background: #16a34a; color: #fff; }
+.dchip .ptag.low { background: var(--good); color: #fff; }
 .dchip .ptag.high { background: none; color: #c2185b; clip-path: none; padding: 0; transform: none; font-weight: 600; }
 .dchip .ptag.high::before { display: none; }
 /* Owner, 25 Dec (reference mock): the option card. Left: the radio, the name and description, then "Choose start
