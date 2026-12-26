@@ -11,7 +11,8 @@
 //   ?mock_ui=err|sending|failed|rate|success|cal|cc   ?mock_img=0 (no product photo: the tinted header)
 //   aw_brand=brand_old (or unknown): "This booking page is not available"
 //   aw_product=prd_old (or unknown, or none): "This product is not available"
-//   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required)
+//   aw_product=prd_ourika: a product with 2 options and 3 paid add-ons (batch 12: one required); its gardens option has
+//   opening hours (2 windows; ?mock_hours=1: one)
 //   aw_product=prd_shuttle: option 1 by vehicle with price rows (batch 18: Car 1–4 €70; Van 1–4 €100, 5–7 €130;
 //     Minibus 10–16 €200; 8–9 people: no vehicle), option 2 travelers with price ranges (batch 15: 1–2 €15, 3–6 €12,
 //     7–12 €10), option 3 by vehicle, one price each (Car 4, Van 8, Minibus 16).
@@ -127,7 +128,8 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.
 			{ id: 'opt_gardens', name: 'Gardens of the valley — entry ticket', description: 'Walk the gardens at your own pace.', durationMinutes: 120,
-				startTimes: [], windows: [{ from: '09:00', to: '13:00' }, { from: '15:00', to: '18:30' }], prices: { adult: 9, child: 5, infant: 0 },
+				// ?mock_hours=1: one window only.
+				startTimes: [], windows: [{ from: '09:00', to: '13:00' }, ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_hours') === '1' ? [] : [{ from: '15:00', to: '18:30' }])], prices: { adult: 9, child: 5, infant: 0 },
 				included: ['Entry ticket', 'Garden map'], notIncluded: ['Transport'] },
 		],
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: MOCK_IMG,

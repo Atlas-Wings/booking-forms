@@ -1389,3 +1389,22 @@ html[dir=rtl] .hp { left: auto; right: calc(-9000 * var(--u)); } /* off-screen o
 html[dir=rtl] .lk-seal { right: auto; left: calc(-5.5 * var(--u)); }
 html[dir=rtl] .lk-tip { left: auto; right: calc(5 * var(--u)); } html[dir=rtl] .lk-tip::before { left: auto; right: calc(29 * var(--u)); }
 html[dir=rtl] .lk-hr { background: linear-gradient(270deg, transparent, #dfe2e7 18%, #dfe2e7 82%, transparent); }
+
+/* Owner, 26 Dec (French layout fixes): a long button label ("Suivant : Prise en charge et extras") wraps onto two
+   lines instead of squeezing its arrow, which never shrinks. */
+.btn-main > svg, .btn-main > .ic { flex: none; }
+.sum .btn-main { height: auto; min-height: calc(47 * var(--u)); padding: calc(7 * var(--u)) calc(16 * var(--u)); white-space: normal; text-align: center; line-height: 1.2; }
+/* The option card's price column: "Annulation gratuite" keeps clear of the dashed cut, and wraps when too long. */
+@media (min-width: 768px) {
+	.ocard.v2 .oc-pr { padding-left: calc(14 * var(--u)); padding-right: calc(12 * var(--u)); }
+	.ocard.v2 .oc-pr .free.sm { white-space: normal; flex-wrap: nowrap; align-items: flex-start; text-align: start; max-width: 100%; line-height: 1.25; }
+	.ocard.v2 .oc-pr .free.sm > svg { flex: none; margin-top: calc(1 * var(--u)); }
+}
+/* Opening hours: each window is a compact chip sized to its text (as the start-time chips), left-aligned, side by
+   side and wrapping; in the accent when its option is the chosen one. */
+.oc-w { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: calc(7 * var(--u)); }
+.oc-w li { display: inline-flex; align-items: center; height: calc(34 * var(--u)); padding: 0 calc(12.5 * var(--u)); border-radius: calc(7 * var(--u) * var(--rk)); font-size: calc(13.5 * var(--u)); text-align: start; white-space: nowrap; }
+.ocard.on .oc-w li { border: 1.5px solid var(--brand); background: var(--brand-soft); color: var(--brand-d); }
+.oc-w-n { text-align: start; }
+/* "Plus de dates" (French, phone) is wider than its chip: the label wraps inside it. */
+@media (max-width: 767px) { .dchip.more b { max-width: 100%; white-space: normal; justify-content: center; text-align: center; line-height: 1.15; } }
