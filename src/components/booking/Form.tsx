@@ -10,6 +10,8 @@ import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Picku
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
+import { cleanLegalHtml, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
+import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, GUIDE_MAX_LANGS, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
@@ -88,11 +90,52 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled, canRem
 export type SendNotice = { t: string; p: string } | null;
 const Notice = ({ n }: { n: NonNullable<SendNotice> }) => <p className="alert sm" role="alert"><Ic n="Danger" size={16} /><span><b>{n.t}</b> {n.p}</span></p>;
 
-const Legal = ({ brand, request }: { brand: Brand; request?: boolean }) => (
-	<small className="legal">
-		{T.legal1}<a href={BOOKING_CONFIG.termsUrl}>{T.legalTerms}</a>{T.legalAnd}<a href={BOOKING_CONFIG.privacyUrl}>{T.legalPrivacy}</a>{T.legalOf(brand.name)}{request && T.legalRequest}
-	</small>
-);
+/** Owner, 26 Dec: "Terms and Conditions" and "Privacy Policy" open the brand's Legal pages in a modal over the form
+ *  (the booking stays as it is). A page that is missing or off: its name stays, without a link. */
+function Legal({ brand, request }: { brand: Brand; request?: boolean }) {
+	const [pages, setPages] = useState<ReturnType<typeof pickLegal> | null>(null);
+	const [open, setOpen] = useState<LegalRef | null>(null);
+	useEffect(() => { let live = true; void getLegalList(brand.id || null).then((l) => { if (live) setPages(pickLegal(l)); }); return () => { live = false; }; }, [brand.id]);
+	const link = (ref: LegalRef | null | undefined, text: string) => (ref ? <button type="button" className="legal-l" onClick={() => setOpen(ref)}>{text}</button> : <span>{text}</span>);
+	return (
+		<small className="legal">
+			{T.legal1}{link(pages?.terms, T.legalTerms)}{T.legalAnd}{link(pages?.privacy, T.legalPrivacy)}{T.legalOf(brand.name)}{request && T.legalRequest}
+			{open && <LegalModal page={open} brandId={brand.id || null} onClose={() => setOpen(null)} />}
+		</small>
+	);
+}
+
+/** One legal page over the form: its title, its (cleaned) content, a close button. Escape / the backdrop close it. */
+function LegalModal({ page, brandId, onClose }: { page: LegalRef; brandId: string | null; onClose: () => void }) {
+	const [doc, setDoc] = useState<{ title: string; html: string } | 'loading' | 'failed'>('loading');
+	const box = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		let live = true;
+		void getLegalPage(page.slug, brandId).then((p) => { if (live) setDoc(p ? { title: p.title || page.title, html: cleanLegalHtml(p.html) } : 'failed'); });
+		const back = document.activeElement as HTMLElement | null;
+		box.current?.focus();
+		const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+		document.addEventListener('keydown', k);
+		const unlock = lockScroll();
+		return () => { live = false; document.removeEventListener('keydown', k); unlock(); back?.focus?.({ preventScroll: true }); };
+	}, [page.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+	const title = typeof doc === 'object' ? doc.title : page.title;
+	return createPortal(
+		<>
+			<div className="scrim legal-scrim" onClick={onClose} />
+			<div className="legal-m" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
+				<span className="grab" aria-hidden />
+				<div className="legal-mh"><h3>{title}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
+				<div className="legal-mb">
+					{doc === 'loading' ? <p className="legal-wait"><span className="spin sm" aria-hidden />{T.legalLoading}</p>
+						: doc === 'failed' ? <p className="legal-wait">{T.legalFailed}</p>
+							: <div className="legal-doc" dangerouslySetInnerHTML={{ __html: doc.html }} />}
+				</div>
+			</div>
+		</>,
+		document.body,
+	);
+}
 
 /** Batch 11: online payment for this booking (null = "Send request", as before). `now` = the amount of `choice`. */
 export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice; now: number; minutes: number; currency: string;
