@@ -10,6 +10,10 @@ export const EN = {
 	helpLong: 'Help on WhatsApp',
 	footer: (y: number, by: string) => `© ${y} ${by}`,
 	by: 'by',
+	// Owner, 26 Dec (lockup v3): the verified rosette and the seal's tooltip.
+	verified: 'Verified operator',
+	operatedBy: (n: string) => `Operated by ${n}`,
+	operatorText: (n: string) => `Your trip is run by ${n}, a licensed tour operator in Marrakech. Bookings, payments and support go through us.`,
 	freeCancel: (h: number) => `Free cancellation up to ${h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} hours`} before`,
 	priceFrom: (p: string) => `From ${p} per person`,
 

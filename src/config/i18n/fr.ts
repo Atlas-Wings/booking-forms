@@ -10,6 +10,9 @@ export const FR: Copy = {
 	helpLong: 'Aide sur WhatsApp',
 	footer: (y, by) => `© ${y} ${by}`,
 	by: 'par',
+	verified: 'Opérateur vérifié',
+	operatedBy: (n) => `Opéré par ${n}`,
+	operatorText: (n) => `Votre excursion est assurée par ${n}, un tour-opérateur agréé à Marrakech. Les réservations, les paiements et l’assistance passent par nous.`,
 	freeCancel: (h) => `Annulation gratuite jusqu'à ${h % 24 === 0 && h > 24 ? `${h / 24} jours` : `${h} heures`} avant`,
 	priceFrom: (p) => `À partir de ${p} par personne`,
 

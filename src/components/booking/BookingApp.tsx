@@ -20,7 +20,7 @@ import { ItineraryCard } from './ItineraryMap';
 import { Card, DateTile, EditSheet, FooterLegal, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
 import { BrandLockup, LangButton } from './Header';
-import { useProviderName } from '../../lib/provider';
+import { useProvider } from '../../lib/provider';
 import { isUiLang, setUiLang, type UiLang } from '../../config/copy';
 
 /** Owner, 26 Dec: this visit's interface language (sessionStorage). */
@@ -112,7 +112,8 @@ export default function BookingApp() {
 	const [stateBrand, setStateBrand] = useState<Brand | null>(null);
 	const [draft, setDraft] = useState<Draft>(FIRST_DRAFT);
 	// Owner, 26 Dec: the provider under the brand ("by …"): the workspace's company name.
-	const provider = useProviderName();
+	const providerInfo = useProvider();
+	const provider = providerInfo?.name ?? null;
 	// Owner, 26 Dec: the interface language. English on the server; right after mount: ?lang=, else this visit's
 	// choice, else the browser's language when we have it, else English. Checked against Form settings once loaded.
 	const [lang, setLangState] = useState<UiLang>('en');
@@ -722,7 +723,7 @@ export default function BookingApp() {
 					    Phone: a back arrow on steps 2–3, the lockup, then the globe and Help; the dots go under the header. */}
 					{!full && stepNo > 1 && <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={18} /></button>}
 					{loading ? <span className="lk" aria-hidden><Sk w={34} h={34} r={9} /><Sk w={135} h={11} /></span>
-						: <BrandLockup brand={topBrand} provider={provider} />}
+						: <BrandLockup brand={topBrand} provider={providerInfo} />}
 					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} skip2={skip2} /></div>}
 					<span className="top-r">
 						{!loading && s && <LangButton value={lang} options={langOptions} onChange={(c) => { if (!isUiLang(c)) return; changeLang(c); if (s.languages.includes(c)) setDraft((d) => ({ ...d, language: c })); }} />}
