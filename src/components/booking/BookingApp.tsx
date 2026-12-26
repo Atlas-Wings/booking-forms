@@ -119,16 +119,21 @@ export default function BookingApp() {
 		sideStop.current?.();
 		sideStop.current = null;
 		if (!el) return;
+		// Owner, 26 Dec: the column sticks exactly where it starts (under the header, after the page's top padding), so
+		// it does not move at all from the first pixel of scroll. Taller than the window: it scrolls until its bottom
+		// shows, then stays (else its lower part could never be seen).
 		const fit = () => {
-			el.style.removeProperty('top');
-			const base = parseFloat(getComputedStyle(el).top);
-			if (Number.isNaN(base)) return;
-			const top = Math.min(base, window.innerHeight - el.offsetHeight - 16);
-			if (top < base) el.style.top = `${Math.round(top)}px`;
+			const wrap = el.parentElement;
+			if (!wrap) return;
+			const start = wrap.getBoundingClientRect().top + window.scrollY + (parseFloat(getComputedStyle(wrap).paddingTop) || 0);
+			const top = Math.min(start, window.innerHeight - el.offsetHeight - 16);
+			el.style.top = `${Math.round(top * 100) / 100}px`;
 		};
 		fit();
 		const ro = new ResizeObserver(fit);
 		ro.observe(el);
+		const head = document.querySelector('.top');
+		if (head) ro.observe(head); // the header's height sets where the column starts
 		window.addEventListener('resize', fit);
 		sideStop.current = () => { ro.disconnect(); window.removeEventListener('resize', fit); };
 	}, []);

@@ -1200,11 +1200,11 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .oc-wrap { position: relative; }
 .oc-rib { --rp: calc(7 * var(--u)); position: absolute; z-index: 3; top: calc(13 * var(--u)); right: calc(-1 * var(--rp)); max-width: calc(100% - 24 * var(--u));
 	display: flex; align-items: center; height: calc(20 * var(--u)); padding: 0 calc(10 * var(--u)) 0 calc(11 * var(--u)); border-radius: calc(5 * var(--u)) 0 0 calc(5 * var(--u));
-	background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 78%, white) 0%, var(--accent) 48%, color-mix(in oklab, var(--accent) 86%, black) 100%);
+	background: linear-gradient(180deg, color-mix(in oklab, #008768 78%, white) 0%, #008768 48%, color-mix(in oklab, #008768 86%, black) 100%); /* owner, 26 Dec: our fixed green, not the accent */
 	color: #fff; font-size: calc(10.5 * var(--u)); font-weight: 800; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 	box-shadow: 0 calc(1 * var(--u)) calc(2.5 * var(--u)) rgb(0 0 0 / .18); pointer-events: none; }
 .oc-rib::before { content: ""; position: absolute; inset: 0 0 50% 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0)); pointer-events: none; }
-.oc-rib::after { content: ""; position: absolute; right: 0; top: 100%; border-top: var(--rp) solid color-mix(in oklab, var(--accent) 55%, black); border-right: var(--rp) solid transparent; }
+.oc-rib::after { content: ""; position: absolute; right: 0; top: 100%; border-top: var(--rp) solid color-mix(in oklab, #008768 55%, black); border-right: var(--rp) solid transparent; }
 .oc-wrap .oc-rib { overflow: visible; } /* the tail hangs below the strip */
 @media (max-width: 767px) {
 	.opts > .oc-wrap { flex: 0 0 76vw; scroll-snap-align: start; display: flex; }
@@ -1219,12 +1219,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--accent); }
 .vcard .vc-img:not(.none) img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
 .vcard.dis .vc-img:not(.none)::before { background: var(--line); }
-/* Owner, 25 Dec: the Deposit / Full price choice looks like the other choices (option cards, pickup rows): the picked
-   one has a light accent tint, an accent edge and an accent radio; the text stays ink. */
-.ptg-o.on { background: color-mix(in oklab, var(--accent) 6%, white); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--brand); }
-.ptg-o.on .two b, .ptg-o.on .ptg-a { color: var(--ink); } .ptg-o.on .two small { color: var(--muted); }
-.ptg-o.on .radio.on { border-color: var(--brand); background: #fff; }
-.ptg { overflow: hidden; }
 /* Owner, 26 Dec: the car's "Not available for …" note is rose text and its icon, no pill; the radios sit on the top
    row: the option card's beside its title, the car row's at the top of the row. */
 .vcard .two small.vc-off { padding: 0; border: 0; background: none; color: #8f1747; }
@@ -1310,3 +1304,19 @@ html[data-header=logo_only] .top .lk-t { position: absolute; width: 1px; height:
 	.s1-ln { width: calc(22 * var(--u)); margin: 0 calc(6 * var(--u)); }
 }
 .stp-ph .s1 { justify-content: center; }
+/* Owner, 26 Dec: the Deposit / Full price choice keeps its filled accent tab, and its frame shows whole: each option
+   draws its own border (the picked one in the accent, so the fill reaches the edge; no grey sliver around it). */
+.ptg { border: 0; overflow: visible; background: none; }
+.ptg-o { border: 1px solid var(--line); background: #fff; }
+.ptg-o + .ptg-o { border-left: 0; }
+.ptg-o:first-child { border-radius: var(--r-card) 0 0 var(--r-card); } .ptg-o:last-child { border-radius: 0 var(--r-card) var(--r-card) 0; }
+.ptg-o.on { border-color: var(--brand); }
+.ptg-o.on + .ptg-o { border-left: 0; } .ptg-o:has(+ .ptg-o.on) { border-right-color: var(--brand); }
+@media (max-width: 767px) {
+	.ptg-o + .ptg-o { border-left: 1px solid var(--line); border-top: 0; }
+	.ptg-o.on + .ptg-o { border-left: 1px solid var(--line); }
+	.ptg-o:first-child { border-radius: var(--r-card) var(--r-card) 0 0; } .ptg-o:last-child { border-radius: 0 0 var(--r-card) var(--r-card); }
+	.ptg-o:has(+ .ptg-o.on) { border-right-color: var(--line); border-bottom-color: var(--brand); }
+	.ptg-o.on + .ptg-o, .ptg-o.on + .ptg-o { border-left-color: var(--line); }
+	.ptg-o.on:last-child { border-left-color: var(--brand); }
+}
