@@ -105,6 +105,15 @@ function Legal({ brand, request }: { brand: Brand; request?: boolean }) {
 	);
 }
 
+/** Owner, 26 Dec: the page footer's links, with the full names (the same pages and modal as the agreement line). */
+export function FooterLegal({ brand }: { brand: Brand }) {
+	const [pages, setPages] = useState<ReturnType<typeof pickLegal> | null>(null);
+	const [open, setOpen] = useState<LegalRef | null>(null);
+	useEffect(() => { let live = true; void getLegalList(brand.id || null).then((l) => { if (live) setPages(pickLegal(l)); }); return () => { live = false; }; }, [brand.id]);
+	const link = (ref: LegalRef | null | undefined, text: string) => (ref ? <button type="button" className="legal-l" onClick={() => setOpen(ref)}>{text}</button> : <span>{text}</span>);
+	return <>{link(pages?.terms, T.legalTerms)} · {link(pages?.privacy, T.legalPrivacy)}{open && <LegalModal page={open} brandId={brand.id || null} onClose={() => setOpen(null)} />}</>;
+}
+
 /** One legal page over the form: its title, its (cleaned) content, a close button. Escape / the backdrop close it. */
 function LegalModal({ page, brandId, onClose }: { page: LegalRef; brandId: string | null; onClose: () => void }) {
 	const [doc, setDoc] = useState<{ title: string; html: string } | 'loading' | 'failed'>('loading');
@@ -1338,18 +1347,20 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
  *  fills as its required fields are filled; a done step shows a check and can be opened again. */
 export function Stepper({ step, progress, onGo, compact, skip2 }: { step: StepNo; progress: number; onGo: (n: StepNo) => void; compact?: boolean; skip2?: boolean }) {
 	return (
-		<ol className={`stp${compact ? ' compact' : ''}`} aria-label={T.stepsLabel}>
+		// Owner, 26 Dec (Art direction's option 1): numbered dots; the label only on the current step; a done step is a
+		// check (click = back to it), a next step its number. The same on desktop and phone (under the header there).
+		<ol className={`s1${compact ? ' compact' : ''}`} aria-label={T.stepsLabel}>
 			{T.steps.map((label, i) => {
 				const n = (i + 1) as StepNo;
 				const done = n < step, on = n === step;
-				const fill = done ? 1 : on ? progress : 0;
 				return (
-					<li key={label} className={`stp-i${done ? ' is-done' : ''}${on ? ' is-on' : ''}`}>
-						<button type="button" className="stp-b" disabled={!done || (n === 2 && skip2)} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined}>
-							<span className="stp-d" aria-hidden>{done ? <Ic n="TickCircle" v="Bold" size={20} /> : n}</span>
-							<span className="stp-l">{label}<span className="sr-only">{done ? `, ${T.stepDone}` : on ? `, ${T.stepNow(Math.round(progress * 100))}` : ''}</span></span>
+					<li key={label} className={`s1-i${done ? ' is-done' : ''}${on ? ' is-on' : ''}`}>
+						{i > 0 && <span className={`s1-ln${n <= step ? ' is-done' : ''}`} aria-hidden />}
+						<button type="button" className="s1-b" disabled={!done || (n === 2 && skip2)} onClick={() => onGo(n)} aria-current={on ? 'step' : undefined} title={label}>
+							<span className="s1-d" aria-hidden>{done ? <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.4l2.9 2.9 6.1-6.3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg> : n}</span>
+							{on ? <b className="s1-l">{label}</b> : <span className="sr-only">{label}</span>}
+							<span className="sr-only">{done ? `, ${T.stepDone}` : on ? `, ${T.stepNow(Math.round(progress * 100))}` : ''}</span>
 						</button>
-						{n < 3 && <span className="stp-bar" aria-hidden><i style={{ transform: `scaleX(${fill})` }} /></span>}
 					</li>
 				);
 			})}

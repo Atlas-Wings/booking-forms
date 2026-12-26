@@ -17,11 +17,13 @@ import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
 import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
 import { ItineraryCard } from './ItineraryMap';
-import { Card, DateTile, EditSheet, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
+import { Card, DateTile, EditSheet, FooterLegal, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
+import { BrandLockup, LangButton } from './Header';
+import { useProviderName } from '../../lib/provider';
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
 import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
-import { Logo, Sk, StateCard, WaButton, waLink } from './ui';
+import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
 
@@ -98,6 +100,8 @@ export default function BookingApp() {
 	const [cfg, setCfg] = useState<FormConfig | null>(null);
 	const [stateBrand, setStateBrand] = useState<Brand | null>(null);
 	const [draft, setDraft] = useState<Draft>(FIRST_DRAFT);
+	// Owner, 26 Dec: the provider under the brand ("by …"): the workspace's company name.
+	const provider = useProviderName();
 	const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
 	const [attempt, setAttempt] = useState(0); // bumps on each Send with errors, to scroll once
@@ -677,17 +681,14 @@ export default function BookingApp() {
 		<div className="bf">
 			<header className="top">
 				<div className="top-in">
-					{/* phone: back · title · help */}
-					{!full && stepNo > 1
-						? <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={18} /></button>
-						: <a className="tb-ic phone-only" href={topBrand.website} aria-label={T.backToSite}><Ic n="ArrowLeft" v="Linear" size={18} /></a>}
-					<b className="tb-t phone-only">{full ? topBrand.name : T.bookTrip}</b>
-					{/* desktop: brand · steps · secure + help */}
-					{loading ? <span className="brand desk-only" aria-hidden><Sk w={30.5} h={30.5} r={9} /><Sk w={135} h={11} /></span>
-						: <span className="brand desk-only"><Logo brand={topBrand} size={30.5} /><b className="ell" title={topBrand.name}>{topBrand.name}</b></span>}
+					{/* Owner, 26 Dec (Art direction's header): brand lockup ("by" the provider) · step dots · language + help.
+					    Phone: a back arrow on steps 2–3, the lockup, then the globe and Help; the dots go under the header. */}
+					{!full && stepNo > 1 && <button type="button" className="tb-ic phone-only" onClick={backStep} aria-label={T.back}><Ic n="ArrowLeft" v="Linear" size={18} /></button>}
+					{loading ? <span className="lk" aria-hidden><Sk w={34} h={34} r={9} /><Sk w={135} h={11} /></span>
+						: <BrandLockup brand={topBrand} provider={provider} />}
 					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} skip2={skip2} /></div>}
 					<span className="top-r">
-						<span className="sec desk-only"><Ic n="Lock1" size={13.5} />{T.secure}</span>
+						{!loading && s && <LangButton value={draft.language} options={s.languages} onChange={(c) => setDraft((d) => ({ ...d, language: c }))} />}
 						{helpWa ? (
 							<a className="help" href={helpWa} target="_blank" rel="noopener noreferrer" aria-label={T.helpWa}>
 								<Ic n="Whatsapp" size={14.5} /><span className="desk-only">{T.help}</span>
@@ -733,7 +734,7 @@ export default function BookingApp() {
 				</>
 			)}
 			<footer className="bf-foot muted">
-				{T.footer(year)} · <a href={BOOKING_CONFIG.termsUrl}>{T.terms}</a> · <a href={BOOKING_CONFIG.privacyUrl}>{T.privacy}</a>
+				{T.footer(year, provider ?? topBrand.name)} · <FooterLegal brand={topBrand} />
 			</footer>
 		</div>
 	);
