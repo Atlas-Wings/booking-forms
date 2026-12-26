@@ -1345,3 +1345,8 @@ html[dir=rtl] .lang-m { right: auto; left: 0; }
 html[dir=rtl] .legal-mh .x, html[dir=rtl] .sheet-h .x { margin: 0; }
 html[dir=rtl] :is(.oc-w li, .tchip b, .num) { direction: ltr; unicode-bidi: isolate; }
 html[dir=rtl] .hp { left: auto; right: calc(-9000 * var(--u)); } /* off-screen on the side that does not scroll in RTL */
+/* Owner, 26 Dec: a flag before each language; the menu keeps its width (a long name is cut with …). */
+.lang-l { display: inline-flex; align-items: center; gap: calc(8 * var(--u)); min-width: 0; }
+.lang-l .flag { box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
+.lang-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lang-o { gap: calc(8 * var(--u)); }

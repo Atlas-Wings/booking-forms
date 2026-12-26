@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Brand } from '../../lib/types';
 import { Ic } from './Icon';
-import { Logo } from './ui';
+import { Flag, Logo } from './ui';
 
 /** Logo (or initials) + the brand name, "by {provider}" under it. No "by" line when the brand is the provider itself
  *  or the provider is not known. A long name is cut with … (full name in the tooltip). */
@@ -22,6 +22,9 @@ export function BrandLockup({ brand, provider, size = 34 }: { brand: Brand; prov
 
 const LANG_NAMES: Record<string, string> = { en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', it: 'Italiano', ar: 'العربية', pt: 'Português', nl: 'Nederlands', ru: 'Русский', zh: '中文' };
 export const langName = (c: string) => LANG_NAMES[c] ?? c.toUpperCase();
+/** Owner, 26 Dec: the flag before each language (as the local guide's): Arabic → Morocco. */
+const LANG_FLAG: Record<string, string> = { en: 'GB', fr: 'FR', es: 'ES', de: 'DE', it: 'IT', ar: 'MA', pt: 'PT', nl: 'NL', ru: 'RU', zh: 'CN' };
+export const langFlag = (c: string) => LANG_FLAG[c] ?? null;
 
 /** The globe (no box) + the language code; a small menu with the languages switched on in Form settings. A pick
  *  switches the form's text at once (and the language we contact the client in). */
@@ -40,13 +43,13 @@ export function LangButton({ value, options, onChange }: { value: string; option
 	return (
 		<span className="lang" ref={wrap}>
 			<button type="button" className="lang-b" aria-haspopup="menu" aria-expanded={open} aria-label={`Language: ${langName(value)}`} onClick={() => setOpen((o) => !o)}>
-				<Ic n="Global" size={18} v="Linear" /><span className="lang-c">{value.toUpperCase()}</span>
+				<Ic n="Global" /><span className="lang-c">{value.toUpperCase()}</span>
 			</button>
 			{open && (
 				<div className="lang-m" role="menu">
 					{options.map((c) => (
 						<button type="button" key={c} role="menuitemradio" aria-checked={c === value} className={`lang-o${c === value ? ' on' : ''}`} onClick={() => { onChange(c); setOpen(false); }}>
-							<span>{langName(c)}</span>{c === value && <Ic n="TickCircle" size={14} v="Bold" />}
+							<span className="lang-l">{langFlag(c) && <Flag iso={langFlag(c)!} />}<span className="lang-t">{langName(c)}</span></span>{c === value && <Ic n="TickCircle" size={14} v="Bold" />}
 						</button>
 					))}
 				</div>
