@@ -1,13 +1,15 @@
 // Arrival params: ?aw_product=…&aw_product_name=…&aw_brand=…&utm_*=…&aw_ch=…
 // The client clicks a product on a website, so the link always names the product (aw_product).
-// Product, brand and channel are saved for 30 days (first-party localStorage), then removed from the address bar.
-// The channel is never shown. (`type` from older links is only removed.)
+// Product, brand and channel are saved for 30 days (first-party localStorage). Owner, 26 Dec: the product and the brand
+// STAY in the address (put back from this visit when the link had none), so a copied address opens the same product on
+// any device; only the channel (utm_*, aw_ch), the readable name and `type` from older links are removed.
 import { BOOKING_CONFIG } from '../config/booking';
 import type { Channel } from './types';
 
 const KEY = 'aw_arrival';
 const CHANNEL_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'aw_ch'] as const;
-const ARRIVAL_KEYS = ['type', 'p', 'aw_brand', 'aw_product', 'aw_product_name', ...CHANNEL_KEYS];
+/** Removed from the address once read (not needed to open the form). */
+const DROP_KEYS = ['type', 'aw_product_name', ...CHANNEL_KEYS];
 
 interface Saved {
 	brand: string | null;
@@ -64,9 +66,11 @@ export function captureArrival(): Arrival {
 		}
 	}
 
-	if (ARRIVAL_KEYS.some((k) => p.has(k))) {
-		for (const k of ARRIVAL_KEYS) p.delete(k);
-		history.replaceState(history.state, '', url.pathname + (p.toString() ? `?${p}` : '') + url.hash);
-	}
+	// What opens the form stays in the address: the product (p, or aw_product as the link had it) and the brand.
+	let changed = false;
+	for (const k of DROP_KEYS) if (p.has(k)) { p.delete(k); changed = true; }
+	if (product && !p.has('p') && !p.has('aw_product')) { p.set('p', product); changed = true; }
+	if (brand && !p.has('aw_brand')) { p.set('aw_brand', brand); changed = true; }
+	if (changed) history.replaceState(history.state, '', url.pathname + (p.toString() ? `?${p}` : '') + url.hash);
 	return { brand, product, productName, channel };
 }
