@@ -1339,7 +1339,8 @@ html[dir=rtl] .ic-dir { transform: scaleX(-1); }
 }
 html[dir=rtl] .oc-rib { right: auto; left: calc(-1 * var(--rp)); border-radius: 0 calc(5 * var(--u)) calc(5 * var(--u)) 0; }
 html[dir=rtl] .oc-rib::after { right: auto; left: 0; border-right: 0; border-left: var(--rp) solid transparent; }
-html[dir=rtl] :is(h1, .oc-n, .oc-d, .oc-list li, .sum-n, .lk-n, .ilines li, .crumb, .it-card small, .vcard b, .add b, .addon b, .ln > span:first-child) { unicode-bidi: plaintext; }
+html[dir=rtl] :is(h1, .oc-n, .oc-d, .oc-list li, .sum-n, .lk-n, .crumb, .vcard b, .add b, .addon b) { unicode-bidi: plaintext; }
+/* Mixed lines (a count or price next to a brand's English label: "2 Adults × 17 €"): each piece is a <bdi> in the markup. */
 html[dir=rtl] .lang-m { right: auto; left: 0; }
 html[dir=rtl] .legal-mh .x, html[dir=rtl] .sheet-h .x { margin: 0; }
 html[dir=rtl] :is(.oc-w li, .tchip b, .num) { direction: ltr; unicode-bidi: isolate; }

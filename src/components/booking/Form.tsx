@@ -678,7 +678,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 			<div className="lines-h"><b>{T.secTickets}</b></div>
 			{rows.map((r) => (
 				<div key={r.k} className="ln tln" data-k={r.k}>
-					<span className="tl">{r.label} {r.each && <small>{r.each}</small>}</span>
+					<span className="tl"><bdi>{r.label}</bdi> {r.each && <small><bdi>{r.each}</bdi></small>}</span>
 					<span className="cnt sm">
 						<button type="button" className="cb" disabled={dis || !r.down} aria-label={T.fewer(r.name)} onClick={() => r.set(r.value - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>
 						<b className="num" aria-live="polite">{r.value}</b>
@@ -687,7 +687,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 					<span className="num tls">{r.sum ?? '—'}</span>
 				</div>
 			))}
-			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
 			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
 			{extra}
@@ -995,12 +995,12 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 	const group = !option && draft.people ? T.peopleN(draft.people) : null;
 	return (
 		<ul className="ilines">
-			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}>{option.name}</span></li>}
+			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}><bdi>{option.name}</bdi></span></li>}
 			{isOpenHours(option)
 				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
 				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
 			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
-				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : people) : T.noTickets}</span></li>}
+				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : <bdi>{people}</bdi>) : T.noTickets}</span></li>}
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}
 			{!short && dropoffRule(draft, product) && <li><Ic n="Map1" size={14.5} /><span className={`ell${draft.dropoff ? '' : ' muted'}`} title={dropoffText(draft, dropoffRule(draft, product)!)}>{dropoffText(draft, dropoffRule(draft, product)!)}</span></li>}
 		</ul>
@@ -1270,7 +1270,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} cars={stepNo >= 2} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
-							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><span>{l.label} {l.each && <small>{l.each}</small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
 							{promoLine}
 						</div>
 					)}

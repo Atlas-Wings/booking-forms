@@ -83,7 +83,7 @@ export function ItineraryCard({ product, draft, phone: forPhone }: { product: Pr
 	if (!opt || !it || phone !== forPhone) return null;
 	return (
 		<section className={`it-card${forPhone ? ' phone-only' : ' desk-only'}`}>
-			<div className="it-h"><b>{T.itineraryT}</b><small className="ell" title={opt.name}>{opt.name} · {T.stopsN(it.stops.length)}</small></div>
+			<div className="it-h"><b>{T.itineraryT}</b><small className="ell" title={opt.name}><bdi>{opt.name}</bdi> · {T.stopsN(it.stops.length)}</small></div>
 			<ItineraryMap it={it} title={opt.name} />
 		</section>
 	);
