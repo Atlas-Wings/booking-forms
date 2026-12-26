@@ -664,7 +664,10 @@ export default function BookingApp() {
 		if (m.includes('carderr')) setCardError(T.cardDeclined + T.cardHeld);
 	}, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	const loading = load === 'loading';
+	// Dev only: ?mock_loading=1 keeps the loading screen (to look at it).
+	const [holdLoad, setHoldLoad] = useState(false);
+	useEffect(() => { if (import.meta.env.DEV && new URLSearchParams(location.search).has('mock_loading')) setHoldLoad(true); }, []);
+	const loading = load === 'loading' || holdLoad;
 	// A wait on the way back from Stripe ("?paid=") shows the full-page state, never the form.
 	const other = back.current?.kind === 'other' ? back.current : null;
 	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || !!done || !!other || (load === 'ok' && back.current?.kind === 'paid');
@@ -706,6 +709,10 @@ export default function BookingApp() {
 		body = <Success reference={done.reference} draft={done.draft} amount={done.amount ?? null} product={product} brand={brand} day={day} paid={paid?.state ?? null}
 			onRetry={() => { setDone(null); setPaid(null); setPayCancelled(true); try { sessionStorage.removeItem(PAY_KEY); sessionStorage.removeItem(DONE_KEY); } catch { /* ignore */ } }} />;
 	}
+
+	// Owner, 26 Dec: while the form loads, only a small spinner in the accent, in the middle of the page (no header,
+	// steps, receipt or footer). The no-flash script has already put the brand's accent on the page.
+	if (loading) return <div className="page-load" role="status" aria-live="polite"><span className="page-spin" aria-hidden /><span className="sr-only">{T.legalLoading}</span></div>;
 
 	return (
 		<div className="bf">

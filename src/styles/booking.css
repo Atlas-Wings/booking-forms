@@ -1350,3 +1350,8 @@ html[dir=rtl] .hp { left: auto; right: calc(-9000 * var(--u)); } /* off-screen o
 .lang-l .flag { box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
 .lang-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lang-o { gap: calc(8 * var(--u)); }
+
+/* Owner, 26 Dec: the loading screen, the same in both forms: a small accent spinner, exactly in the middle. */
+.page-load { position: fixed; inset: 0; display: grid; place-items: center; background: var(--page); }
+.page-spin { width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; border: calc(2.5 * var(--u)) solid color-mix(in oklab, var(--brand) 18%, transparent); border-top-color: var(--brand); animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .page-spin { animation-duration: 2s !important; } }
