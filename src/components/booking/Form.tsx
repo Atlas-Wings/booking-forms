@@ -315,7 +315,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 												{gp.from && <small className="oc-from">{T.from}</small>}
 												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
 												<b className="num">{money(gp.price)}</b><small>{T.forPeople(draft.people)}</small></span>}
-										{product.freeCancellationHours && !shut && <span className="free sm"><Ic n="TickCircle" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
+										{product.freeCancellationHours && !shut && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
 										{o.durationMinutes && <span className="oc-dur"><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
 									</div>
 								</div>

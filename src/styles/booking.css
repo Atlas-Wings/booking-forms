@@ -1214,3 +1214,12 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .ptg-o.on .two b, .ptg-o.on .ptg-a { color: var(--ink); } .ptg-o.on .two small { color: var(--muted); }
 .ptg-o.on .radio.on { border-color: var(--brand); background: #fff; }
 .ptg { overflow: hidden; }
+/* Owner, 26 Dec: the car's "Not available for …" note is rose text and its icon, no pill; the radios sit on the top
+   row: the option card's beside its title, the car row's at the top of the row. */
+.vcard .two small.vc-off { padding: 0; border: 0; background: none; color: #8f1747; }
+.oc-rd { align-self: start; margin-top: calc(17.5 * var(--u)); }
+.vcard > .radio { align-self: flex-start; margin-top: calc(10 * var(--u)); }
+@media (max-width: 767px) {
+	.oc-rd { margin-top: calc(15.5 * var(--u)); }
+	.vcard > .radio { align-self: start; margin-top: calc(4 * var(--u)); }
+}
