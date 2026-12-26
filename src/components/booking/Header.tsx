@@ -23,8 +23,8 @@ export function BrandLockup({ brand, provider, size = 34 }: { brand: Brand; prov
 const LANG_NAMES: Record<string, string> = { en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', it: 'Italiano', ar: 'العربية', pt: 'Português', nl: 'Nederlands', ru: 'Русский', zh: '中文' };
 export const langName = (c: string) => LANG_NAMES[c] ?? c.toUpperCase();
 
-/** The globe (no box) + the language code; a small menu with the languages switched on in Form settings. The form
- *  text is English only for now, so a pick sets the language we contact the client in (the menu says so). */
+/** The globe (no box) + the language code; a small menu with the languages switched on in Form settings. A pick
+ *  switches the form's text at once (and the language we contact the client in). */
 export function LangButton({ value, options, onChange }: { value: string; options: string[]; onChange: (code: string) => void }) {
 	const [open, setOpen] = useState(false);
 	const wrap = useRef<HTMLSpanElement>(null);
@@ -49,7 +49,6 @@ export function LangButton({ value, options, onChange }: { value: string; option
 							<span>{langName(c)}</span>{c === value && <Ic n="TickCircle" size={14} v="Bold" />}
 						</button>
 					))}
-					<small className="lang-n">The form is in English for now. We contact you in the language you pick.</small>
 				</div>
 			)}
 		</span>

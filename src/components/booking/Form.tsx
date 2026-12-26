@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
-import { T } from '../../config/copy';
+import { intlLocale, T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
@@ -24,7 +24,7 @@ type Set = (fn: (d: Draft) => Draft) => void;
 /** Money as the API gives it ("€27", "€27.50"). The server sets the real price. */
 export const moneyFmt = (currency: string) => {
 	// "€20" for whole amounts, "€16.50" otherwise.
-	const make = (d: number) => { try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }); } catch { return new Intl.NumberFormat('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }); } };
+	const make = (d: number) => { try { return new Intl.NumberFormat(intlLocale(), { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }); } catch { return new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }); } };
 	const whole = make(0), cents = make(2);
 	return (n: number) => (Number.isInteger(Math.round(n * 100) / 100) ? whole : cents).format(n);
 };
@@ -63,7 +63,7 @@ function Photo({ product }: { product: Product }) {
 function DateTile({ date }: { date: string }) {
 	if (!date) return <span className="dtile none"><small>{T.noDateTile}</small><b className="num">–</b><small>&nbsp;</small></span>;
 	const d = fromKey(date);
-	const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o).format(d).toUpperCase();
+	const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), o).format(d).toUpperCase();
 	return <span className="dtile"><small>{f({ weekday: 'short' })}</small><b className="num">{d.getDate()}</b><small>{f({ month: 'short' })}</small></span>;
 }
 

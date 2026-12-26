@@ -1,6 +1,6 @@
 // Form state, validation, the saved draft and the request body (booking form v2).
 import { DEFAULT_SETTINGS } from '../../config/booking';
-import { T } from '../../config/copy';
+import { intlLocale, T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
 import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo, SafetyItem } from '../../lib/types';
@@ -593,7 +593,7 @@ export function freeUntil(d: Draft, product: Product): string | null {
 	const at = fromKey(d.date);
 	at.setHours(+time.slice(0, 2), +time.slice(3, 5));
 	at.setTime(at.getTime() - h * 3600_000);
-	const mon = new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(at);
+	const mon = new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(at);
 	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 

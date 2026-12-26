@@ -1,5 +1,6 @@
 // Phone helpers: the country list, detection from the browser, and real-number checks (libphonenumber).
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
+import { uiLang } from '../config/copy';
 
 export interface Country {
 	iso: CountryCode;
@@ -8,10 +9,13 @@ export interface Country {
 }
 
 let cache: Country[] | null = null;
+let cacheLang = '';
 export function countries(): Country[] {
-	if (cache) return cache;
+	// Owner, 26 Dec: the country names in the form's language.
+	if (cache && cacheLang === uiLang()) return cache;
+	cacheLang = uiLang();
 	let names: Intl.DisplayNames | null = null;
-	try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* old browser: ISO codes */ }
+	try { names = new Intl.DisplayNames([uiLang()], { type: 'region' }); } catch { /* old browser: ISO codes */ }
 	// EH (Western Sahara) shares +212 with Morocco: left out.
 	cache = getCountries()
 		.filter((iso) => iso !== 'EH')

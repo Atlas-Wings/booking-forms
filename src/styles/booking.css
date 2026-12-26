@@ -1320,3 +1320,27 @@ html[data-header=logo_only] .top .lk-t { position: absolute; width: 1px; height:
 	.ptg-o.on + .ptg-o, .ptg-o.on + .ptg-o { border-left-color: var(--line); }
 	.ptg-o.on:last-child { border-left-color: var(--brand); }
 }
+/* Owner, 26 Dec: Arabic, right to left. Rows and grids mirror on their own; these are the pieces placed from one side:
+   the ticket's cut (the price column is on the left), the ribbon (sticks out on the left), arrows, and the brand's
+   own texts (English from the back office: each line keeps its own direction, so its punctuation stays right). */
+html[dir=rtl] .ic-dir { transform: scaleX(-1); }
+@media (min-width: 768px) {
+	html[dir=rtl] .ocard.v2 {
+		-webkit-mask: radial-gradient(circle at calc(var(--tw) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--tw) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at calc(var(--tw) + var(--bw)) 0, #0000 var(--nr), #000 calc(var(--nr) + .5px)), radial-gradient(circle at calc(var(--tw) + var(--bw)) 100%, #0000 var(--nr), #000 calc(var(--nr) + .5px));
+		mask-composite: intersect; }
+	html[dir=rtl] .ocard.v2 .tk-in {
+		-webkit-mask: radial-gradient(circle at var(--tw) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--tw) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		-webkit-mask-composite: source-in;
+		mask: radial-gradient(circle at var(--tw) calc(-1 * var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px)), radial-gradient(circle at var(--tw) calc(100% + var(--bw)), #0000 calc(var(--nr) + var(--bw)), #000 calc(var(--nr) + var(--bw) + .5px));
+		mask-composite: intersect; }
+	html[dir=rtl] .ocard.v2 .tk-perf { right: auto; left: calc(var(--tw) + var(--bw) - 1px); }
+}
+html[dir=rtl] .oc-rib { right: auto; left: calc(-1 * var(--rp)); border-radius: 0 calc(5 * var(--u)) calc(5 * var(--u)) 0; }
+html[dir=rtl] .oc-rib::after { right: auto; left: 0; border-right: 0; border-left: var(--rp) solid transparent; }
+html[dir=rtl] :is(h1, .oc-n, .oc-d, .oc-list li, .sum-n, .lk-n, .ilines li, .crumb, .it-card small, .vcard b, .add b, .addon b, .ln > span:first-child) { unicode-bidi: plaintext; }
+html[dir=rtl] .lang-m { right: auto; left: 0; }
+html[dir=rtl] .legal-mh .x, html[dir=rtl] .sheet-h .x { margin: 0; }
+html[dir=rtl] :is(.oc-w li, .tchip b, .num) { direction: ltr; unicode-bidi: isolate; }
+html[dir=rtl] .hp { left: auto; right: calc(-9000 * var(--u)); } /* off-screen on the side that does not scroll in RTL */

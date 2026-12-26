@@ -1,5 +1,9 @@
-// All the form's text, in one place. The UI is English for now; field 9 ("Language") only
-// says which language we use to contact the client. To translate the UI: copy EN, translate, pick it here.
+// All the form's text, in one place: EN here, the other languages in ./i18n (one file each, AI translation to be
+// checked). Owner, 26 Dec: the globe in the header switches the language at once (T reads the current one).
+import { AR } from './i18n/ar';
+import { ES } from './i18n/es';
+import { FR } from './i18n/fr';
+
 export const EN = {
 	secure: 'Secure booking',
 	help: 'Help',
@@ -497,7 +501,24 @@ export const EN = {
 	paidLine: (m: string) => `Paid online: ${m}`,
 };
 export type Copy = typeof EN;
-export const T: Copy = EN;
+
+/** The interface languages we have text for (the globe lists the ones also switched on in Form settings). */
+export type UiLang = 'en' | 'fr' | 'es' | 'ar';
+export const UI_LANGS: UiLang[] = ['en', 'fr', 'es', 'ar'];
+const PACKS: Record<UiLang, Copy> = { en: EN, fr: FR, es: ES, ar: AR };
+let current: Copy = EN;
+let currentLang: UiLang = 'en';
+/** The form's text in the current language (a missing key falls back to English). */
+export const T: Copy = new Proxy({} as Copy, {
+	get: (_t, key) => (current as Record<string | symbol, unknown>)[key] ?? (EN as Record<string | symbol, unknown>)[key],
+});
+export const isUiLang = (c: unknown): c is UiLang => typeof c === 'string' && (UI_LANGS as string[]).includes(c);
+/** Switch the interface language (the app re-renders right after). */
+export function setUiLang(l: UiLang) { current = PACKS[l] ?? EN; currentLang = PACKS[l] ? l : 'en'; }
+export const uiLang = (): UiLang => currentLang;
+export const isRtl = (): boolean => currentLang === 'ar';
+/** The locale for dates, numbers and money (Arabic keeps Western digits, as Moroccan sites and prices do). */
+export const intlLocale = (): string => ({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES', ar: 'ar-MA-u-nu-latn' })[currentLang];
 
 /** The flag shown next to each contact language (Arabic: Morocco). */
 export const LANGUAGE_FLAGS: Record<string, string> = {

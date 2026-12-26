@@ -21,6 +21,17 @@ import { Card, DateTile, EditSheet, FooterLegal, FormColumn, moneyFmt, PhoneBar,
 import { Ic } from './Icon';
 import { BrandLockup, LangButton } from './Header';
 import { useProviderName } from '../../lib/provider';
+import { isUiLang, setUiLang, type UiLang } from '../../config/copy';
+
+/** Owner, 26 Dec: this visit's interface language (sessionStorage). */
+const LANG_KEY = 'aw_ui_lang';
+function startLang(): UiLang {
+	const q = new URLSearchParams(location.search).get('lang');
+	if (isUiLang(q)) return q;
+	try { const v = sessionStorage.getItem(LANG_KEY); if (isUiLang(v)) return v; } catch { /* ignore */ }
+	for (const b of navigator.languages ?? [navigator.language]) { const c = String(b).slice(0, 2).toLowerCase(); if (isUiLang(c)) return c; }
+	return 'en';
+}
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
 import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
@@ -102,6 +113,17 @@ export default function BookingApp() {
 	const [draft, setDraft] = useState<Draft>(FIRST_DRAFT);
 	// Owner, 26 Dec: the provider under the brand ("by …"): the workspace's company name.
 	const provider = useProviderName();
+	// Owner, 26 Dec: the interface language. English on the server; right after mount: ?lang=, else this visit's
+	// choice, else the browser's language when we have it, else English. Checked against Form settings once loaded.
+	const [lang, setLangState] = useState<UiLang>('en');
+	const changeLang = useCallback((l: UiLang) => {
+		setUiLang(l);
+		setLangState(l);
+		try { sessionStorage.setItem(LANG_KEY, l); } catch { /* storage blocked: this page only */ }
+		try { const u = new URL(location.href); if (l === 'en') u.searchParams.delete('lang'); else u.searchParams.set('lang', l); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch { /* ignore */ }
+	}, []);
+	useEffect(() => { const l = startLang(); if (l !== 'en') changeLang(l); }, [changeLang]);
+	useEffect(() => { const h = document.documentElement; h.lang = lang; h.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
 	const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
 	const [attempt, setAttempt] = useState(0); // bumps on each Send with errors, to scroll once
@@ -246,6 +268,9 @@ export default function BookingApp() {
 	const settings = cfg?.settings;
 	// Batch 14: pay on this page when the server gives a Stripe publishable key (or in the dev mock).
 	const onPage = onPagePay(settings);
+	// Only the languages switched on in Form settings (and that we have text for); a language that is off falls back.
+	const langOptions = useMemo(() => (settings?.languages ?? []).filter(isUiLang), [settings]);
+	useEffect(() => { if (langOptions.length && !langOptions.includes(lang)) changeLang(langOptions.includes('en') ? 'en' : langOptions[0]); }, [langOptions, lang, changeLang]);
 	const product = cfg?.product;
 	const brand = cfg?.brand ?? stateBrand ?? DEFAULT_BRAND;
 
@@ -280,7 +305,7 @@ export default function BookingApp() {
 	useEffect(() => {
 		if (lastDraft.current !== draft) { lastDraft.current = draft; setServerErrors((e) => (Object.keys(e).length ? {} : e)); }
 	}, [draft]);
-	const allErrors = useMemo<Errors>(() => ({ ...serverErrors, ...(settings && product ? validate(draft, settings, product, day) : {}) }), [draft, settings, product, day, serverErrors]);
+	const allErrors = useMemo<Errors>(() => ({ ...serverErrors, ...(settings && product ? validate(draft, settings, product, day) : {}) }), [draft, settings, product, day, serverErrors, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 	// Fields are checked when you leave them; all of them after a Send.
 	const errors = useMemo(() => Object.fromEntries(Object.entries(allErrors).filter(([k]) => submitted || touched.has(k as FieldKey))), [allErrors, submitted, touched]);
 	const alertCount = submitted ? Object.keys(errors).length : 0;
@@ -693,7 +718,7 @@ export default function BookingApp() {
 						: <BrandLockup brand={topBrand} provider={provider} />}
 					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} skip2={skip2} /></div>}
 					<span className="top-r">
-						{!loading && s && <LangButton value={draft.language} options={s.languages} onChange={(c) => setDraft((d) => ({ ...d, language: c }))} />}
+						{!loading && s && <LangButton value={lang} options={langOptions} onChange={(c) => { if (!isUiLang(c)) return; changeLang(c); if (s.languages.includes(c)) setDraft((d) => ({ ...d, language: c })); }} />}
 						{helpWa ? (
 							<a className="help" href={helpWa} target="_blank" rel="noopener noreferrer" aria-label={T.helpWa}>
 								<Ic n="Whatsapp" size={14.5} /><span className="desk-only">{T.help}</span>

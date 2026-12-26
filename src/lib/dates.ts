@@ -1,4 +1,5 @@
 // Date helpers. Dates are yyyy-mm-dd strings in local time.
+import { intlLocale } from '../config/copy';
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const toKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const fromKey = (k: string) => {
@@ -7,7 +8,7 @@ export const fromKey = (k: string) => {
 };
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
-const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o);
+const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), o); // owner, 26 Dec: the form's language
 /** "Sat 12 Dec 2026" */
 export const longDate = (k: string) => {
 	const d = fromKey(k);

@@ -1,7 +1,7 @@
 // The date strip, the "More dates" calendar, the time chips and the lists (popover on desktop, bottom sheet on phone).
 import { lockScroll } from '../../lib/scroll-lock';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { T } from '../../config/copy';
+import { intlLocale, T, uiLang } from '../../config/copy';
 import { bookingWindow, fromKey, longDate, monthTitle, pad, startOfDay, toKey } from '../../lib/dates';
 import { countries, countryOf } from '../../lib/phone';
 import type { DayAvailability, FormSettings, MonthAvailability } from '../../lib/types';
@@ -14,8 +14,11 @@ export type MonthState = 'loading' | 'error' | MonthAvailability;
 /** A fixed day for the loader: the first render (build time and the browser) must be the same. */
 export const LOADER_NOW = new Date(2026, 0, 5, 12, 0);
 
-const WD = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-const MO = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+// Owner, 26 Dec: in the form's language (read at each render, so a language switch shows at once).
+const WD = { format: (d: Date) => new Intl.DateTimeFormat(intlLocale(), { weekday: 'short' }).format(d) };
+const MO = { format: (d: Date) => new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(d) };
+/** "Jan 5" in English, "5 janv." elsewhere. */
+const monthDay = (d: Date) => (uiLang() === 'en' ? `${MO.format(d)} ${d.getDate()}` : `${d.getDate()} ${MO.format(d)}`);
 const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
@@ -71,7 +74,7 @@ export function DateStrip({ value, onChange, look, start, months, onMonth, money
 					<button type="button" key={x.key} className={`dchip${x.key === value ? ' on' : ''}${off && x.status !== null ? ' dis' : ''}${x.status === null ? ' wait' : ''}`}
 						disabled={disabled || off} aria-pressed={x.key === value} title={x.reason} aria-label={`${label}${x.price !== null ? `, ${money(x.price)}` : x.reason ? `. ${x.reason}` : ''}`}
 						onClick={() => onChange(x.key)}>
-						<small>{WD.format(d)}</small><b>{MO.format(d)} {d.getDate()}</b>
+						<small>{WD.format(d)}</small><b>{monthDay(d)}</b>
 						{/* Owner, 22 Dec: the chosen day shows its price as plain text, never a tag. */}
 						{/* Owner, 23 Dec: the chosen day: its plain price only (no tag, no arrow). */}
 						{x.status === 'open' ? (x.price !== null && (x.low || x.high) && x.key !== value ? <PriceTag price={money(x.price)} low={x.low} /> : <span className="dp num">{x.price !== null ? money(x.price) : '—'}</span>)
