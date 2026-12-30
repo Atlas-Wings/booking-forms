@@ -60,6 +60,11 @@ export interface ProductOption {
 	/** A guide the client can add (options[].guide: provided and not included): its price per booking, its type
 	 *  (driver, local, certified, cookingInstructor) and languages. null = none for sale (none, or included). */
 	guide?: OptionGuide | null;
+	/** Owner, 30 Dec (design/multiple-guides, API.md): the option's ACTIVE guides, in order (up to 10); the client picks
+	 *  one, then one of its languages. Filled from the old `guide` (one guide, no id) when the server has no `guides`. */
+	guides?: OptionGuide[];
+	/** The server sent `guides` (ids): the request sends {id, languages:[one]}; else today's shape. */
+	guidesApi?: boolean;
 	/** The option's people per booking (options[].capacity); left out = the product's. */
 	capacity?: { minPeople: number; maxPeople: number } | null;
 	included: string[]; // "What is included" lines (may be empty)
@@ -278,7 +283,7 @@ export interface BookingRequest {
 	vehicleClassId?: string;
 	/** Owner, 25 Dec (Local guide): the guide's languages the client picked (codes; "other" = the back office's free
 	 *  text), or null when the option's guide is off. Left out when the option has no guide. */
-	guide?: { languages: string[] } | null;
+	guide?: { id?: string; languages?: string[] } | null;
 	/** Batch 16: the spot hold this booking turns into (POST /api/public/holds). */
 	holdToken?: string;
 	/** Owner, 22 Dec: the client's note ("Add a note"), trimmed, max 500; left out when empty or not ticked. */
@@ -352,6 +357,11 @@ export interface LeadBody {
  *  always on); else sold per booking (`price`). `languages`: what the guide speaks, in the back office's order;
  *  the client picks 1 or 2 of them. */
 export interface OptionGuide {
+	/** Owner, 30 Dec (multiple guides): the server's id (null = an old server's single guide), the name (null = the
+	 *  type's own name, in the client's language) and the optional extra ("Teaches you how to cook"). */
+	id?: string | null;
+	name?: string | null;
+	extra?: string | null;
 	included: boolean;
 	price: number | null;
 	type: string | null;

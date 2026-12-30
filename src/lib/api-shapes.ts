@@ -4,10 +4,31 @@
 import { FONTS, parseLook, type FontKey } from './appearance';
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { T } from '../config/copy';
-import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary } from './types';
+import type { AddOn, Brand, DayAvailability, PickupRule, FormSettings, LoadResult, MonthAvailability, PeopleType, Product, ProductOption, SeatRange, VehicleCard, VehicleRule, SafetyItem, Itinerary, OptionGuide } from './types';
 
 /** The back office's guide languages (GUIDE_LANGUAGES): code → English name. "other" carries its own text. */
 const GUIDE_LANG: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' };
+
+type ServerGuide = { provided?: boolean | null; type?: string | null; languages?: string[] | null; otherLanguage?: string | null; included?: boolean | null; price?: number | null };
+/** A guide, included (no price) or for sale (its price per booking); one for sale with no price is left out. Languages
+ *  keep their code ("other" = the free text as its label), at most 6 (en, fr, es, it, ar, other). */
+function mapGuide(g: (ServerGuide & { id?: string; name?: string | null; extra?: string | null }) | null | undefined, withId: boolean): OptionGuide | null {
+	if (!g || !(g.included === true || money(g.price) !== null)) return null;
+	return { id: withId ? str(g.id) || null : null, name: str(g.name).trim().slice(0, 60) || null, extra: str(g.extra).trim().slice(0, 80) || null,
+		included: g.included === true, price: g.included === true ? null : money(g.price), type: str(g.type) || null,
+		languages: (g.languages ?? []).map((l) => ({ code: str(l).toLowerCase(), label: l === 'other' ? str(g.otherLanguage).slice(0, 40) : GUIDE_LANG[str(l).toLowerCase()] ?? '' })).filter((l) => l.code && l.label).slice(0, 6) };
+}
+
+/** Owner, 30 Dec (multiple guides): `guides` when the server sends it (ids; up to 10; `guide` = the default one: the
+ *  first included, else the first), else the old single `guide` as a list of one (no id: today's request shape). */
+function guidesOfServer(old: ServerGuide | null | undefined, list: Parameters<typeof mapGuide>[0][] | null | undefined): { guide: OptionGuide | null; guides: OptionGuide[]; guidesApi: boolean } {
+	if (Array.isArray(list)) {
+		const guides = list.map((g) => mapGuide(g, true)).filter((g): g is OptionGuide => !!g && !!g.id && g.languages.length > 0).slice(0, 10);
+		return { guide: guides.find((g) => g.included) ?? guides[0] ?? null, guides, guidesApi: true };
+	}
+	const g = old?.provided === true ? mapGuide(old, false) : null;
+	return { guide: g, guides: g ? [g] : [], guidesApi: false };
+}
 
 type ServerBrand = { id?: string; name?: string; logoUrl?: string | null; websiteUrl?: string; color?: string };
 
@@ -38,7 +59,9 @@ export interface ServerForm {
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
 			capacity?: { minPeople?: number; maxPeople?: number } | null;
-			guide?: { provided?: boolean | null; type?: string | null; languages?: string[] | null; otherLanguage?: string | null; included?: boolean | null; price?: number | null } | null;
+			guide?: ServerGuide | null;
+			/** Owner, 30 Dec (multiple guides, API.md): the ACTIVE guides, in order, with ids. Missing = an older server. */
+			guides?: (ServerGuide & { id?: string; name?: string | null; extra?: string | null })[] | null;
 			perkIds?: string[] | null;
 			/** Batch 19: the active safety items, in order. */
 			safety?: { kind?: string; name?: string | null; price?: number | null; maxQuantity?: number | null }[] | null;
@@ -145,10 +168,7 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		types: optionTypes(o.people),
 		// Owner, 25 Dec (Local guide): the option's guide, included (no price) or for sale (its price per booking).
 		// A guide for sale with no price is left out. Languages keep their code ("other" = the free text as its label).
-		guide: o.guide?.provided === true && (o.guide.included === true || money(o.guide.price) !== null)
-			? { included: o.guide.included === true, price: o.guide.included === true ? null : money(o.guide.price), type: str(o.guide.type) || null,
-				languages: (o.guide.languages ?? []).map((l) => ({ code: str(l).toLowerCase(), label: l === 'other' ? str(o.guide?.otherLanguage).slice(0, 40) : GUIDE_LANG[str(l).toLowerCase()] ?? '' })).filter((l) => l.code && l.label).slice(0, 6) }
-			: null,
+		...guidesOfServer(o.guide, o.guides),
 		capacity: minP >= 1 && maxP >= minP ? { minPeople: minP, maxPeople: maxP } : null,
 		included: lines(o.included),
 		notIncluded: lines(o.notIncluded),

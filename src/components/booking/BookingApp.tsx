@@ -33,7 +33,7 @@ function startLang(): UiLang {
 	return 'en';
 }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct' | 'off';
@@ -223,7 +223,11 @@ export default function BookingApp() {
 		applyLook({ ...(c.settings.look ?? DEFAULT_LOOK), ...devLook() }, arrival.current.brand ?? null);
 		setCfg(c);
 		setMonths({});
-		const d = mockScenario() === 'filled' ? sampleDraft(c.settings, c.product) : fitDraft(loadDraft(c.product.id) ?? emptyDraft(c.settings, c.product), c.settings, c.product);
+		const saved = mockScenario() === 'filled' ? null : loadDraft(c.product.id);
+		const fitted = mockScenario() === 'filled' ? sampleDraft(c.settings, c.product) : fitDraft(saved ?? emptyDraft(c.settings, c.product), c.settings, c.product);
+		// Owner, 30 Dec (multiple guides): a saved guide that is now off is dropped; the client hears of it only when that
+		// changes the price (in the receipt and the guide section, until a guide is picked).
+		const d = { ...fitted, guideGone: guideDropped(saved, fitted, c.product) };
 		setDraft(d);
 		startedAt.current = new Date();
 		setLoad('ok');

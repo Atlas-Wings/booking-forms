@@ -242,6 +242,16 @@ export const EN = {
 	// The option's guide for sale (per booking).
 	guideT: (type: string | null) => ({ driver: 'Driver-guide', local: 'Local guide', certified: 'Certified guide', cookingInstructor: 'Cooking instructor' } as Record<string, string>)[type ?? ''] ?? 'Private guide',
 	guideLangs: (codes: string[]) => codes.map((c) => ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] ?? c).join(', '),
+	// Owner, 30 Dec (design/multiple-guides): two or more guides = pick one.
+	guideSubPick: 'Pick one guide for your group.',
+	guideNone: 'No guide',
+	guideNoneSub: 'Explore on your own',
+	guideSpeaks: (lang: string) => `Speaks ${lang}`,
+	guideShowAll: (n: number) => `Show all ${n} guides`,
+	guideLine: (name: string) => `Guide · ${name}`,
+	guideLangName: (code: string) => ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[code] ?? code,
+	guideGoneT: 'Your guide is no longer offered.',
+	guideGoneP: 'We took it off your booking, and your total changed.',
 	openHoursT: 'Time slot',
 	openHoursS: 'Come any time',
 	openHoursLine: (w: string) => `Time slot: ${w}`,

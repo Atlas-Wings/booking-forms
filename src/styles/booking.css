@@ -1492,3 +1492,44 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .pp-logo { width: calc(67.3 * var(--u)); height: calc(19 * var(--u)); }
 .pm-r.dis .pm-logo { opacity: .45; }
 .paym-g { flex: none; align-self: center; width: calc(34 * var(--u)); height: calc(14 * var(--u)); direction: ltr; }
+/* Owner, 30 Dec (design/multiple-guides): two or more guides = pick one, as the car rows: no lines, a 4u gap,
+   rounded rows (14.5u), a light grey hover, the chosen row tinted; the whole row clicks; the round radio on the end.
+   One guide keeps the live switch row, with the type under a name, "Speaks …" and the extra. */
+.gd-list { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
+.gd-opt { border-radius: calc(14.5 * var(--u) * var(--rk)); transition: background-color .15s; }
+.gd-opt:hover:not(.on) { background: var(--line-2); }
+.gd-opt.on { background: color-mix(in oklab, var(--brand-soft) 70%, #fff); }
+.gd-opt:has(.gd-oa input:focus-visible) { outline: calc(2 * var(--u)) solid var(--brand); outline-offset: calc(-2 * var(--u)); }
+.gd-oa { display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(13 * var(--u)) calc(12 * var(--u)); cursor: pointer; }
+.gd-opt input:disabled + .gd-ti { opacity: .6; }
+.gd-ti { flex: none; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: calc(9 * var(--u) * var(--rk)); display: grid; place-items: center; background: var(--line-2); color: var(--muted); }
+.gd-opt.on .gd-ti { background: color-mix(in oklab, var(--accent) 14%, white); color: var(--brand); }
+.gd-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2.5 * var(--u)); }
+.gd-nm { font-size: calc(15.5 * var(--u)); font-weight: 600; color: var(--ink); line-height: 1.3; }
+.gd-tx > small { font-size: calc(12.5 * var(--u)); color: var(--muted); line-height: 1.35; }
+.gd-l { display: flex; align-items: center; gap: calc(6 * var(--u)); min-width: 0; }
+.gd-l .flag, .gd-l .gd-globe { width: calc(18 * var(--u)); height: calc(12 * var(--u)); }
+.gd-fl { flex: none; display: inline-flex; align-items: center; gap: calc(3 * var(--u)); }
+.gd-more-n { font-style: normal; font-size: calc(10.5 * var(--u)); font-weight: 650; color: var(--muted); padding: 0 calc(4.5 * var(--u)); border-radius: 99px; background: var(--line-2); line-height: 1.6; }
+.gd-x { display: flex; align-items: center; gap: calc(5 * var(--u)); min-width: 0; font-size: calc(12.5 * var(--u)); color: var(--muted); }
+.gd-x svg { flex: none; color: var(--brand); } .gd-sp { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
+.gd-in .gd-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 4 per row inside a row (2 on a phone) */
+.gd-x.ell { display: block; } .gd-x.ell svg { display: inline-block; vertical-align: -0.15em; margin-inline-end: calc(5 * var(--u)); }
+.gd-opt .gd-p b { font-size: calc(15 * var(--u)); } .gd-opt .gd-p small { font-size: calc(11 * var(--u)); }
+.gd-dash { color: var(--faint); font-size: calc(15 * var(--u)); }
+.gd-opt.on .gd-ord { border: calc(6 * var(--u)) solid var(--brand); background: var(--on-accent); }
+.gd-in { padding: 0 calc(12 * var(--u)) calc(13 * var(--u)) calc(58 * var(--u)); }
+.gd-all { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); height: calc(44 * var(--u)); padding: 0 calc(12 * var(--u)); margin-inline-start: calc(46 * var(--u)); border: 0; background: none; color: var(--brand-d); font: inherit; font-weight: 650; font-size: calc(13.5 * var(--u)); cursor: pointer; border-radius: calc(8 * var(--u) * var(--rk)); }
+.gd-all:hover { background: var(--line-2); }
+.gd-sec .sub + .gd-list { margin-top: calc(4 * var(--u)); }
+@media (max-width: 767px) {
+	/* phone: the price goes under the text (the radio stays on the end) */
+	.gd-oa { display: grid; grid-template-columns: calc(34 * var(--u)) minmax(0, 1fr) auto; grid-template-areas: "ti tx rd" ". pr rd"; column-gap: calc(12 * var(--u)); row-gap: calc(4 * var(--u)); padding: calc(12.5 * var(--u)) calc(7 * var(--u)); }
+	.gd-ti { grid-area: ti; align-self: start; } .gd-tx { grid-area: tx; } .gd-ord { grid-area: rd; align-self: center; }
+	.gd-oa > .gd-p, .gd-oa > .gd-inc { grid-area: pr; justify-self: start; flex-direction: row; align-items: baseline; gap: calc(5 * var(--u)); }
+	.gd-oa > .gd-dash { display: none; }
+	.gd-nm { font-size: calc(15 * var(--u)); }
+	.gd-in .gd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.gd-in { padding: 0 calc(7 * var(--u)) calc(12 * var(--u)) calc(53 * var(--u)); }
+	.gd-all { margin-inline-start: calc(41 * var(--u)); }
+}

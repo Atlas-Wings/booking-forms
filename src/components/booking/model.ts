@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
 import { bookingWindow, fromKey, pad, toKey } from '../../lib/dates';
 import { detectCountry, toE164 } from '../../lib/phone';
-import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo, SafetyItem } from '../../lib/types';
+import type { AddOn, BookingRequest, PeopleType, SeatRange, Channel, DayAvailability, FormSettings, PickupChoice, PickupRule, Product, Tickets, VehicleCard, VehicleRule, Promo, SafetyItem, OptionGuide, ProductOption } from '../../lib/types';
 
 export interface Draft {
 	date: string;
@@ -27,6 +27,12 @@ export interface Draft {
 	guide?: boolean;
 	/** Owner, 25 Dec (Local guide): the guide's languages picked (codes, at most 2). */
 	guideLangs?: string[];
+	/** Owner, 30 Dec (multiple guides): the chosen guide's id; "" = "No guide" picked; left out = not chosen yet (the
+	 *  first included guide, else none). `guidePrice`: its price when picked (to tell the client if it later changes). */
+	guideId?: string;
+	guidePrice?: number | null;
+	/** The saved guide was turned off and that changed the price: told in the receipt and the guide section. */
+	guideGone?: boolean;
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
 	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}).
@@ -66,13 +72,29 @@ export function hasExtras(d: Draft, product: Product): boolean {
 	// Owner, 23 Dec: a vehicle option always has step 2 (its car is chosen there).
 	return !!optionOf(d, product)?.vehicles || !!pickupRule(d, product) || !!dropoffRule(d, product) || !!optionOf(d, product)?.guide || !!optionOf(d, product)?.safety?.length || addOnsOf(product, d.optionId).some((a) => a.pricing !== 'included');
 }
-/** The option's guide when it is on: included (always), or for sale and switched on by the client. */
-export const guideOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide ?? null; return g && (g.included || d.guide) ? g : null; };
+/** Owner, 30 Dec (multiple guides): the option's active guides, in order (an old server: its one guide). */
+export const guidesOf = (d: Draft, product: Product): OptionGuide[] => { const o = optionOf(d, product); return o?.guides ?? (o?.guide ? [o.guide] : []); };
+/** The chosen guide: the one picked (by id), the only guide when switched on, else the first INCLUDED one (an
+ *  included guide is always chosen: the client can switch to another guide, never to none), else none. */
+export const guideOf = (d: Draft, product: Product): OptionGuide | null => {
+	const gs = guidesOf(d, product);
+	if (!gs.length) return null;
+	if (d.guideId) { const g = gs.find((x) => x.id && x.id === d.guideId); if (g) return g; }
+	if (gs.length === 1 && d.guide && d.guideId !== '') return gs[0];
+	return gs.find((g) => g.included) ?? null;
+};
 /** Owner, 25 Dec: a client picks at most 2 of the guide's languages. */
 /** Owner, 30 Dec: the client picks one language (was up to 2; the server still accepts 2, an old draft keeps the first). */
 export const GUIDE_MAX_LANGS = 1;
 /** The picked languages that the option's guide speaks (in the guide's order). */
-export const guideLangsOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide; return g ? g.languages.filter((l) => (d.guideLangs ?? []).includes(l.code)).slice(0, GUIDE_MAX_LANGS) : []; };
+// A guide who speaks one language needs no question: that language.
+export const guideLangsOf = (d: Draft, product: Product) => { const g = guideOf(d, product); return !g ? [] : g.languages.length === 1 ? g.languages : g.languages.filter((l) => (d.guideLangs ?? []).includes(l.code)).slice(0, GUIDE_MAX_LANGS); };
+function requestGuide(d: Draft, product: Product): { id?: string; languages?: string[] } | null {
+	const g = guideOf(d, product);
+	if (!g) return null;
+	const languages = guideLangsOf(d, product).map((l) => l.code);
+	return optionOf(d, product)?.guidesApi && g.id ? { id: g.id, languages } : { languages };
+}
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
 export function stripStartFor(date: string, minDay: Date): Date {
 	if (!date) return minDay;
@@ -193,6 +215,26 @@ export const emptyDraft = (s: FormSettings = DEFAULT_SETTINGS, product: Product 
 
 export const optionOf = (d: Draft, product: Product) => product.options.find((o) => o.id === d.optionId) ?? null;
 
+function fitGuide(d: Draft, option: ProductOption | null, same: boolean): Pick<Draft, 'guide' | 'guideId' | 'guidePrice' | 'guideLangs'> {
+	const gs = option?.guides ?? (option?.guide ? [option.guide] : []);
+	if (!same || !gs.length) return { guide: false, guideId: undefined, guidePrice: undefined, guideLangs: [] };
+	const keepId = d.guideId === '' || (!!d.guideId && gs.some((g) => g.id === d.guideId));
+	// A dropped guide is not replaced by another one (the only one left, maybe paid): the guide is off then.
+	const out: Draft = { ...d, guide: !!d.guide && (keepId || !d.guideId), guideId: keepId ? d.guideId : undefined };
+	const g = guideOf(out, { options: [option!] } as unknown as Product);
+	const langs = (Array.isArray(d.guideLangs) ? d.guideLangs : []).filter((c) => g?.languages.some((l) => l.code === c)).slice(0, GUIDE_MAX_LANGS);
+	return { guide: out.guide, guideId: out.guideId, guidePrice: keepId ? d.guidePrice : undefined, guideLangs: langs };
+}
+
+/** Owner, 30 Dec (multiple guides): a saved guide that is now off was dropped, and the price changed by it: the client
+ *  is told (else nothing is said). */
+export function guideDropped(saved: Draft | null, fitted: Draft, product: Product): boolean {
+	if (!saved?.guideId || fitted.guideId === saved.guideId || saved.optionId !== fitted.optionId) return false;
+	const now = guideOf(fitted, product);
+	const was = saved.guidePrice ?? null;
+	return was !== null && (now && !now.included ? now.price ?? 0 : 0) !== was;
+}
+
 /** A saved draft may hold an app, a language, an option, a time or a people type that is no longer offered: reset those. */
 export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 	const option = product.options.find((o) => o.id === d.optionId) ?? (product.options.length === 1 ? product.options[0] : null);
@@ -213,8 +255,9 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
 		dropoff: option && d.optionId === option.id && option.dropoff && d.dropoff ? d.dropoff : null,
-		guide: !!(option && d.optionId === option.id && option.guide && !option.guide.included && d.guide),
-		guideLangs: option && d.optionId === option.id && option.guide ? (Array.isArray(d.guideLangs) ? d.guideLangs : []).filter((c) => option.guide!.languages.some((l) => l.code === c)).slice(0, GUIDE_MAX_LANGS) : [],
+		// Owner, 30 Dec (multiple guides): a guide that is now off (or of another option) is dropped; the guide then is
+		// the option's default (its first included one, else none). The language follows the guide.
+		...fitGuide(d, option, sameOption),
 		// Batch 19: only the kinds the option offers, at most their limit.
 		safety: option ? Object.fromEntries((option.safety ?? []).map((x) => [x.kind, Math.max(0, Math.min(x.maxQuantity, Math.floor(Number(d.safety?.[x.kind]) || 0)))]).filter(([, n]) => (n as number) > 0)) : {},
 	};
@@ -518,7 +561,8 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		startedAt: anti.startedAt,
 		extras: chosenAddOns(d, product).map((a) => ({ id: a.id, quantity: 1 })),
 		// Owner, 25 Dec: {languages} when the guide is on, null when the option's guide is off; left out without a guide.
-		...(optionOf(d, product)?.guide ? { guide: guideOf(d, product) ? { languages: guideLangsOf(d, product).map((l) => l.code) } : null } : {}),
+		// Owner, 30 Dec (multiple guides, API.md): a server with `guides` gets {id, languages:[one]} (null = no guide).
+		...(guidesOf(d, product).length ? { guide: requestGuide(d, product) } : {}),
 		...(pickupFor(d, product) ? { pickup: pickupFor(d, product)! } : {}),
 		...(zonePoint(dropoffRule(d, product), d.dropoff) ? { dropoff: zonePoint(dropoffRule(d, product), d.dropoff)! } : {}),
 		// Batch 17: the promo code (the server checks it again and works out the price itself).
