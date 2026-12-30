@@ -705,6 +705,8 @@ export default function BookingApp() {
 	const loading = load === 'loading' || holdLoad;
 	// A wait on the way back from Stripe ("?paid=") shows the full-page state, never the form.
 	const other = back.current?.kind === 'other' ? back.current : null;
+	// The receipt keeps its own layout (it starts under the header); every other full page is a centred message page.
+	const receipt = !other && load !== 'error' && load !== 'off' && load !== 'inactive' && load !== 'noProduct' && !!done && !!product && paid?.state !== 'wait' && paid?.state !== 'failed';
 	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || load === 'off' || !!done || !!other || (load === 'ok' && back.current?.kind === 'paid');
 	const topBrand = load === 'inactive' ? DEFAULT_BRAND : load === 'off' ? off?.brand ?? brand : brand;
 	// "Help on WhatsApp": the Form settings help number (the form-off body's when off). None: hidden.
@@ -762,7 +764,7 @@ export default function BookingApp() {
 	if (loading) return <div className="page-load" role="status" aria-live="polite"><span className="page-spin" aria-hidden /><span className="sr-only">{T.legalLoading}</span></div>;
 
 	return (
-		<div className={full ? 'bf is-full' : 'bf'}>
+		<div className={full && !receipt ? 'bf is-full' : 'bf'}>
 			<header className="top">
 				<div className="top-in">
 					{/* Owner, 26 Dec (Art direction's header): brand lockup ("by" the provider) · step dots · language + help.

@@ -67,6 +67,8 @@ export function TextInput({ id, value, onChange, onBlur, placeholder, err, type 
 export function StateCard({ title, text, red, children }: { title: string; text: string; red?: boolean; children?: ReactNode }) {
 	return (
 		<section className={`state${red ? ' err-s' : ''}`} role={red ? 'alert' : undefined}>
+			{/* Owner, 30 Dec (message pages): the grey round icon above the title, as in transfer-forms. */}
+			<span className="msg-ic" aria-hidden><Ic n="Danger" size={39.5} /></span>
 			<b>{title}</b>
 			<p>{text}</p>
 			{children}

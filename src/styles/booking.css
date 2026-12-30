@@ -1436,7 +1436,7 @@ html[dir=rtl] .hold .hold-end > .hold-info .hold-pop { right: auto; left: 0; }
 .novh .lnk svg { flex: none; }
 
 /* Owner, 30 Dec (message pages): every full page (form off, load failed, page or product not available, link paid or
-   closed, payment waiting or failed, the receipt) is a column of the screen's height: the header on top, the message in
+   closed, payment waiting or failed; not the receipt) is a column of the screen's height: the header on top, the message in
    the middle of the space left, the footer at the bottom. Taller than the screen: it scrolls. No box (no-card rule). */
 .bf.is-full { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .bf.is-full > .top, .bf.is-full > .bf-foot { flex: none; }
@@ -1447,5 +1447,11 @@ html[dir=rtl] .hold .hold-end > .hold-info .hold-pop { right: auto; left: 0; }
 .bf.is-full .state { margin: calc(32 * var(--u)) auto; padding: 0; border: 0; border-radius: 0; gap: calc(9 * var(--u)); max-width: calc(520 * var(--u)); }
 .bf.is-full .state > b { font-size: calc(24 * var(--u)); line-height: 1.25; font-weight: 700; letter-spacing: -.015em; }
 .bf.is-full .state p { margin: 0 0 calc(11 * var(--u)); font-size: calc(14.5 * var(--u)); max-width: none; }
-.form-off h1, .state > b, .done h1 { text-wrap: balance; } .form-off p, .state p, .done > p { text-wrap: pretty; }
-@media (max-width: 767px) { .bf.is-full .form-off, .bf.is-full .state { margin: calc(24 * var(--u)) auto; } .bf.is-full .done { padding: calc(24 * var(--u)) 0; } .bf.is-full .state > b { font-size: calc(21 * var(--u)); } }
+.form-off h1, .state > b, .done h1 { text-wrap: balance; } .bf.is-full :is(.form-off p, .state p, .done > p) { text-wrap: balance; }
+/* Same as transfer-forms: the error pages have the grey round icon and the title in ink (not red); the main button is
+   full width on the phone; no empty scrollbar strip on a message page (it put the page off the screen's centre). */
+.bf.is-full .state.err-s > b { color: var(--ink); }
+.msg-ic { width: calc(75.5 * var(--u)); height: calc(75.5 * var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--line-2); color: var(--muted); box-shadow: 0 0 0 calc(9 * var(--u)) #f7f7f8; margin: calc(9 * var(--u)) 0 calc(14 * var(--u)); flex: none; }
+html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.state, .form-off, .done) { width: 100%; box-sizing: border-box; }
+.bf.is-full > main.one > :is(.state, .form-off, .done) > :last-child { margin-bottom: 0; }
+@media (max-width: 767px) { .bf.is-full .form-off, .bf.is-full .state { margin: calc(24 * var(--u)) auto; } .bf.is-full .done { padding: calc(24 * var(--u)) 0; } .bf.is-full .state > b { font-size: calc(21 * var(--u)); } .bf.is-full .state :is(.btn-main, .btn-ghost2) { width: 100%; justify-content: center; } }
