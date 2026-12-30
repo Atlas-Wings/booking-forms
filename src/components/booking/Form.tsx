@@ -16,7 +16,7 @@ import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor } from './model';
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -515,7 +515,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							const kind = !option || rows(o.id) !== rows(option.id);
 							// The group size stays; the new option's rows add up to it.
 							takeSnap(o.id);
-							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', vehicleCleared: false, tickets: ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets) });
+							// Owner, 30 Dec (from the website): the trip page's adults and children, while the group size is still theirs.
+							const site = kind && draft.fromSite && draft.people === draft.fromSite.adults + draft.fromSite.children ? siteTickets(product, o.id, draft.fromSite.adults, draft.fromSite.children) : null;
+							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', vehicleCleared: false,
+								tickets: site?.tickets ?? ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets), ...(site ? { people: ticketTotal(site.tickets) || draft.people, kidsLeft: site.kidsLeft } : {}) });
 							touch('option');
 							if (time !== undefined) touch('time');
 						};

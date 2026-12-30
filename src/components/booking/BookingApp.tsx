@@ -13,9 +13,9 @@ import { useHold } from './useHold';
 import { applyLook, DEFAULT_LOOK, devLook } from '../../lib/appearance';
 import { minor, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
-import { nowInMorocco } from '../../lib/dates';
+import { bookingWindow, fromKey, longDate, nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
-import type { Brand, DayAvailability, FormConfig, FormOff, FormSettings, PayChoice, Product } from '../../lib/types';
+import type { Brand, DayAvailability, FormConfig, FormOff, FormSettings, MonthAvailability, PayChoice, Product } from '../../lib/types';
 import { ItineraryCard } from './ItineraryMap';
 import { Card, DateTile, EditSheet, FooterLegal, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
@@ -33,7 +33,7 @@ function startLang(): UiLang {
 	return 'en';
 }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, windowNotice, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, windowNotice, noticeOf, maxGroup, siteTickets, ticketTotal, tooSoonFor, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct' | 'off';
@@ -206,6 +206,10 @@ export default function BookingApp() {
 	const [ui, setUi] = useState<{ cal?: boolean; cc?: boolean; pastehint?: boolean }>({});
 	const arrival = useRef<Arrival>({ brand: null, product: null, productName: null, channel: {} });
 	const [months, setMonths] = useState<Record<string, MonthState>>({}); // GET /api/public/availability, per month
+	// Owner, 30 Dec (from the website): notes on what the trip page sent but can't be used, and the date / option still to
+	// check against that day's availability.
+	const [siteNotes, setSiteNotes] = useState<string[]>([]);
+	const [siteCheck, setSiteCheck] = useState<{ date: string; option: string | null } | null>(null);
 	const [year, setYear] = useState(BUILD_YEAR); // the real year after hydration
 	useEffect(() => setYear(new Date().getFullYear()), []);
 
@@ -227,7 +231,32 @@ export default function BookingApp() {
 		const fitted = mockScenario() === 'filled' ? sampleDraft(c.settings, c.product) : fitDraft(saved ?? emptyDraft(c.settings, c.product), c.settings, c.product);
 		// Owner, 30 Dec (multiple guides): a saved guide that is now off is dropped; the client hears of it only when that
 		// changes the price (in the receipt and the guide section, until a guide is picked).
-		const d = { ...fitted, guideGone: guideDropped(saved, fitted, c.product) };
+		let d: Draft = { ...fitted, guideGone: guideDropped(saved, fitted, c.product) };
+		// Owner, 30 Dec (from the website): the trip page's date, travellers and option win over an old draft of this
+		// product (only the contact details are kept); the date and the option are checked once the day is known.
+		const site = arrival.current.site;
+		arrival.current = { ...arrival.current, site: null }; // read once (a reload keeps what the client changes later)
+		if (site) {
+			const notes: string[] = [];
+			const base = emptyDraft(c.settings, c.product);
+			d = { ...base, ...(saved ? { fullName: saved.fullName, phoneCountry: saved.phoneCountry, phone: saved.phone, email: saved.email, email2: saved.email2, language: fitted.language } : {}) };
+			const a = site.adults ?? (site.children !== null ? 0 : null), k = site.children ?? 0;
+			if (a !== null && a + k > 0) {
+				const max = maxGroup(c.product, c.settings, null);
+				const n = Math.min(a + k, max);
+				if (a + k > max) notes.push(T.siteMax(max));
+				d = { ...d, people: n, fromSite: n === a + k ? { adults: a, children: k } : undefined };
+			}
+			if (site.date) d = { ...d, date: site.date };
+			const opt = site.option ? c.product.options.find((o) => o.id === site.option) : undefined;
+			if (opt) {
+				const st = d.fromSite ? siteTickets(c.product, opt.id, d.fromSite.adults, d.fromSite.children) : null;
+				d = { ...d, optionId: opt.id, time: '', tickets: st?.tickets ?? ticketsFor(c.product, opt.id, d.people), kidsLeft: !!st?.kidsLeft };
+				if (st) d = { ...d, people: ticketTotal(st.tickets) || d.people };
+			}
+			setSiteNotes(notes);
+			setSiteCheck(site.date ? { date: site.date, option: opt?.id ?? null } : null);
+		}
 		setDraft(d);
 		startedAt.current = new Date();
 		setLoad('ok');
@@ -725,6 +754,27 @@ export default function BookingApp() {
 	const { look, win } = useDayLookup(s, months, now, (d) => dayLead(p, draft.optionId, d), (d) => (draft.optionId ? optionDay(draft.optionId, d) : d.status), windowNotice(draft, p, s));
 	// The date strip starts on the first bookable day; a chosen date further on moves it (the date sits 4th).
 	const stripStart = useMemo(() => stripStartFor(draft.date, win.minDay), [draft.date, win.minDay]);
+	// Owner, 30 Dec (from the website): once the day's month is known, a date that can't be booked (full, closed, too
+	// soon, past) is taken off with a note; an option closed or too soon that day is taken off quietly.
+	useEffect(() => {
+		if (!siteCheck || !product || !settings) return;
+		const m = siteCheck.date.slice(0, 7);
+		if (months[m] === undefined) { void loadMonth(m); return; }
+		if (typeof months[m] !== 'object') return; // still loading (or failed: kept, as a date the client picked)
+		const dayData = (months[m] as MonthAvailability).days[siteCheck.date] ?? null;
+		// The day on its own (any option): its status, and the window by the smallest notice of the options.
+		const w = bookingWindow(Math.min(settings.minNoticeHours, ...product.options.map((x) => noticeOf(x, settings))), settings.bookAheadMonths, now);
+		const at = fromKey(siteCheck.date);
+		const dayOk = at >= w.minDay && at <= w.max && dayData?.status === 'open';
+		setSiteCheck(null);
+		if (!dayOk) {
+			setSiteNotes((n) => [...n, T.siteDateNo(longDate(siteCheck.date))]);
+			setDraft((d) => ({ ...d, date: '', ...(siteCheck.option && d.optionId === siteCheck.option ? { optionId: '', time: '', tickets: {} } : {}) }));
+			return;
+		}
+		const o = siteCheck.option ? product.options.find((x) => x.id === siteCheck.option) : null;
+		if (o && (optionDay(o.id, dayData) !== 'open' || tooSoonFor(o, siteCheck.date, settings))) setDraft((d) => (d.optionId === o.id ? { ...d, optionId: '', time: '', tickets: {}, kidsLeft: false } : d));
+	}, [siteCheck, months]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	let body;
 	if (other) {
@@ -795,6 +845,12 @@ export default function BookingApp() {
 					<main className="wrap">
 						<div className="col">
 							{stepNo === 1 && <ProductHeader product={p} loading={loading} />}
+							{/* Owner, 30 Dec (from the website): what the trip page sent but couldn't be used, said once. */}
+							{stepNo === 1 && !loading && (siteNotes.length > 0 || draft.kidsLeft) && (
+								<div className="site-notes" role="status">
+									{[...siteNotes, ...(draft.kidsLeft ? [T.siteKids] : [])].map((n) => <p key={n} className="site-note"><Ic n="InfoCircle" size={15} v="Bold" /><span>{n}</span></p>)}
+								</div>
+							)}
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={onSend} helpWa={settings?.helpWhatsapp ?? null}
