@@ -398,6 +398,7 @@ export const AR: Copy = {
 	legal1: 'بالإرسال، فإنك توافق على ',
 	legalTerms: 'الشروط والأحكام',
 	legalAnd: ' و',
+	legalNames: { TERMS: 'الشروط والأحكام', PRIVACY: 'سياسة الخصوصية وملفات تعريف الارتباط', CANCELLATION: 'سياسة الإلغاء والاسترداد', LEGAL_NOTICE: 'إشعار قانوني' } as Record<'TERMS' | 'PRIVACY' | 'CANCELLATION' | 'LEGAL_NOTICE', string>,
 	legalPrivacy: 'سياسة الخصوصية',
 	legalLoading: 'جارٍ التحميل…',
 	legalFailed: 'تعذّر تحميل هذه الصفحة. حاول مرة أخرى بعد قليل.',

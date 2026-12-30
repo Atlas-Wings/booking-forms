@@ -798,7 +798,7 @@ export default function BookingApp() {
 				</>
 			)}
 			<footer className="bf-foot muted">
-				{T.footer(year, provider ?? topBrand.name)} · <FooterLegal brand={topBrand} />
+				{T.footer(year, provider ?? topBrand.name)}<FooterLegal brand={topBrand} />
 			</footer>
 		</div>
 	);

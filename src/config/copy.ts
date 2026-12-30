@@ -413,6 +413,8 @@ export const EN = {
 	legal1: 'By sending, you agree to the ',
 	legalTerms: 'Terms and Conditions',
 	legalAnd: ' and the ',
+	/** Owner, 30 Dec: the footer's short names of the known legal pages (others show their own title). */
+	legalNames: { TERMS: 'Terms and Conditions', PRIVACY: 'Privacy and Cookie Policy', CANCELLATION: 'Cancellation and Refund Policy', LEGAL_NOTICE: 'Legal Notice' } as Record<'TERMS' | 'PRIVACY' | 'CANCELLATION' | 'LEGAL_NOTICE', string>,
 	legalPrivacy: 'Privacy Policy',
 	legalLoading: 'Loading…',
 	legalFailed: 'This page could not be loaded. Try again in a moment.',

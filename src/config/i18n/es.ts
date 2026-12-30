@@ -389,6 +389,7 @@ export const ES: Copy = {
 	legal1: 'Al enviar, aceptas los ',
 	legalTerms: 'Términos y Condiciones',
 	legalAnd: ' y la ',
+	legalNames: { TERMS: 'Términos y condiciones', PRIVACY: 'Política de privacidad y cookies', CANCELLATION: 'Política de cancelación y reembolso', LEGAL_NOTICE: 'Aviso legal' } as Record<'TERMS' | 'PRIVACY' | 'CANCELLATION' | 'LEGAL_NOTICE', string>,
 	legalPrivacy: 'Política de Privacidad',
 	legalLoading: 'Cargando…',
 	legalFailed: 'No se pudo cargar esta página. Inténtalo de nuevo en un momento.',

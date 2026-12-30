@@ -1,7 +1,7 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
@@ -10,7 +10,7 @@ import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Picku
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
-import { cleanLegalHtml, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
+import { calmTitle, cleanLegalHtml, footerPages, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
 import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
@@ -106,13 +106,21 @@ function Legal({ brand, request }: { brand: Brand; request?: boolean }) {
 	);
 }
 
-/** Owner, 26 Dec: the page footer's links, with the full names (the same pages and modal as the agreement line). */
+/** Owner, 30 Dec: the page footer lists every published legal page of the brand (nothing hard-coded): Terms, Privacy,
+ *  Cancellation, Legal Notice by their short names, then any other by its own title (never in capitals). Each opens in
+ *  the modal over the form. No list (empty or failed): nothing, so the footer is the © line alone. */
 export function FooterLegal({ brand }: { brand: Brand }) {
-	const [pages, setPages] = useState<ReturnType<typeof pickLegal> | null>(null);
+	const [pages, setPages] = useState<ReturnType<typeof footerPages>>([]);
 	const [open, setOpen] = useState<LegalRef | null>(null);
-	useEffect(() => { let live = true; void getLegalList(brand.id || null).then((l) => { if (live) setPages(pickLegal(l)); }); return () => { live = false; }; }, [brand.id]);
-	const link = (ref: LegalRef | null | undefined, text: string) => (ref ? <button type="button" className="legal-l" onClick={() => setOpen(ref)}>{text}</button> : <span>{text}</span>);
-	return <>{link(pages?.terms, T.legalTerms)} · {link(pages?.privacy, T.legalPrivacy)}{open && <LegalModal page={open} brandId={brand.id || null} onClose={() => setOpen(null)} />}</>;
+	useEffect(() => { let live = true; void getLegalList(brand.id || null).then((l) => { if (live) setPages(footerPages(l)); }); return () => { live = false; }; }, [brand.id]);
+	return (
+		<>
+			{pages.map(({ ref, kind }) => (
+				<Fragment key={ref.slug}> <span aria-hidden>·</span> <span className="foot-l"><button type="button" className="legal-l" onClick={() => setOpen(ref)}>{kind ? T.legalNames[kind] : calmTitle(ref.title)}</button></span></Fragment>
+			))}
+			{open && <LegalModal page={open} brandId={brand.id || null} onClose={() => setOpen(null)} />}
+		</>
+	);
 }
 
 /** One legal page over the form: its title, its (cleaned) content, a close button. Escape / the backdrop close it. */

@@ -1420,3 +1420,5 @@ html[lang="ar"] { --font-ar: 'Cairo Variable'; }
 .btn-wa { display: inline-flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); min-height: calc(46 * var(--u)); padding: 0 calc(22 * var(--u)); border-radius: calc(11 * var(--u) * var(--rk)); background: #25d366; color: #fff; font-weight: 700; font-size: calc(14.5 * var(--u)); text-decoration: none; box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) calc(-4 * var(--u)) rgb(37 211 102 / .5); }
 .btn-wa:hover { background: #1fbe5b; } .btn-wa:focus-visible { outline: calc(2 * var(--u)) solid #1fbe5b; outline-offset: calc(2 * var(--u)); }
 @media (max-width: 767px) { .form-off { margin-top: calc(48 * var(--u)); } .form-off h1 { font-size: calc(21 * var(--u)); } .btn-wa { width: 100%; } }
+/* Owner, 30 Dec: the footer lists every legal page; on a phone it wraps between pages, never inside a name. */
+.bf-foot .foot-l { white-space: nowrap; }
