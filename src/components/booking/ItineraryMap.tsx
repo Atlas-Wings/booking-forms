@@ -1,10 +1,11 @@
 // Owner, 23 Dec: the chosen option's itinerary on step 1 (it replaces "Why book with …"): its stops in order, the
 // stored road route (or straight lines), numbered pins, the stop name on hover / tap. Same map tech and look as the
-// pickup map: Google Maps when PUBLIC_GOOGLE_MAPS_KEY is set, else OpenStreetMap with Leaflet (loaded on demand).
+// pickup map: Google first (lib/maps.ts), OpenStreetMap with Leaflet as the fallback (loaded on demand); a Google
+// failure during the visit rebuilds it on OpenStreetMap in a fresh element.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { HAS_GOOGLE, loadGoogle } from '../../lib/maps';
+import { loadGoogle, useMapsMode, watchGoogleErrors } from '../../lib/maps';
 import type { Itinerary, Product } from '../../lib/types';
 import type { Draft } from './model';
 import { currentLook, ON_ACCENT } from '../../lib/appearance';
@@ -17,15 +18,18 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 	const el = useRef<HTMLDivElement>(null);
 	const key = JSON.stringify(it);
+	const mode = useMapsMode();
 
 	useEffect(() => {
+		if (mode === null) return;
 		let gone = false;
 		let cleanup = () => {};
 		const look = currentLook(), accent = look.accent, onAccent = ON_ACCENT[look.accentText];
 		const line: [number, number][] = it.route ?? it.stops.map((s) => [s.lat, s.lng]);
-		if (HAS_GOOGLE) {
+		if (mode) {
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
+				cleanup = watchGoogleErrors(el.current);
 				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
 				new g.maps.Polyline({ map, path: line.map(([lat, lng]) => ({ lat, lng })), strokeColor: accent, strokeOpacity: 0.85, strokeWeight: 4, clickable: false });
 				const info = new g.maps.InfoWindow();
@@ -63,11 +67,11 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 		}
 		return () => { gone = true; cleanup(); };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [key]);
+	}, [key, mode]);
 
 	return (
 		<div className="it-map">
-			<div className="it-map-box" role="region" aria-label={T.itineraryMap(title)}><div ref={el} className="it-map-el" /></div>
+			<div className="it-map-box" role="region" aria-label={T.itineraryMap(title)}><div ref={el} key={String(mode)} className="it-map-el" /></div>
 			{/* The stops for screen readers (the map shows them as numbered pins). */}
 			<ol className="sr-only">{it.stops.map((s, i) => <li key={i}>{s.name}</li>)}</ol>
 		</div>

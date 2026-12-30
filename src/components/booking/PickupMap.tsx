@@ -1,10 +1,11 @@
 // The pickup map: the option's pickup center and its rings, and the client's pin (click to drop, drag to move).
-// Google Maps when PUBLIC_GOOGLE_MAPS_KEY is set (as the transfer form); else OpenStreetMap with Leaflet (the npm
-// package, loaded only when the map shows).
+// Owner, 30 Dec: Google Maps first (the key from the server, lib/maps.ts), OpenStreetMap with Leaflet as the fallback
+// (the npm package, loaded only when the map shows). When Google fails during the visit (no callback, bad key, its
+// error box for quota or billing), the map is rebuilt on OpenStreetMap in a fresh element, with the pin kept.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { HAS_GOOGLE, loadGoogle } from '../../lib/maps';
+import { loadGoogle, useMapsMode, watchGoogleErrors } from '../../lib/maps';
 import type { PickupRule } from '../../lib/types';
 import { currentLook } from '../../lib/appearance';
 
@@ -24,15 +25,18 @@ export function PickupMap({ rule, point, onPick, label }: { rule: PickupRule; po
 	const pointRef = useRef(point);
 	pointRef.current = point;
 	const c = rule.center;
+	const mode = useMapsMode(); // null while the key is asked, then Google (true) or OpenStreetMap (false)
 
 	useEffect(() => {
-		if (!c) return;
+		if (!c || mode === null) return;
 		let gone = false;
 		let cleanup = () => {};
 		const maxKm = Math.max(1, ...rule.rings.map((r) => r.radiusKm));
-		if (HAS_GOOGLE) {
+		if (mode) {
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
+				const stop = watchGoogleErrors(el.current);
+				cleanup = stop;
 				const map = new g.maps.Map(el.current, { center: c, zoom: 11, disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
 				[...rule.rings].reverse().forEach((r, i) => new g.maps.Circle({ map, center: c, radius: r.radiusKm * 1000, strokeColor: brand(), strokeOpacity: 0.5, strokeWeight: 1, fillColor: brand(), fillOpacity: 0.05 + i * 0.03, clickable: false }));
 				new g.maps.Marker({ map, position: c, clickable: false, icon: { path: g.maps.SymbolPath.CIRCLE, scale: 5, fillColor: INK, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
@@ -65,9 +69,9 @@ export function PickupMap({ rule, point, onPick, label }: { rule: PickupRule; po
 		}
 		return () => { gone = true; cleanup(); api.current = null; };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [c?.lat, c?.lng, rule.rings.map((r) => r.radiusKm).join()]);
+	}, [mode, c?.lat, c?.lng, rule.rings.map((r) => r.radiusKm).join()]);
 
 	useEffect(() => { api.current?.setPoint(point); }, [point?.lat, point?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	return <div className="pk-map" role="application" aria-label={label}><div ref={el} className="pk-map-el" /></div>;
+	return <div className="pk-map" role="application" aria-label={label}><div ref={el} key={String(mode)} className="pk-map-el" /></div>;
 }

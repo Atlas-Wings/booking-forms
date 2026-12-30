@@ -112,7 +112,10 @@ export interface PickupRule {
 /** What the client chose: a place (places mode) or a pin + the address typed or found (radius mode). */
 export interface PickupChoice { placeId?: string; lat?: number; lng?: number; address?: string;
 	/** Owner, 23 Dec: "Decide later": the pickup point is added later (Backend's exact field to come). */
-	mode?: 'later' }
+	mode?: 'later';
+	/** Owner, 30 Dec (maps): form only, never sent (the request is built fresh): this pin came from a Google search.
+	 *  On OpenStreetMap it loses its pin (Google results are never shown on another map); the address text stays. */
+	google?: boolean }
 
 /** Batch 12: an "Experience add-on" (server: the product's `extras`, called perks in the back office before).
  *  `required`: always added, the client can't remove it (never for "included", which is part of the trip). */

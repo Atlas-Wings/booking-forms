@@ -7,7 +7,7 @@ import { BOOKING_CONFIG } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
-import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
+import { MIN_SEARCH, newSearch, resolvePlace, SEARCH_PAUSE, searchPlaces, useMapsMode, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { calmTitle, cleanLegalHtml, footerPages, legalKind, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
@@ -563,15 +563,27 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const typed = useRef(false); // true while the client types (search); false after a pick or an outside change
 	// The address can change from outside (the receipt's Edit sheet, a restored draft): show it.
 	useEffect(() => { const a = value?.address ?? ''; if (!typed.current && a !== q) setQ(a); }, [value?.address]); // eslint-disable-line react-hooks/exhaustive-deps
+	// Owner, 30 Dec (maps): Google first, OpenStreetMap as the fallback (lib/maps.ts). The key is asked only when the
+	// address field shows; the search waits for a pause and 3 letters; one session per search (from the focus).
+	const field = !!rule && rule.mode !== 'places' && (kind !== 'pickup' || pickupWhen(draft) === 'now');
+	const mode = useMapsMode(field);
+	const google = mode === true;
+	// On OpenStreetMap (from the start, or Google dropped during the visit): no Google suggestions, and a pin that came
+	// from a Google search loses its place on the map (the address text stays; the client drops the pin again).
 	useEffect(() => {
-		if (!HAS_GOOGLE || !rule?.center || q.trim().length < 2 || !typed.current) { setSugs([]); return; }
+		if (mode !== false) return;
+		setSugs([]);
+		if (value?.google) up({ [kind]: { address: value.address } });
+	}, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+	useEffect(() => {
+		if (!google || !rule?.center || q.trim().length < MIN_SEARCH || !typed.current) { setSugs([]); return; }
 		let live = true;
 		const t = setTimeout(() => {
 			const far = Math.max(...rule.rings.map((r) => r.radiusKm));
 			searchPlaces(q, { lat: rule.center!.lat, lng: rule.center!.lng, radiusKm: far }).then((s) => live && setSugs(s), () => live && setSugs([]));
-		}, 250);
+		}, SEARCH_PAUSE);
 		return () => { live = false; clearTimeout(t); };
-	}, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [q, google]); // eslint-disable-line react-hooks/exhaustive-deps
 	if (!rule) return null;
 	const set = (p: Draft['pickup']) => { up({ [kind]: p }); touch(kind); };
 	const z = pickupZone(rule, value);
@@ -593,7 +605,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 							<span className={`radio${now ? ' on' : ''}`} /><b>{T.pickupNowT}</b>
 						</label>
 						{now && <div className="pm-b">
-							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
+							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : google ? tx.s : tx.sNo}</p>
 							{rule.mode === 'places' ? (
 								<div className="pk-places" role="radiogroup" aria-label={tx.a}>
 									{rule.places.map((p) => {
@@ -615,7 +627,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 										<div className="in">
 											<Ic n="Location" size={16} />
 											<input id={id} value={q} maxLength={200} disabled={dis} placeholder={T.pickupAddressPh} autoComplete="off" aria-describedby={errors[kind] ? `${id}-err` : undefined}
-												onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
+												onFocus={() => newSearch()} onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
 										</div>
 										{sugs.length > 0 && (
 											<ul className="pk-sugs" role="listbox" aria-label={T.pickupAddress}>
@@ -627,14 +639,14 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 														if (!r) return;
 														const address = `${r.label}${r.sub ? `, ${r.sub}` : ''}`.slice(0, 200);
 														setQ(address);
-														set({ lat: r.lat, lng: r.lng, address });
+														set({ lat: r.lat, lng: r.lng, address, google: true });
 													}}><b>{s.name}</b><small>{s.sub}</small></button></li>
 												))}
 											</ul>
 										)}
 									</div>
 									<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
-										onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng })} />
+										onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 									<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 										{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
 										{z && <><Ic n="TickCircle" v="Bold" size={14.5} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
@@ -661,7 +673,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 			{kind === 'pickup' && errors[kind] && !when && <span className="ferr" id={`${id}-when-err`} role="alert"><Ic n="Danger" size={11.5} />{errors[kind]}</span>}
 			{kind === 'pickup' ? null : (
 				<>
-			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
+			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : google ? tx.s : tx.sNo}</p>
 			{rule.mode === 'places' ? (
 				<div className="pk-places" role="radiogroup" aria-label={tx.a}>
 					{rule.places.map((p) => {
@@ -683,7 +695,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 						<div className="in">
 							<Ic n="Location" size={16} />
 							<input id={id} value={q} maxLength={200} disabled={dis} placeholder={T.pickupAddressPh} autoComplete="off" aria-describedby={errors[kind] ? `${id}-err` : undefined}
-								onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
+								onFocus={() => newSearch()} onChange={(e) => { typed.current = true; setQ(e.target.value); up({ [kind]: { ...(value ?? {}), address: e.target.value } }); }} onBlur={() => { typed.current = false; }} />
 						</div>
 						{sugs.length > 0 && (
 							<ul className="pk-sugs" role="listbox" aria-label={T.pickupAddress}>
@@ -695,14 +707,14 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 										if (!r) return;
 										const address = `${r.label}${r.sub ? `, ${r.sub}` : ''}`.slice(0, 200);
 										setQ(address);
-										set({ lat: r.lat, lng: r.lng, address });
+										set({ lat: r.lat, lng: r.lng, address, google: true });
 									}}><b>{s.name}</b><small>{s.sub}</small></button></li>
 								))}
 							</ul>
 						)}
 					</div>
 					<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
-						onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng })} />
+						onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 					<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 						{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
 						{z && <><Ic n="TickCircle" v="Bold" size={14.5} />{T.pickupIn(String(z.ringKm))} · <b className="num">{price(z.price)}</b></>}
