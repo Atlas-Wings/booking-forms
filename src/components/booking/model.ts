@@ -36,8 +36,11 @@ export interface Draft {
 	pickup: PickupChoice | null;
 	/** Batch 13: the drop-off point, for an option with drop-off zones by radius (null = not chosen yet). */
 	dropoff: PickupChoice | null;
-	/** byVehicle options: the vehicle the client picked ('' = the cheapest for the group). */
+	/** byVehicle options: the vehicle the client picked, or the one the form preselected ('' = none yet). */
 	vehicleId: string;
+	/** Owner, 30 Dec (the client picks): the chosen car stopped fitting the group and was cleared; the form never
+	 *  preselects again (also after a reload or a step back) until the client picks a car. */
+	vehicleCleared?: boolean;
 	/** Owner, 22 Dec: the group size, asked before the option ("How many people?"); the option's rows add up to it. */
 	people: number;
 }
@@ -205,6 +208,7 @@ export function fitDraft(d: Draft, s: FormSettings, product: Product): Draft {
 		tickets: !option ? {} : ticketTotal(kept) ? kept : ticketsFor(product, option.id, Math.max(1, Math.floor(Number(d.people) || 0) || 2)),
 		people: Math.min(500, Math.max(1, Math.floor(Number(d.people) || 0) || ticketTotal(kept) || 2)),
 		vehicleId: sameOption && option?.vehicles?.vehicles.some((v) => v.id === d.vehicleId) ? d.vehicleId : '',
+		vehicleCleared: !!(sameOption && d.vehicleCleared),
 		addOns: (Array.isArray(d.addOns) ? d.addOns : []).filter((id) => product.addOns.some((a) => a.id === id && a.pricing !== 'included')),
 		// A saved pickup is kept only for the same option (another option has other zones).
 		pickup: option && d.optionId === option.id && option.pickup && d.pickup ? d.pickup : null,
@@ -465,7 +469,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (left !== null && n > left) e.tickets = T.errSeats;
 		else if (!vr.vehicles.some((v) => fits(vr, v, n))) e.tickets = T.errNoVehicle;
 		// Owner, 24 Dec: the picked car is too small (or too big) for the group now: pick another (step 2).
-		else if (!chosenVehicle(d, product, day)) e.vehicle = T.errVehiclePick(n);
+		// Owner, 30 Dec (the client picks): no car chosen (cleared, or none yet): "Choose a car".
+		else if (!chosenVehicle(d, product, day)) e.vehicle = T.errVehicle;
 	} else if (ticketTotal(d.tickets) < 1) e.tickets = T.errTickets;
 	else if (seats < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);
 	else if (seats > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
@@ -668,8 +673,9 @@ export function chosenVehicle(d: Draft, product: Product, day: DayAvailability |
 	if (!rule) return null;
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
-	// Owner, 30 Dec: a car that doesn't fit the group is hidden; a picked one that no longer fits is cleared
-	// (BookingApp) and the preselect rule applies again: the first car that fits, in the back office's order.
-	if (picked && vehicleRow(picked, n, d.optionId, day)) return picked;
+	// Owner, 30 Dec (the client picks): the chosen car while it fits; one that stopped fitting = no car (never another
+	// one by itself). Nothing chosen yet and never cleared: the first car that fits (the first preselect, as before).
+	if (picked) return vehicleRow(picked, n, d.optionId, day) ? picked : null;
+	if (d.vehicleCleared) return null;
 	return rule.vehicles.find((v) => vehicleRow(v, n, d.optionId, day)) ?? null;
 }

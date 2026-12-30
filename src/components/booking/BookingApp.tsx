@@ -309,12 +309,19 @@ export default function BookingApp() {
 		return date && typeof st === 'object' ? st.days[date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
 	}, [months]);
 	const day: DayAvailability | null = draft.date && typeof dayState === 'object' ? dayState.days[draft.date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
-	// Owner, 30 Dec: a picked car that no longer fits the group is cleared (it is hidden now); the first car that fits
-	// is then shown as chosen (chosenVehicle), so the price always matches the car shown. One that fits again comes back.
+	// Owner, 30 Dec (the client picks): the form's first preselect becomes a real choice (so it counts as chosen); a
+	// chosen car (picked or preselected) that stops fitting is cleared and remembered, so no other car is picked by
+	// itself, also after a reload, until the client picks one. A car that fits again shows again, not chosen.
 	useEffect(() => {
 		const rule = product ? vehicleRule(draft, product) : null;
-		const picked = rule?.vehicles.find((v) => v.id === draft.vehicleId);
-		if (picked && !vehicleRow(picked, seatCount(draft), draft.optionId, day)) setDraft((d) => (d.vehicleId === picked.id ? { ...d, vehicleId: '' } : d));
+		if (!rule) return;
+		const n = seatCount(draft);
+		const picked = rule.vehicles.find((v) => v.id === draft.vehicleId);
+		if (picked && !vehicleRow(picked, n, draft.optionId, day)) setDraft((d) => (d.vehicleId === picked.id ? { ...d, vehicleId: '', vehicleCleared: true } : d));
+		else if (!picked && !draft.vehicleCleared && n > 0) {
+			const first = rule.vehicles.find((v) => vehicleRow(v, n, draft.optionId, day));
+			if (first) setDraft((d) => (!d.vehicleId && !d.vehicleCleared && d.optionId === draft.optionId ? { ...d, vehicleId: first.id } : d));
+		}
 	}, [product, draft, day]);
 	// A saved draft's date is checked too: load its month even if the picker shows another one.
 	useEffect(() => { if (load === 'ok' && monthOfDate && !months[monthOfDate]) loadMonth(monthOfDate); }, [load, monthOfDate, months, loadMonth]);
@@ -657,7 +664,7 @@ export default function BookingApp() {
 		// ?mock_opt=<n> (the option, from 0), ?mock_seats=<n> (a vehicle option's seats), ?mock_date=YYYY-MM-DD: for checks and screenshots.
 		const opt = mockValue('mock_opt') ? product.options[Number(mockValue('mock_opt'))] : undefined;
 		const seats = Number(mockValue('mock_seats'));
-		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: ticketsFor(product, opt.id, d.people || 2), people: d.people || 2 }));
+		if (opt) setDraft((d) => ({ ...d, optionId: opt.id, vehicleId: '', vehicleCleared: false, time: opt.startTimes.includes(d.time) ? d.time : opt.startTimes[0] ?? '', tickets: ticketsFor(product, opt.id, d.people || 2), people: d.people || 2 }));
 		if (seats > 0) setDraft((d) => ({ ...d, people: seats, tickets: ticketsFor(product, d.optionId, seats) }));
 		if (/^\d{4}-\d{2}-\d{2}$/.test(mockValue('mock_date'))) setDraft((d) => ({ ...d, date: mockValue('mock_date') }));
 		if (!m.length) return;

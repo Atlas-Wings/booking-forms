@@ -333,7 +333,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							const rows = (id: string) => (product.options.find((x) => x.id === id)?.vehicles ? TRAVELER : typesOf(product, id).map((p) => p.code).join());
 							const kind = !option || rows(o.id) !== rows(option.id);
 							// The group size stays; the new option's rows add up to it.
-							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', tickets: ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets) });
+							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', vehicleCleared: false, tickets: ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets) });
 							touch('option');
 							if (time !== undefined) touch('time');
 						};
@@ -809,7 +809,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 						return (
 							<label key={v.id} className={`vcard${on ? ' on' : ''}`}>
 								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
-									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('vehicle'); }} />
+									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id, vehicleCleared: false }); touch('vehicle'); }} />
 								<span className={`radio${on ? ' on' : ''}`} />
 								{/* Owner, 24 Dec: the class's image as uploaded (its green panel is baked in); a class without one shows a
 								    muted car mark while others have images; no images at all = no box. */}
