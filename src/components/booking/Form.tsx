@@ -339,7 +339,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 									{times && (
 										<div className="oc-times" data-field={on ? 'time' : undefined}>
 											{open ? (
-												// Open hours (sync with the back office, 22 Dec): no time to pick; the windows.
+												// Time slot (was "Open hours"; owner, 30 Dec): no time to pick; the windows.
 												<>
 													<small className="oc-th">{T.openHoursT}</small>
 													<ul className="oc-w" aria-label={`${T.openHoursT}: ${o.name}`}>

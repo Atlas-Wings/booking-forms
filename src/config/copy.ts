@@ -237,9 +237,9 @@ export const EN = {
 	// The option's guide for sale (per booking).
 	guideT: (type: string | null) => ({ driver: 'Driver-guide', local: 'Local guide', certified: 'Certified guide', cookingInstructor: 'Cooking instructor' } as Record<string, string>)[type ?? ''] ?? 'Private guide',
 	guideLangs: (codes: string[]) => codes.map((c) => ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] ?? c).join(', '),
-	openHoursT: 'Open hours',
+	openHoursT: 'Time slot',
 	openHoursS: 'Come any time',
-	openHoursLine: (w: string) => `Open ${w}`,
+	openHoursLine: (w: string) => `Time slot: ${w}`,
 	windowLine: (from: string, to: string) => `${from}–${to}`,
 	seatsLeft: (n: number) => (n === 0 ? 'No seats left on this date' : `Only ${n} seat${n === 1 ? '' : 's'} left on this date`),
 	ticketsAfterOption: 'Choose an option first: the tickets depend on it.',
