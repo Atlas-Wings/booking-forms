@@ -157,6 +157,12 @@ export const EN = {
 	errLoadP: 'Check your connection and try again. If it keeps failing, message us on WhatsApp.',
 	errLoadPNoWa: 'Check your connection and try again in a few minutes.',
 	tryAgain: 'Try again',
+	// Owner, 30 Dec (design/form-off): the form is turned off.
+	offT: "We're not taking requests at the moment",
+	offP: 'You can still contact us directly on WhatsApp.',
+	offPNoWa: 'Please come back a little later.',
+	offWaBtn: 'Contact us on WhatsApp',
+	offWaMsg: (name: string | null) => (name ? `Hello, I'd like to book "${name}".` : "Hello, I'd like to make a booking."),
 	inactiveT: 'This booking page is not available',
 	inactiveP: 'The link may be old. Please book from our website, or message us on WhatsApp.',
 	inactivePNoWa: 'The link may be old. Please book from our website.',

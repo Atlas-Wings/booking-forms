@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, sendRequest, updateLead } from '../../lib/api';
+import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, onFormOff, sendRequest, updateLead } from '../../lib/api';
 import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
 import type { HoldBody, LeadBody, PromoCheck, PromoError } from '../../lib/types';
@@ -15,7 +15,7 @@ import { minor, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
 import { nowInMorocco } from '../../lib/dates';
 import { mockScenario, mockUi, mockValue } from '../../lib/mock-data';
-import type { Brand, DayAvailability, FormConfig, FormSettings, PayChoice, Product } from '../../lib/types';
+import type { Brand, DayAvailability, FormConfig, FormOff, FormSettings, PayChoice, Product } from '../../lib/types';
 import { ItineraryCard } from './ItineraryMap';
 import { Card, DateTile, EditSheet, FooterLegal, FormColumn, moneyFmt, PhoneBar, PhoneHero, ProductHeader, Stepper, Summary, WhenLines, type EditKind, type PayInfo, type PromoUi, type SendNotice } from './Form';
 import { Ic } from './Icon';
@@ -36,7 +36,7 @@ import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
 import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
-type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
+type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct' | 'off';
 
 /** Our own text for a server field error that comes without a message. */
 const FIELD_MSG: Record<FieldKey, string> = {
@@ -110,6 +110,12 @@ export default function BookingApp() {
 	const [load, setLoad] = useState<Load>('loading');
 	const [cfg, setCfg] = useState<FormConfig | null>(null);
 	const [stateBrand, setStateBrand] = useState<Brand | null>(null);
+	// Owner, 30 Dec (design/form-off): the form is turned off (on load, or the next call the client starts is refused).
+	const [off, setOff] = useState<FormOff | null>(null);
+	useEffect(() => {
+		onFormOff((o) => { applyLook({ ...o.look, ...devLook() }, arrival.current.brand ?? null); setOff(o); setLoad('off'); });
+		return () => onFormOff(null);
+	}, []);
 	const [draft, setDraft] = useState<Draft>(FIRST_DRAFT);
 	// Owner, 26 Dec: the provider under the brand ("by …"): the workspace's company name.
 	const providerInfo = useProvider();
@@ -203,6 +209,7 @@ export default function BookingApp() {
 		// No aw_brand in the link (or saved): PUBLIC_BRAND_ID, else the back office's default brand.
 		const r = await getForm(arrival.current.product, arrival.current.brand ?? (import.meta.env.PUBLIC_BRAND_ID || null), arrival.current.productName);
 		if (r.status === 'noProduct') { setStateBrand(r.brand); setLoad('noProduct'); return; }
+		if (r.status === 'off') { applyLook({ ...r.off.look, ...devLook() }, arrival.current.brand ?? null); setOff(r.off); setLoad('off'); return; }
 		if (r.status !== 'ok') { setLoad(r.status); return; }
 		const c = r.config;
 		// Batch 16c: the brand's look (accent, size, font) on the page, and kept for the next visit (no flash).
@@ -678,10 +685,10 @@ export default function BookingApp() {
 	const loading = load === 'loading' || holdLoad;
 	// A wait on the way back from Stripe ("?paid=") shows the full-page state, never the form.
 	const other = back.current?.kind === 'other' ? back.current : null;
-	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || !!done || !!other || (load === 'ok' && back.current?.kind === 'paid');
-	const topBrand = load === 'inactive' ? DEFAULT_BRAND : brand;
-	// "Help on WhatsApp": the Form settings help number. None (or no settings yet): hidden.
-	const helpWa = waLink(settings?.helpWhatsapp ?? null);
+	const full = load === 'error' || load === 'inactive' || load === 'noProduct' || load === 'off' || !!done || !!other || (load === 'ok' && back.current?.kind === 'paid');
+	const topBrand = load === 'inactive' ? DEFAULT_BRAND : load === 'off' ? off?.brand ?? brand : brand;
+	// "Help on WhatsApp": the Form settings help number (the form-off body's when off). None: hidden.
+	const helpWa = waLink((load === 'off' ? off?.helpWhatsapp : settings?.helpWhatsapp) ?? null);
 
 	const p = product ?? LOADING_PRODUCT;
 	const s = settings ?? LOADING_SETTINGS;
@@ -709,6 +716,18 @@ export default function BookingApp() {
 				<button type="button" className="btn-main" onClick={fetchForm}>{T.tryAgain}</button>
 			</StateCard>
 		);
+	} else if (load === 'off') {
+		// Owner, 30 Dec (design/form-off): a title, a line and the green WhatsApp button (a ready first message, with the
+		// product's name when the link has a known one). No steps, receipt or retry.
+		const name = product?.name ?? arrival.current.productName ?? null;
+		const wa = waLink(off?.helpWhatsapp ?? null, T.offWaMsg(name));
+		body = (
+			<main className="form-off">
+				<h1>{T.offT}</h1>
+				<p>{wa ? T.offP : T.offPNoWa}</p>
+				{wa && <a className="btn-wa" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={17} />{T.offWaBtn}</a>}
+			</main>
+		);
 	} else if (load === 'inactive') {
 		body = <StateCard title={T.inactiveT} text={helpWa ? T.inactiveP : T.inactivePNoWa}><WaButton href={helpWa} /></StateCard>;
 	} else if (load === 'noProduct') {
@@ -733,7 +752,7 @@ export default function BookingApp() {
 						: <BrandLockup brand={topBrand} provider={providerInfo} />}
 					{!full && <div className="stp-wrap desk-only"><Stepper step={stepNo} progress={loading ? 0 : progress} onGo={goStep} skip2={skip2} /></div>}
 					<span className="top-r">
-						{!loading && s && <LangButton value={lang} options={langOptions} onChange={(c) => { if (!isUiLang(c)) return; changeLang(c); if (s.languages.includes(c)) setDraft((d) => ({ ...d, language: c })); }} />}
+						{!loading && s && <LangButton value={lang} options={load === 'off' ? (off?.languages ?? []).filter(isUiLang) : langOptions} onChange={(c) => { if (!isUiLang(c)) return; changeLang(c); if (s.languages.includes(c)) setDraft((d) => ({ ...d, language: c })); }} />}
 						{helpWa ? (
 							<a className="help" href={helpWa} target="_blank" rel="noopener noreferrer" aria-label={T.helpWa}>
 								<Ic n="Whatsapp" size={14.5} /><span className="desk-only">{T.help}</span>

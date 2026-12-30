@@ -293,6 +293,7 @@ export type SendError =
 	| { kind: 'validation'; fields: Partial<Record<string, string>> } // 400 validation_error, per field
 	| { kind: 'rateLimited'; retryAfterSeconds: number | null } // 429
 	| { kind: 'inactive' } // the brand was turned off since the page loaded
+	| { kind: 'off' } // 410 form_off: the form was turned off (the page shows "not taking requests")
 	| { kind: 'noProduct'; brand: Brand | null } // the product was turned off since the page loaded
 	| { kind: 'paymentUnavailable' } // 502: Stripe could not open the payment (the booking was cancelled)
 	| { kind: 'reasons'; text: string } // 400 with reasons the form has no field for: shown in plain words
@@ -302,8 +303,12 @@ export type SendError =
 	| { kind: 'holdMismatch' } // batch 16: 409 hold_mismatch: the hold is of other choices (a new hold, then Pay again)
 	| { kind: 'failed' }; // network, timeout, 5xx, anything else
 
+/** Owner, 30 Dec (design/form-off): the form is turned off. The 410 form_off body carries only what this page needs. */
+export interface FormOff { brand: Brand | null; look: Look; languages: string[]; helpWhatsapp: string | null }
+
 export type LoadResult =
 	| { status: 'ok'; config: FormConfig }
+	| { status: 'off'; off: FormOff } // 410 form_off
 	| { status: 'inactive' } // unknown or inactive brand
 	| { status: 'noProduct'; brand: Brand } // missing, unknown or inactive product
 	| { status: 'error' };
@@ -313,7 +318,7 @@ export interface HoldBody { productId: string; optionId: string; date: string; t
 /** 201 of POST /api/public/holds. `serverNow` gives the clock offset (the countdown never trusts the device clock). */
 export interface Hold { token: string; expiresAt: string; serverNow: string; holdMinutes: number; seatsLeft: number | null }
 /** Why a hold was not made: 409 not_enough (seatsLeft) / full, 429 too_many_holds, or no answer. */
-export type HoldError = { kind: 'notEnough'; seatsLeft: number } | { kind: 'full' } | { kind: 'tooMany' } | { kind: 'failed' };
+export type HoldError = { kind: 'notEnough'; seatsLeft: number } | { kind: 'full' } | { kind: 'tooMany' } | { kind: 'failed' } | { kind: 'off' };
 
 /** Batch 17 (design/batch-17/promo-codes-contract.md): a promo code the server accepted for this trip. */
 export interface Promo { code: string; type: 'percent' | 'fixed'; value: number;

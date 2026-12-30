@@ -93,6 +93,13 @@ const ref = (c: { id?: string; name?: string } | null | undefined) => (c && str(
 const lines = (v: unknown) => (Array.isArray(v) ? v.map((x) => str(x)).filter(Boolean).slice(0, 12) : []);
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** Owner, 30 Dec: the 410 form_off body: brand, appearance, languages, the help WhatsApp number (digits). */
+export function mapFormOff(b: Record<string, unknown> | null, apiBase = ''): import('./types').FormOff {
+	const langs = Array.isArray(b?.languages) ? (b!.languages as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+	const wa = String(b?.helpWhatsapp ?? '').replace(/\D/g, '');
+	return { brand: mapBrand(b?.brand as ServerBrand | undefined, apiBase), look: parseLook(b?.appearance), languages: langs, helpWhatsapp: wa || null };
+}
+
 export function mapBrand(b: ServerBrand | undefined | null, apiBase = ''): Brand | null {
 	if (!b || !str(b.id)) return null;
 	const name = str(b.name, DEFAULT_BRAND.name);

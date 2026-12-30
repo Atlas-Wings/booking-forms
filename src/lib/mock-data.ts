@@ -23,8 +23,9 @@
 //   Stripe's page); the status turns CONFIRMED on the 3rd ask.
 import { DEFAULT_BRAND, DEFAULT_SETTINGS } from '../config/booking';
 import { mapVehicles } from './api-shapes';
+import { DEFAULT_LOOK } from './appearance';
 import { bookingWindow, fromKey, toKey } from './dates';
-import type { Brand, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody, Itinerary } from './types';
+import type { Brand, FormOff, BookingRequest, BookingResult, DayAvailability, FormSettings, Hold, HoldBody, HoldError, LoadResult, MonthAvailability, PaymentRule, PaymentState, PeopleType, PickupRule, Product, ProductOption, Promo, PromoCheck, PromoError, SendError, LeadBody, Itinerary } from './types';
 
 const BRANDS: Brand[] = [
 	DEFAULT_BRAND,
@@ -157,6 +158,15 @@ function SHUTTLE() {
 
 const isDev = import.meta.env.DEV;
 const sp = () => (typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search));
+/** Owner, 30 Dec (form off): ?mock_off=1 = turned off from the start; ?mock_off=later = loads, then the next call the
+ *  client starts is refused. ?mock_wa=0: no help number saved. */
+let offLoaded = false;
+export function mockFormOff(onLoad: boolean): FormOff | null {
+	const m = isDev ? sp().get('mock_off') : null;
+	if (m !== '1' && m !== 'later') return null;
+	if (m === 'later' && (onLoad || !offLoaded)) { if (onLoad) offLoaded = true; return null; }
+	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
+}
 /** Dev-only switches. Always empty in a production build. */
 export const mockScenario = (): string => (isDev ? sp().get('mock') ?? '' : '');
 export const mockValue = (k: string): string => (isDev ? sp().get(k) ?? '' : '');
