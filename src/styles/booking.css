@@ -1533,3 +1533,6 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 	.gd-in { padding: 0 calc(7 * var(--u)) calc(12 * var(--u)) calc(53 * var(--u)); }
 	.gd-all { margin-inline-start: calc(41 * var(--u)); }
 }
+
+/* Owner, 30 Dec (option notice): the reason in the price part ("Too soon: book at least 72 hours ahead", "Not available on this date") wraps inside it. */
+.oc-pr .oc-x { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }

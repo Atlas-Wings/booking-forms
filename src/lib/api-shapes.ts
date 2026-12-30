@@ -55,6 +55,7 @@ export interface ServerForm {
 		currency?: string;
 		priceFrom?: number | null;
 		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[]; nextDayTimes?: string[] | null;
+			minNoticeHours?: number | null;
 			scheduleMode?: string | null; windows?: { from?: string; to?: string }[] | null;
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
@@ -165,6 +166,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) !== str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
 		// Owner, 30 Dec: "No time": a date only (no start times, no windows).
 		noTime: o.scheduleMode === 'none',
+		// Owner, 30 Dec (option notice): the effective notice in hours; missing = the general one (noticeOf).
+		...(typeof o.minNoticeHours === 'number' && Number.isFinite(o.minNoticeHours) && o.minNoticeHours >= 0 ? { minNoticeHours: Math.min(24 * 30, o.minNoticeHours) } : {}),
 		types: optionTypes(o.people),
 		// Owner, 25 Dec (Local guide): the option's guide, included (no price) or for sale (its price per booking).
 		// A guide for sale with no price is left out. Languages keep their code ("other" = the free text as its label).

@@ -26,6 +26,9 @@ export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; pric
 export interface Itinerary { stops: { name: string; lat: number; lng: number }[]; route: [number, number][] | null }
 
 export interface ProductOption {
+	/** Owner, 30 Dec (option notice): the option's EFFECTIVE minimum notice in hours (its own, else the general one).
+	 *  Missing (an older server) = settings.minNoticeHours. Use noticeOf(option, settings). */
+	minNoticeHours?: number;
 	/** Owner, 25 Dec: the ribbon strip on the option's card (server option.ribbon, plain text, at most 24); null = none. */
 	ribbon?: string | null;
 	/** Owner, 30 Dec: the ribbon's own colour "#rrggbb" (null = today's green) and font (one of the 16; null = the form's). */

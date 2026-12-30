@@ -24,7 +24,7 @@ export const ES: Copy = {
 
 	date: 'Fecha',
 	dateNote: (h, m) => `Reserva con al menos ${h} horas de antelación y hasta ${m === 12 ? '1 año' : `${m} mes${es(m)}`} antes.`,
-	tooSoon: (h) => `Demasiado pronto: reserva con al menos ${h} horas de antelación`,
+	tooSoon: (h) => `Demasiado pronto: reserva con al menos ${h} ${h === 1 ? 'hora' : 'horas'} de antelación`,
 	tooFar: (m) => `Demasiado lejos: reserva hasta ${m} mes${es(m)} antes`,
 	prevMonth: 'Mes anterior',
 	nextMonth: 'Mes siguiente',
@@ -88,7 +88,8 @@ export const ES: Copy = {
 
 	errDate: 'Elige una fecha.',
 	errTime: 'Elige una hora.',
-	errTimeSoon: (h) => `Demasiado pronto: reserva con al menos ${h} horas de antelación.`,
+	errTimeSoon: (h) => `Demasiado pronto: reserva con al menos ${h} ${h === 1 ? 'hora' : 'horas'} de antelación.`,
+	errOptionSoon: (h) => `Esta opción se reserva con al menos ${h} ${h === 1 ? 'hora' : 'horas'} de antelación. Elige una fecha posterior u otra opción.`,
 	errTickets: 'Añade al menos 1 entrada.',
 	errTicketsMax: 'Demasiadas personas para una sola reserva.',
 	errTicketsBad: 'Revisa el número de entradas.',

@@ -208,6 +208,10 @@ export const mockValue = (k: string): string => (isDev ? sp().get(k) ?? '' : '')
 export const mockUi = (): string[] => (isDev ? (sp().get('mock_ui') ?? '').split(',').filter(Boolean) : []);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Owner, 30 Dec (option notice): ?mock_notice=opt_group:2,opt_private:72 = those options' own notice in hours (the
+ *  server sends the effective value; the others use the general 24). */
+const mockNotices = (): Record<string, number> => Object.fromEntries((isDev ? sp().get('mock_notice') ?? '' : '').split(',').map((x) => x.split(':')).filter(([k, v]) => k && /^\d+$/.test(v ?? '')).map(([k, v]) => [k, +v]));
+const withNotices = (p: Product): Product => { const n = mockNotices(); return Object.keys(n).length ? { ...p, options: p.options.map((o) => (o.id in n ? { ...o, minNoticeHours: n[o.id] } : o)) } : p; };
 
 export async function mockGetForm(productId: string | null, brandId: string | null, productName: string | null = null): Promise<LoadResult> {
 	const s = mockScenario();
@@ -217,8 +221,9 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!brandId) return { status: 'inactive' }; // 400 brand_required
 	const brand = BRANDS.find((b) => b.id === brandId);
 	if (!brand || !brand.active) return { status: 'inactive' }; // 404 brand_not_found / 410 brand_inactive
-	const product = (productId ? PRODUCTS[productId.toLowerCase()] : undefined);
-	if (!product) return { status: 'noProduct', brand }; // 404 product_not_found / 410 product_inactive
+	const found = (productId ? PRODUCTS[productId.toLowerCase()] : undefined);
+	if (!found) return { status: 'noProduct', brand };
+	const product = withNotices(found); // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
 	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
@@ -231,8 +236,11 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 export async function mockGetAvailability(productId: string, month: string): Promise<MonthAvailability> {
 	await wait(350);
 	if (mockScenario() === 'dayserr') throw new Error('mock');
-	const product = PRODUCTS[productId];
-	const { minDay, max } = bookingWindow(DEFAULT_SETTINGS.minNoticeHours, DEFAULT_SETTINGS.bookAheadMonths);
+	const product = PRODUCTS[productId] ? withNotices(PRODUCTS[productId]) : undefined;
+	// Like the server: a day opens by the smallest notice of the options; an option is closed on days too soon for its own.
+	const noticeOfMock = (o: { minNoticeHours?: number }) => o.minNoticeHours ?? DEFAULT_SETTINGS.minNoticeHours;
+	const { minDay, max } = bookingWindow(product ? Math.min(...product.options.map(noticeOfMock)) : DEFAULT_SETTINGS.minNoticeHours, DEFAULT_SETTINGS.bookAheadMonths);
+	const optMin = Object.fromEntries((product?.options ?? []).map((o) => [o.id, bookingWindow(noticeOfMock(o), DEFAULT_SETTINGS.bookAheadMonths).minDay]));
 	const first = fromKey(`${month}-01`);
 	const days: Record<string, DayAvailability> = {};
 	for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
@@ -253,7 +261,7 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		const shut = d.getDate() === 23 && product.options.length > 1 ? product.options[0].id : null;
 		if (shut) delete prices[shut];
 		// Sync with the back office (22 Dec): seats left per option; the first option has only 3 left on Sundays.
-		const options = Object.fromEntries(product.options.map((o, i) => [o.id, o.id === shut ? { status: 'closed' as const, seatsLeft: 0 } : { status: 'open' as const, seatsLeft: i === 0 && d.getDay() === 0 ? 3 : null }]));
+		const options = Object.fromEntries(product.options.map((o, i) => [o.id, o.id === shut || d < optMin[o.id] ? { status: 'closed' as const, seatsLeft: 0 } : { status: 'open' as const, seatsLeft: i === 0 && d.getDay() === 0 ? 3 : null }]));
 		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? p.traveler ?? Infinity));
 		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices, options };
 	}

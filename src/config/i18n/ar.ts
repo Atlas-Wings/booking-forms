@@ -98,6 +98,7 @@ export const AR: Copy = {
 	errDate: 'اختر تاريخًا.',
 	errTime: 'اختر وقتًا.',
 	errTimeSoon: (h) => `مبكر جدًا: احجز قبل ${hoursW(h)} على الأقل.`,
+	errOptionSoon: (h) => `يجب حجز هذا الخيار قبل ${hoursW(h)} على الأقل. اختر تاريخًا لاحقًا أو خيارًا آخر.`,
 	errTickets: 'أضف تذكرة واحدة على الأقل.',
 	errTicketsMax: 'عدد الأشخاص كبير جدًا لحجز واحد.',
 	errTicketsBad: 'تحقق من عدد التذاكر.',

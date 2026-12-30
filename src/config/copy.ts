@@ -24,7 +24,7 @@ export const EN = {
 
 	date: 'Date',
 	dateNote: (h: number, m: number) => `Book at least ${h} hours ahead, and up to ${m === 12 ? '1 year' : `${m} month${m === 1 ? '' : 's'}`} ahead.`,
-	tooSoon: (h: number) => `Too soon: book at least ${h} hours ahead`,
+	tooSoon: (h: number) => `Too soon: book at least ${h === 1 ? '1 hour' : `${h} hours`} ahead`,
 	tooFar: (m: number) => `Too far: book up to ${m} month${m === 1 ? '' : 's'} ahead`,
 	prevMonth: 'Previous month',
 	nextMonth: 'Next month',
@@ -88,7 +88,9 @@ export const EN = {
 
 	errDate: 'Choose a date.',
 	errTime: 'Choose a time.',
-	errTimeSoon: (h: number) => `Too soon: book at least ${h} hours ahead.`,
+	errTimeSoon: (h: number) => `Too soon: book at least ${h === 1 ? '1 hour' : `${h} hours`} ahead.`,
+	// Owner, 30 Dec (option notice): the chosen day is too soon for this option's own notice.
+	errOptionSoon: (h: number) => `This option must be booked at least ${h === 1 ? '1 hour' : `${h} hours`} ahead. Choose a later date or another option.`,
 	errTickets: 'Add at least 1 ticket.',
 	errTicketsMax: 'Too many people for one booking.',
 	errTicketsBad: 'Check the number of tickets.',

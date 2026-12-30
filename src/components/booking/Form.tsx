@@ -16,7 +16,7 @@ import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -495,7 +495,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						// Owner, 22 Dec: an option closed that day, or that can't take the group (its people per booking,
 						// seats left, last price range, largest vehicle), is greyed with the reason.
 						const fit = st === 'open' ? optionFit(product, settings, o.id, draft.people, day) : null;
-						const shut = st !== 'open' || !!fit;
+						// Owner, 30 Dec (option notice): the chosen day is too soon for this option's own notice: greyed with its hours.
+						// (before "closed": the server closes an option on days too soon for it, and the hours are the real reason)
+						const soon = !fit && tooSoonFor(o, draft.date, settings) ? T.tooSoon(noticeOf(o, settings)) : null;
+						const shut = st !== 'open' || !!fit || !!soon;
 						// Its price for the group (a "from" price for age types: the ages come after).
 						const gp = shut ? null : groupPrice(product, o.id, draft.people, day);
 						const unit = leadLabel(product, o.id);
@@ -568,7 +571,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											) : (
 												<>
 													<small className="oc-th">{T.chooseStart}</small>
-													<TimeChips value={on ? draft.time : ''} times={o.startTimes} nextDay={o.nextDayTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
+													<TimeChips value={on ? draft.time : ''} times={o.startTimes} nextDay={o.nextDayTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut} notice={noticeOf(o, settings)}
 														label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
 												</>
 											)}
@@ -581,7 +584,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										</ul>
 									)}
 									<div className="oc-pr">
-										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
+										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? soon ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
 											: gp && <span className="oc-big" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>
 												{gp.from && <small className="oc-from">{T.from}</small>}
 												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}

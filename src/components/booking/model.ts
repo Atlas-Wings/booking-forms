@@ -95,6 +95,20 @@ function requestGuide(d: Draft, product: Product): { id?: string; languages?: st
 	const languages = guideLangsOf(d, product).map((l) => l.code);
 	return optionOf(d, product)?.guidesApi && g.id ? { id: g.id, languages } : { languages };
 }
+/** Owner, 30 Dec (option notice): an option's minimum notice in hours (its own if the server sends it, else the
+ *  general one). */
+export const noticeOf = (o: Pick<ProductOption, 'minNoticeHours'> | null | undefined, s: Pick<FormSettings, 'minNoticeHours'>): number =>
+	(o && typeof o.minNoticeHours === 'number' ? o.minNoticeHours : s.minNoticeHours);
+/** The notice that opens the days: the chosen option's; before a choice, the SMALLEST of all options (a day is open
+ *  when one option is; each option's own day status still comes from the server). */
+export const windowNotice = (d: Pick<Draft, 'optionId'>, product: Product, s: FormSettings): number => {
+	const o = product.options.find((x) => x.id === d.optionId);
+	if (o) return noticeOf(o, s);
+	return product.options.length ? Math.min(...product.options.map((x) => noticeOf(x, s))) : s.minNoticeHours;
+};
+/** The day is before this option's first bookable day (its notice). */
+export const tooSoonFor = (o: Pick<ProductOption, 'minNoticeHours'> | null | undefined, date: string, s: FormSettings): boolean =>
+	!!o && !!date && fromKey(date) < bookingWindow(noticeOf(o, s), s.bookAheadMonths).minDay;
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
 export function stripStartFor(date: string, minDay: Date): Date {
 	if (!date) return minDay;
@@ -324,7 +338,7 @@ export function pickupZone(rule: PickupRule | null, c: PickupChoice | null): Pic
 
 /** Dev only (?mock=filled): sample data. */
 export function sampleDraft(s: FormSettings, product: Product): Draft {
-	const { minDay } = bookingWindow(s.minNoticeHours, s.bookAheadMonths);
+	const { minDay } = bookingWindow(Math.min(s.minNoticeHours, ...product.options.map((o) => noticeOf(o, s))), s.bookAheadMonths);
 	const d = new Date(minDay);
 	d.setDate(d.getDate() + 10);
 	if (d.getDay() === 1) d.setDate(d.getDate() + 1); // the mock closes Mondays: keep the sample date open
@@ -470,14 +484,17 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	else if (day && day.status === 'closed') e.date = T.errDayClosed;
 	const option = optionOf(d, product);
 	if (!option) e.option = T.errOption;
+	// Owner, 30 Dec (option notice): the chosen day is too soon for this option (its own notice): as a closed option
+	// that day, with its hours (the date is never changed by itself).
+	else if (!e.date && tooSoonFor(option, d.date, s)) e.option = T.errOptionSoon(noticeOf(option, s));
 	else if (!e.date && optionDay(option.id, day) !== 'open') e.option = optionDay(option.id, day) === 'full' ? T.errOptionFull : T.errOptionClosed;
 	// Open hours: no time to choose (the visitor comes any time in the windows).
 	if (noTimeAsked(option)) { /* no time (Time slot or "No time") */ }
 	else if (!d.time) e.time = T.errTime;
 	else if (option && !option.startTimes.includes(d.time)) e.time = T.errTimeList;
 	else if (d.date) {
-		const w = bookingWindow(s.minNoticeHours, s.bookAheadMonths);
-		if (momentOf(d.date, d.time, isNextDay(option, d.time)) < w.min) e.time = T.errTimeSoon(s.minNoticeHours);
+		const w = bookingWindow(noticeOf(option, s), s.bookAheadMonths);
+		if (momentOf(d.date, d.time, isNextDay(option, d.time)) < w.min) e.time = T.errTimeSoon(noticeOf(option, s));
 	}
 	// Owner, 22 Dec: no minimum or maximum per people type (children-only bookings are fine); only the option's
 	// people per booking, the seats left and the Form settings max apply.

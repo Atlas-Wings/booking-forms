@@ -31,11 +31,13 @@ export type DayLookup = (d: Date) => DayInfo;
 export function useDayLookup(settings: FormSettings, months: Record<string, MonthState>, now: Date,
 	lead: (day: DayAvailability) => { price: number | null; low: boolean; high?: boolean },
 	/** Sync with the back office (22 Dec): the chosen option's status that day; no option = the day's own. */
-	statusOf: (day: DayAvailability) => DayAvailability['status'] = (day) => day.status): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
-	const win = useMemo(() => bookingWindow(settings.minNoticeHours, settings.bookAheadMonths, now), [settings, now]);
+	statusOf: (day: DayAvailability) => DayAvailability['status'] = (day) => day.status,
+	/** Owner, 30 Dec (option notice): the notice that opens the days (windowNotice: the chosen option's, else the smallest). */
+	notice: number = settings.minNoticeHours): { look: DayLookup; win: ReturnType<typeof bookingWindow> } {
+	const win = useMemo(() => bookingWindow(notice, settings.bookAheadMonths, now), [notice, settings.bookAheadMonths, now]);
 	const look: DayLookup = (d) => {
 		const key = toKey(d);
-		if (d < win.minDay) return { key, status: 'past', price: null, low: false, reason: d < startOfDay(now) ? T.tooLate : T.tooSoon(settings.minNoticeHours) };
+		if (d < win.minDay) return { key, status: 'past', price: null, low: false, reason: d < startOfDay(now) ? T.tooLate : T.tooSoon(notice) };
 		if (d > win.max) return { key, status: 'closed', price: null, low: false, reason: T.tooFar(settings.bookAheadMonths) };
 		const st = months[monthKey(d)];
 		if (typeof st !== 'object') return { key, status: null, price: null, low: false };
@@ -167,8 +169,10 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 }
 
 /** The start times of the chosen option, as chips. On the first bookable day, times under the minimum notice are off. */
-export function TimeChips({ value, onChange, times, date, win, settings, disabled, label = T.time, nextDay = [] }: {
+export function TimeChips({ value, onChange, times, date, win, settings, disabled, label = T.time, nextDay = [], notice = settings.minNoticeHours }: {
 	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean; label?: string; nextDay?: string[];
+	/** Owner, 30 Dec: the option's own notice (its hours in the "too soon" text). */
+	notice?: number;
 }) {
 	// Owner, 30 Dec: a next-day time ("01:00 (next day)") is on the following calendar day: too soon by its real moment.
 	const soon = (t: string) => {
@@ -184,7 +188,7 @@ export function TimeChips({ value, onChange, times, date, win, settings, disable
 				const off = soon(t);
 				return (
 					<button type="button" key={t} className={`tchip${t === value ? ' on' : ''}`} disabled={disabled || off} aria-pressed={t === value}
-						title={off ? T.tooSoon(settings.minNoticeHours) : undefined} onClick={() => onChange(t)}>
+						title={off ? (notice > 0 ? T.tooSoon(notice) : T.tooLate) : undefined} onClick={() => onChange(t)}>
 						<b className="num">{nextDay.includes(t) ? T.nextDay(t) : t}</b>
 					</button>
 				);
