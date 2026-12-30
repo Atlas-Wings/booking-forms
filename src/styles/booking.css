@@ -1199,7 +1199,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .oc-rib::after { content: ""; position: absolute; right: 0; top: 100%; border-top: var(--rp) solid color-mix(in oklab, var(--rib, #008768) 55%, black); border-right: var(--rp) solid transparent; }
 .oc-wrap .oc-rib { overflow: visible; } /* the tail hangs below the strip */
 @media (max-width: 767px) {
-	.opts > .oc-wrap { flex: 0 0 76vw; scroll-snap-align: start; display: flex; }
+	.opts > .oc-wrap { flex: 0 0 84vw; scroll-snap-align: start; display: flex; } /* owner, 30 Dec: only a bit of the next ticket shows */
 	.oc-wrap > .ocard { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 	.oc-rib { --rp: calc(5 * var(--u)); top: calc(10 * var(--u)); }
 	.oc-wrap.has-rib .oc-txt2 { padding-right: calc(var(--ribw, calc(89 * var(--u))) + calc(7 * var(--u))); } /* the name clears the ribbon (its measured width) */
@@ -1473,4 +1473,13 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 	.ocard.v2.sm .oc-txt2 { align-self: start; padding-top: calc(14 * var(--u)); padding-bottom: calc(12 * var(--u)); }
 	/* tops aligned in the sideways scroller; the open one grows down */
 	.opts { align-items: flex-start; }
+}
+/* Owner, 30 Dec: on a computer all small tickets are as tall as the tallest small one (--smh, Form.tsx): with or
+   without a ribbon. The ribbon keeps above the price (its padding) and never reaches into the name (as wide as the
+   price part at most; its text ends with "…", the full text in its tooltip). */
+@media (min-width: 768px) {
+	.ocard.v2.sm { display: flex; flex-direction: column; min-height: var(--smh, 0px); }
+	.ocard.v2.sm > .tk-in { flex: 1; }
+	.oc-wrap.has-rib > .ocard.v2.sm .oc-pr { padding-top: calc(39 * var(--u)); } /* clear of the ribbon */
+	.oc-wrap:has(> .ocard.v2.sm) .oc-rib { max-width: calc(max(calc(140 * var(--u)), var(--twf, 0px)) - 6 * var(--u)); }
 }

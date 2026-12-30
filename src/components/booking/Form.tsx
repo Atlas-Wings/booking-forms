@@ -283,14 +283,43 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	// Owner, 30 Dec: the tickets are small until chosen. A pick takes a snapshot (each ticket's height, the clicked one's
 	// place on screen); after the render the heights move from the old to the new in about 200 ms (none with reduced
 	// motion) and the page follows so the clicked ticket stays where it was (no jump under the finger).
-	const snap = useRef<{ h: Map<string, number>; id: string; top: number } | null>(null);
+	// Owner, 30 Dec: on a computer all small tickets have the same height (a ribbon needs room above the price): the
+	// tallest small one sets it (--smh). Measured before the snapshot below, so the animation ends on the real height.
+	const [vw, setVw] = useState(0);
+	useEffect(() => { const on = () => setVw(window.innerWidth); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
+	useLayoutEffect(() => {
+		const box = optsRef.current;
+		if (!box) return;
+		const eq = () => {
+			// (a ticket still moving to its new height is left out)
+			const sm = [...box.querySelectorAll<HTMLElement>('.ocard.v2.sm')].filter((c) => !c.getAnimations?.().length);
+			box.style.removeProperty('--smh');
+			if (phone || !sm.length) return;
+			box.style.setProperty('--smh', `${Math.ceil(Math.max(...sm.map((c) => c.getBoundingClientRect().height)))}px`);
+		};
+		eq();
+		if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(eq);
+	}, [phone, vw, product.options, draft.optionId, draft.people, day]);
+	// Phone: a ticket slides fully into view, snapped to the start edge (the right one in Arabic), with only a bit of
+	// the next one showing. Smooth, at once with reduced motion; only sideways (the page doesn't move).
+	const slideTo = (id: string | undefined, smooth: boolean) => {
+		const box = optsRef.current;
+		const w = id ? box?.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(id)}"]`) : null;
+		if (!phone || !box || !w) return;
+		const cs = getComputedStyle(box), b = box.getBoundingClientRect(), r = w.getBoundingClientRect();
+		const d = cs.direction === 'rtl' ? r.right - (b.right - parseFloat(cs.paddingRight || '0')) : r.left - (b.left + parseFloat(cs.paddingLeft || '0'));
+		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		if (Math.abs(d) > 1) box.scrollBy({ left: d, behavior: smooth && !calm ? 'smooth' : 'auto' });
+	};
+	const snap = useRef<{ h: Map<string, number>; id: string; top: number; doc: number } | null>(null);
+	const letGo = useRef<(() => void) | null>(null); // the last change's "keep the page height" listener
 	const takeSnap = (id: string) => {
 		const box = optsRef.current;
 		const wrap = box?.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(id)}"]`);
 		if (!box || !wrap) return;
 		const h = new Map<string, number>();
 		box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => { const c = w.querySelector<HTMLElement>('.ocard'); if (c && w.dataset.id) h.set(w.dataset.id, c.getBoundingClientRect().height); });
-		snap.current = { h, id, top: wrap.getBoundingClientRect().top };
+		snap.current = { h, id, top: wrap.getBoundingClientRect().top, doc: document.documentElement.scrollHeight };
 	};
 	useLayoutEffect(() => {
 		const s = snap.current;
@@ -299,7 +328,14 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		if (!s || !box) return;
 		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		const wrap = box.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(s.id)}"]`);
-		const hold = () => { if (wrap) { const d = wrap.getBoundingClientRect().top - s.top; if (Math.abs(d) > .5) window.scrollBy(0, d); } };
+		// A shorter page (a ticket closed, the option's itinerary map gone) would make the browser pull the page down when
+		// it is scrolled to its end. The page keeps its old height until that can't happen any more (or the client scrolls).
+		letGo.current?.();
+		letGo.current = null;
+		const page = box.closest<HTMLElement>('.bf');
+		const keep = !!page && document.documentElement.scrollHeight < s.doc - 1;
+		if (keep) page!.style.minHeight = `${s.doc}px`;
+		const hold = () => { if (wrap) { const d = wrap.getBoundingClientRect().top - s.top; if (Math.abs(d) > .5) window.scrollBy({ top: d, behavior: 'instant' }); } };
 		if (!calm) box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => {
 			const c = w.querySelector<HTMLElement>('.ocard');
 			const from = w.dataset.id ? s.h.get(w.dataset.id) : undefined;
@@ -310,10 +346,33 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			c.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
 		});
 		hold();
-		if (calm) return;
+		slideTo(s.id, true);
+		const release = () => {
+			if (!keep || !page) return;
+			const held = page.style.minHeight;
+			// Would the page still reach this point without the extra height? (read before the browser moves it)
+			const fits = (at: number) => {
+				page.style.minHeight = '';
+				const ok = at <= document.documentElement.scrollHeight - window.innerHeight + 1;
+				if (!ok) { page.style.minHeight = held; window.scrollTo({ top: at, behavior: 'instant' }); }
+				return ok;
+			};
+			if (fits(window.scrollY)) return;
+			// Let go when the client scrolls up far enough (the end of the page comes back by itself then).
+			let y = window.scrollY;
+			const onScroll = () => {
+				const at = window.scrollY;
+				if (at >= y) { y = at; return; }
+				y = at;
+				if (fits(at)) window.removeEventListener('scroll', onScroll);
+			};
+			window.addEventListener('scroll', onScroll, { passive: true });
+			letGo.current = () => window.removeEventListener('scroll', onScroll);
+		};
+		if (calm) { release(); return; }
 		const end = performance.now() + 240;
 		let raf = 0;
-		const step = () => { hold(); if (performance.now() < end) raf = requestAnimationFrame(step); };
+		const step = () => { hold(); if (performance.now() < end) raf = requestAnimationFrame(step); else release(); };
 		raf = requestAnimationFrame(step);
 		return () => cancelAnimationFrame(raf);
 	}, [draft.optionId]);
@@ -343,16 +402,12 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		const box = optsRef.current;
 		const first = box?.querySelector<HTMLElement>('.oc-wrap');
 		if (!box || !first) return;
-		setOptAt(Math.round(box.scrollLeft / (first.offsetWidth + parseFloat(getComputedStyle(box).columnGap || '0'))));
+		setOptAt(Math.round(Math.abs(box.scrollLeft) / (first.offsetWidth + parseFloat(getComputedStyle(box).columnGap || '0'))));
 	};
-	// On a phone, the chosen option's card is in view when the step opens.
-	useEffect(() => {
-		const box = optsRef.current;
-		const on = box?.querySelector<HTMLElement>('.ocard.on');
-		const card = on?.closest<HTMLElement>('.oc-wrap') ?? on;
-		if (phone && box && card) box.scrollLeft = card.offsetLeft - box.offsetLeft - parseFloat(getComputedStyle(box).paddingLeft || '0');
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [phone]);
+	// On a phone, the chosen option's card is in view when the step opens (a saved choice), and again when "Choose a
+	// time." appears on it.
+	useEffect(() => { slideTo(draft.optionId, false); }, [phone]); // eslint-disable-line react-hooks/exhaustive-deps
+	useEffect(() => { if (errors.time) slideTo(draft.optionId, true); }, [errors.time]); // eslint-disable-line react-hooks/exhaustive-deps
 	return (
 		<>
 			<section className={`sec-b${errors.date ? ' has-err' : ''}`} id="s-date" data-field="date">
