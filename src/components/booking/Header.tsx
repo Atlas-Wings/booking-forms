@@ -47,7 +47,7 @@ export function BrandLockup({ brand, provider, size = 36 }: { brand: Brand; prov
 			</span>
 			<span className="lk-t">
 				<b className="lk-n" title={brand.name}>{brand.name}</b>
-				{by && <><span className="lk-hr" aria-hidden /><small className="lk-by">{T.by} <b>{by.name}</b><span className="lk-vbw" title={T.verified}><Rosette /></span></small></>}
+				{by && <><span className="lk-hr" aria-hidden /><small className="lk-by" title={`${T.by} ${by.name}`}>{T.by} <b>{by.name}</b><span className="lk-vbw" title={T.verified}><Rosette /></span></small></>}
 			</span>
 			{by?.logoUrl && (
 				<span className="lk-tip" id="lk-tip" role="tooltip">

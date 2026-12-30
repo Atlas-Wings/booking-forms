@@ -1536,3 +1536,9 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 
 /* Owner, 30 Dec (option notice): the reason in the price part ("Too soon: book at least 72 hours ahead", "Not available on this date") wraps inside it. */
 .oc-pr .oc-x { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+
+/* Owner, 30 Dec (same header, as transfer cb45f3d): the steps keep their own width; long brand or provider names give
+   way instead and end with … (the full name in the tooltip), so the steps never run over the brand or the globe. */
+.stp-wrap { min-width: max-content; }
+.top-in > .lk { min-width: 0; } .lk-t { min-width: 0; } .lk-by { min-width: 0; } .lk-by b { min-width: 0; white-space: nowrap; }
+.lk-n { max-width: min(calc(240 * var(--u)), 100%); }
