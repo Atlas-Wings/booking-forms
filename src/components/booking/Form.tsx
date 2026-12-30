@@ -1018,6 +1018,7 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 			{option && <li><Ic n="Map1" size={14.5} /><span className="ell" title={option.name}><bdi>{option.name}</bdi></span></li>}
 			{isOpenHours(option)
 				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
+				: option?.noTime ? (dur && <li><Ic n="Clock" size={14.5} /><span>{dur}</span></li>) /* "No time": the length only, if any */
 				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
 			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
 				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : <bdi>{people}</bdi>) : T.noTickets}</span></li>}

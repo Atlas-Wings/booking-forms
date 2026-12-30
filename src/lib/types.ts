@@ -50,6 +50,9 @@ export interface ProductOption {
 	/** Open hours (server scheduleMode "open", batch 6): no start times; the visitor comes any time in these
 	 *  windows ("09:00"–"13:00"). The booking sends no time. Empty / left out = start times. */
 	windows?: { from: string; to: string }[];
+	/** Owner, 30 Dec (design/option-times): server scheduleMode "none": the client picks a date only; no time is asked,
+	 *  shown or sent. A window may pass midnight ("18:00"–"03:00" ends the next day). */
+	noTime?: boolean;
 	/** A guide the client can add (options[].guide: provided and not included): its price per booking, its type
 	 *  (driver, local, certified, cookingInstructor) and languages. null = none for sale (none, or included). */
 	guide?: OptionGuide | null;

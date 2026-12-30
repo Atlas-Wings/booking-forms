@@ -133,6 +133,11 @@ const PRODUCTS: Record<string, Product> = {
 				// ?mock_hours=1: one window only.
 				startTimes: [], windows: [{ from: '09:00', to: '13:00' }, ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_hours') === '1' ? [] : [{ from: '15:00', to: '18:30' }])], prices: { adult: 9, child: 5, infant: 0 },
 				included: ['Entry ticket', 'Garden map'], notIncluded: ['Transport'] },
+			// Owner, 30 Dec (option times): a Time slot window past midnight, and "No time" (a date only).
+			{ id: 'opt_night', name: 'Night under the stars — Agafay camp', description: 'Dinner, music and stargazing. Come any time in the evening.', durationMinutes: null,
+				startTimes: [], windows: [{ from: '18:00', to: '03:00' }], prices: { adult: 35, child: 20, infant: 0 }, included: ['Dinner', 'Fire show'], notIncluded: ['Transport'] },
+			{ id: 'opt_pass', name: 'Hammam day pass', description: 'Valid all day on the date you choose.', durationMinutes: null, noTime: true,
+				startTimes: [], prices: { adult: 18, child: 10, infant: 0 }, included: ['Hammam and scrub'], notIncluded: [] },
 		],
 		peopleTypes: PEOPLE, capacity: { minPeople: 1, maxPeople: 15 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: MOCK_IMG,
 		// Batch 12: "Experience add-ons"; the park ticket is required (already added, locked).

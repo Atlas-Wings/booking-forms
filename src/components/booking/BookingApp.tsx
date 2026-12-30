@@ -33,7 +33,7 @@ function startLang(): UiLang {
 	return 'en';
 }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct' | 'off';
@@ -388,7 +388,7 @@ export default function BookingApp() {
 	// Batch 16: the spot hold, on the last step when the client pays online here (the hold is the time to pay).
 	// Only once steps 1-2 are right (a hold of a wrong choice would fail); any change of them makes a new hold.
 	const holdBody: HoldBody | null = product && draft.optionId && draft.date
-		? { productId: product.id, optionId: draft.optionId, date: draft.date, ...(isOpenHours(optionOf(draft, product)) ? {} : { time: draft.time }), tickets: requestTickets(draft, product) }
+		? { productId: product.id, optionId: draft.optionId, date: draft.date, ...(noTimeAsked(optionOf(draft, product)) ? {} : { time: draft.time }), tickets: requestTickets(draft, product) }
 		: null;
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
@@ -465,7 +465,7 @@ export default function BookingApp() {
 		const vehicle = vehicleRule(draft, product) ? chosenVehicle(draft, product, day) : null;
 		return {
 			productId: product.id, optionId: draft.optionId, date: draft.date,
-			...(isOpenHours(optionOf(draft, product)) || !draft.time ? {} : { time: draft.time }),
+			...(noTimeAsked(optionOf(draft, product)) || !draft.time ? {} : { time: draft.time }),
 			tickets: requestTickets(draft, product),
 			...(vehicle ? { vehicleClassId: vehicle.id } : {}), // a vehicle option: the car shown as chosen
 			extras: chosenAddOns(draft, product).map((a) => ({ id: a.id, quantity: 1 })),

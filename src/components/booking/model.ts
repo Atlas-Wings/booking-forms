@@ -223,6 +223,8 @@ export function optionDay(optionId: string, day: DayAvailability | null | undefi
 }
 /** Open hours (no start times, windows instead): the visitor comes any time in the windows; no time is sent. */
 export const isOpenHours = (o: { windows?: { from: string; to: string }[]; startTimes: string[] } | null | undefined) => !!o?.windows?.length && !o.startTimes.length;
+/** Owner, 30 Dec (design/option-times): no time is asked or sent: Time slot windows, or "No time" (a date only). */
+export const noTimeAsked = (o: { windows?: { from: string; to: string }[]; startTimes: string[]; noTime?: boolean } | null | undefined) => isOpenHours(o) || !!o?.noTime;
 
 /** Sync with the back office (22 Dec): the option's seats left that day (null = no limit, or not known). */
 export function seatsLeftOf(optionId: string, day: DayAvailability | null | undefined): number | null {
@@ -414,7 +416,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	if (!option) e.option = T.errOption;
 	else if (!e.date && optionDay(option.id, day) !== 'open') e.option = optionDay(option.id, day) === 'full' ? T.errOptionFull : T.errOptionClosed;
 	// Open hours: no time to choose (the visitor comes any time in the windows).
-	if (isOpenHours(option)) { /* no time */ }
+	if (noTimeAsked(option)) { /* no time (Time slot or "No time") */ }
 	else if (!d.time) e.time = T.errTime;
 	else if (option && !option.startTimes.includes(d.time)) e.time = T.errTimeList;
 	else if (d.date) {
@@ -489,7 +491,7 @@ export function buildRequest(d: Draft, product: Product, brandId: string, channe
 		channel,
 		date: d.date,
 		// Open hours: no time (the server takes none).
-		...(isOpenHours(optionOf(d, product)) ? {} : { time: d.time }),
+		...(noTimeAsked(optionOf(d, product)) ? {} : { time: d.time }),
 		// A vehicle option: {"traveler": N} and the vehicle card shown as chosen (the cheapest that fits, or the client's pick).
 		tickets: requestTickets(d, product),
 		...(vehicle ? { vehicleClassId: vehicle.id } : {}),
@@ -588,8 +590,10 @@ export function dayLead(product: Product, optionId: string, day: DayAvailability
 /** "11 Dec, 08:00": the last moment to cancel for free (date + time - hours). null without a date or time. */
 export function freeUntil(d: Draft, product: Product): string | null {
 	const h = product.freeCancellationHours;
-	// Open hours: counted from the first window's start.
-	const time = isOpenHours(optionOf(d, product)) ? optionOf(d, product)!.windows![0].from : d.time;
+	// Time slot: counted from the first window's start (a window past midnight starts that day). "No time": from the
+	// start of the day.
+	const opt = optionOf(d, product);
+	const time = isOpenHours(opt) ? opt!.windows![0].from : opt?.noTime ? '00:00' : d.time;
 	if (!h || !d.date || !time) return null;
 	const at = fromKey(d.date);
 	at.setHours(+time.slice(0, 2), +time.slice(3, 5));

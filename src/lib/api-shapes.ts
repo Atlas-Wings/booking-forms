@@ -131,8 +131,11 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
 		prices,
 		oldPrices,
-		// Open hours: the windows, valid and in order (a start time list is ignored then).
-		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) < str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
+		// Time slots: the windows, valid (a start time list is ignored then). Owner, 30 Dec: an end earlier than the
+		// start passes midnight (18:00–03:00 ends the next day) and is kept; only from == to is dropped.
+		windows: o.scheduleMode === 'open' ? (o.windows ?? []).filter((w) => w && HHMM.test(str(w.from)) && HHMM.test(str(w.to)) && str(w.from) !== str(w.to)).map((w) => ({ from: str(w.from), to: str(w.to) })) : [],
+		// Owner, 30 Dec: "No time": a date only (no start times, no windows).
+		noTime: o.scheduleMode === 'none',
 		types: optionTypes(o.people),
 		// Owner, 25 Dec (Local guide): the option's guide, included (no price) or for sale (its price per booking).
 		// A guide for sale with no price is left out. Languages keep their code ("other" = the free text as its label).
@@ -256,7 +259,7 @@ function mapPeople(p: NonNullable<NonNullable<ServerForm['product']>['peopleType
 export function mapProduct(p: ServerForm['product'], linkName: string | null = null, apiBase = ''): Product | null {
 	if (!p || !str(p.ref)) return null;
 	// An option needs start times, or open-hours windows (sync with the back office, 22 Dec: those were left out).
-	const options = (p.options ?? []).map((o) => mapOption(o, apiBase)).filter((o): o is ProductOption => !!o && (o.startTimes.length > 0 || !!o.windows?.length))
+	const options = (p.options ?? []).map((o) => mapOption(o, apiBase)).filter((o): o is ProductOption => !!o && (o.startTimes.length > 0 || !!o.windows?.length || !!o.noTime))
 		.map((o) => (o.windows?.length ? { ...o, startTimes: [] } : o));
 	const peopleTypes = (p.peopleTypes ?? []).map(mapPeople).filter((x): x is PeopleType => !!x);
 	// Sync with the back office (22 Dec): an option is booked with its own people (types, travelers or seats); the
