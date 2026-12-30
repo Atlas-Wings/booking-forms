@@ -334,7 +334,15 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const times = o.startTimes.length > 0 || open;
 						return (
 							// The ribbon sticks out past the card's edge, so it sits beside the (masked) ticket in a wrapper.
-							<div key={o.id} className={`oc-wrap${o.ribbon ? ' has-rib' : ''}`}>
+							// Owner, 30 Dec: a click anywhere on the card (price side, list, times, ribbon, empty space) picks the
+							// option; a time chip, a link or a button keeps its own action, selecting text doesn't pick, and a closed
+							// or full card stays inert. Keyboard and screen readers keep the one radio (no second tab stop).
+							<div key={o.id} className={`oc-wrap${o.ribbon ? ' has-rib' : ''}`} onClick={(e) => {
+								if (dis || shut || o.id === draft.optionId) return;
+								if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return;
+								if (window.getSelection()?.toString()) return;
+								pick();
+							}}>
 							<div className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}`}>
 								{/* Owner, 25 Dec (reference mock): a ticket. Left: the radio, the name and description, then
 								    "Choose start time:" and the chips. Middle: what's included. Right, after the dashed cut (two

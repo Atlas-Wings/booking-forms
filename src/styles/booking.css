@@ -1407,3 +1407,6 @@ html[dir=rtl] .lk-hr { background: linear-gradient(270deg, transparent, #dfe2e7 
 html[dir=rtl] .hold > .hold-info .hold-pop { right: auto; left: 0; text-align: right; }
 /* Arabic: the ribbon sits on the left, so on the phone the option's name clears it on that side. */
 @media (max-width: 767px) { html[dir=rtl] .oc-wrap.has-rib .oc-txt2 { padding-right: 0; padding-left: calc(var(--ribw, calc(89 * var(--u))) + calc(7 * var(--u))); } }
+/* Owner, 30 Dec: the whole option card picks it: the hand on all of it, the ribbon too (and its tooltip shows). */
+.oc-wrap:not(:has(.ocard.shut)) .oc-rib { pointer-events: auto; cursor: pointer; }
+.ocard:not(.shut) :is(.oc-pr, .oc-list, .oc-times, .tk-in) { cursor: pointer; }
