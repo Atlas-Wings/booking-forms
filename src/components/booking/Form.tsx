@@ -1,7 +1,7 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
@@ -280,6 +280,64 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		ribs.forEach((r) => ro.observe(r));
 		return () => ro.disconnect();
 	}, [product.options]);
+	// Owner, 30 Dec: the tickets are small until chosen. A pick takes a snapshot (each ticket's height, the clicked one's
+	// place on screen); after the render the heights move from the old to the new in about 200 ms (none with reduced
+	// motion) and the page follows so the clicked ticket stays where it was (no jump under the finger).
+	const snap = useRef<{ h: Map<string, number>; id: string; top: number } | null>(null);
+	const takeSnap = (id: string) => {
+		const box = optsRef.current;
+		const wrap = box?.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(id)}"]`);
+		if (!box || !wrap) return;
+		const h = new Map<string, number>();
+		box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => { const c = w.querySelector<HTMLElement>('.ocard'); if (c && w.dataset.id) h.set(w.dataset.id, c.getBoundingClientRect().height); });
+		snap.current = { h, id, top: wrap.getBoundingClientRect().top };
+	};
+	useLayoutEffect(() => {
+		const s = snap.current;
+		snap.current = null;
+		const box = optsRef.current;
+		if (!s || !box) return;
+		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		const wrap = box.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(s.id)}"]`);
+		const hold = () => { if (wrap) { const d = wrap.getBoundingClientRect().top - s.top; if (Math.abs(d) > .5) window.scrollBy(0, d); } };
+		if (!calm) box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => {
+			const c = w.querySelector<HTMLElement>('.ocard');
+			const from = w.dataset.id ? s.h.get(w.dataset.id) : undefined;
+			if (!c || from === undefined) return;
+			const to = c.getBoundingClientRect().height;
+			if (Math.abs(to - from) < 1) return;
+			c.style.overflow = 'hidden';
+			c.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
+		});
+		hold();
+		if (calm) return;
+		const end = performance.now() + 240;
+		let raf = 0;
+		const step = () => { hold(); if (performance.now() < end) raf = requestAnimationFrame(step); };
+		raf = requestAnimationFrame(step);
+		return () => cancelAnimationFrame(raf);
+	}, [draft.optionId]);
+	// Owner, 30 Dec: "Free cancellation" stays on one line: the price part is as wide as that line (in this language,
+	// font and size) or the widest price, never narrower than before. The notches and the cut follow (--tw).
+	const probeRef = useRef<HTMLSpanElement>(null);
+	useLayoutEffect(() => {
+		const box = optsRef.current;
+		if (!box) return;
+		const fit = () => {
+			const pr = box.querySelector<HTMLElement>('.oc-pr');
+			if (!pr) return;
+			const cs = getComputedStyle(pr);
+			const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+			const w = Math.max(probeRef.current?.offsetWidth ?? 0, ...[...box.querySelectorAll<HTMLElement>('.oc-big')].map((b) => b.offsetWidth));
+			box.style.setProperty('--twf', `${Math.ceil(w + pad + 2)}px`);
+		};
+		fit();
+		document.fonts?.ready.then(fit);
+		const ro = new ResizeObserver(fit);
+		if (probeRef.current) ro.observe(probeRef.current);
+		ro.observe(box);
+		return () => ro.disconnect();
+	}, [product.options, draft.people, draft.optionId]);
 	// The position dots: the card nearest the scroller's left edge.
 	const onOptsScroll = () => {
 		const box = optsRef.current;
@@ -335,6 +393,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							const rows = (id: string) => (product.options.find((x) => x.id === id)?.vehicles ? TRAVELER : typesOf(product, id).map((p) => p.code).join());
 							const kind = !option || rows(o.id) !== rows(option.id);
 							// The group size stays; the new option's rows add up to it.
+							takeSnap(o.id);
 							up({ optionId: o.id, time: time ?? (o.startTimes.includes(draft.time) ? draft.time : ''), pickup: null, dropoff: null, vehicleId: '', vehicleCleared: false, tickets: ticketsFor(product, o.id, draft.people, kind ? {} : draft.tickets) });
 							touch('option');
 							if (time !== undefined) touch('time');
@@ -342,18 +401,21 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const rid = `opt-${o.id}`;
 						const open = isOpenHours(o);
 						const times = o.startTimes.length > 0 || open;
+						// Owner, 30 Dec: small until chosen (radio, name, price, ribbon); the chosen one (or the only option) opens to
+						// the full ticket. The hidden parts are not rendered: no focus, nothing read.
+						const big = on || product.options.length === 1;
 						return (
 							// The ribbon sticks out past the card's edge, so it sits beside the (masked) ticket in a wrapper.
 							// Owner, 30 Dec: a click anywhere on the card (price side, list, times, ribbon, empty space) picks the
 							// option; a time chip, a link or a button keeps its own action, selecting text doesn't pick, and a closed
 							// or full card stays inert. Keyboard and screen readers keep the one radio (no second tab stop).
-							<div key={o.id} className={`oc-wrap${o.ribbon ? ' has-rib' : ''}`} onClick={(e) => {
+							<div key={o.id} data-id={o.id} className={`oc-wrap${o.ribbon ? ' has-rib' : ''}`} onClick={(e) => {
 								if (dis || shut || o.id === draft.optionId) return;
 								if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return;
 								if (window.getSelection()?.toString()) return;
 								pick();
 							}}>
-							<div className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}`}>
+							<div className={`ocard v2${on ? ' on' : ''}${shut ? ' shut' : ''}${list ? '' : ' no-list'}${big ? '' : ' sm'}`}>
 								{/* Owner, 25 Dec (reference mock): a ticket. Left: the radio, the name and description, then
 								    "Choose start time:" and the chips. Middle: what's included. Right, after the dashed cut (two
 								    notches): the price, "for 2 people", Free cancellation. Phone: the same parts stacked. */}
@@ -363,11 +425,11 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
 										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />
 										<span className="oc-txt2">
-											<b className="oc-n">{o.name}</b>
-											{o.description && <span className="oc-d">{o.description}</span>}
+											<b className="oc-n" title={big ? undefined : o.name}>{o.name}</b>
+											{big && o.description && <span className="oc-d">{o.description}</span>}
 										</span>
 									</label>
-									{times && (
+									{big && times && (
 										<div className="oc-times" data-field={on ? 'time' : undefined}>
 											{open ? (
 												// Time slot (was "Open hours"; owner, 30 Dec): no time to pick; the windows.
@@ -386,7 +448,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											)}
 										</div>
 									)}
-									{list && (
+									{big && list && (
 										<ul className="oc-list" aria-label={T.included}>
 											{o.included.map((x) => <li key={`i${x}`}><Ic n="TickCircle" size={13.5} className="ok" />{x}</li>)}
 											{o.notIncluded.map((x) => <li key={`n${x}`} className="no"><Ic n="Minus" size={13.5} v="Linear" /><span><span className="sr-only">{T.notIncluded}: </span>{x}</span></li>)}
@@ -398,8 +460,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 												{gp.from && <small className="oc-from">{T.from}</small>}
 												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
 												<b className="num">{money(gp.price)}</b><small>{T.forPeople(draft.people)}</small></span>}
-										{product.freeCancellationHours && !shut && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
-										{o.durationMinutes && <span className="oc-dur"><Ic n="Clock" size={12.5} />{T.hours(o.durationMinutes)}</span>}
+										{big && product.freeCancellationHours && !shut && <span className="free sm"><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
 									</div>
 								</div>
 								<span className="tk-perf" aria-hidden />
@@ -412,6 +473,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						);
 					})}
 				</div>
+				{/* Measures the one-line "Free cancellation" for the price part's width (not shown, not read). */}
+				{product.freeCancellationHours && <span className="free sm oc-probe" ref={probeRef} aria-hidden><Ic n="ShieldTick" v="Bold" size={12.5} />{T.freeCancelShort}</span>}
 				{phone && product.options.length > 1 && (
 					<div className="opt-dots" aria-hidden>{product.options.map((o, i) => <i key={o.id} className={i === Math.min(optAt, product.options.length - 1) ? 'on' : ''} />)}</div>
 				)}

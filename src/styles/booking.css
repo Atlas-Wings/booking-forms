@@ -1383,7 +1383,7 @@ html[dir=rtl] .lk-hr { background: linear-gradient(270deg, transparent, #dfe2e7 
 /* The option card's price column: "Annulation gratuite" keeps clear of the dashed cut, and wraps when too long. */
 @media (min-width: 768px) {
 	.ocard.v2 .oc-pr { padding-left: calc(14 * var(--u)); padding-right: calc(12 * var(--u)); }
-	.ocard.v2 .oc-pr .free.sm { white-space: normal; flex-wrap: nowrap; align-items: flex-start; text-align: start; max-width: 100%; line-height: 1.25; }
+	.ocard.v2 .oc-pr .free.sm { white-space: nowrap; flex-wrap: nowrap; align-items: center; line-height: 1.25; }
 	.ocard.v2 .oc-pr .free.sm > svg { flex: none; margin-top: calc(1 * var(--u)); }
 }
 /* Opening hours: each window is a compact chip sized to its text (as the start-time chips), left-aligned, side by
@@ -1454,3 +1454,21 @@ html[dir=rtl] .hold .hold-end > .hold-info .hold-pop { right: auto; left: 0; }
 html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.state, .form-off, .done) { width: 100%; box-sizing: border-box; }
 .bf.is-full > main.one > :is(.state, .form-off, .done) > :last-child { margin-bottom: 0; }
 @media (max-width: 767px) { .bf.is-full .form-off, .bf.is-full .state { margin: calc(24 * var(--u)) auto; } .bf.is-full .done { padding: calc(24 * var(--u)) 0; } .bf.is-full .state > b { font-size: calc(21 * var(--u)); } .bf.is-full .state :is(.btn-main, .btn-ghost2) { width: 100%; justify-content: center; } }
+
+/* Owner, 30 Dec (option tickets): "Free cancellation" on one line, never cut: the price part is as wide as that line
+   (measured in Form.tsx: --twf on .opts), never narrower than before; the notches and the dashed cut follow --tw. */
+@media (min-width: 768px) { .ocard.v2 { --tw: max(calc(140 * var(--u)), var(--twf, 0px)); } }
+.oc-probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; flex-wrap: nowrap; }
+#s-option { position: relative; }
+/* Small ticket until chosen: radio, name on one line (… and a tooltip), the price and "for N people", the ribbon. */
+.ocard.v2.sm .tk-in, .ocard.v2.sm.no-list .tk-in { grid-template-columns: calc(46 * var(--u)) minmax(0, 1fr) var(--tw); grid-template-areas: "rd a p"; grid-template-rows: auto; }
+.ocard.v2.sm .oc-txt2 { align-self: center; padding-top: calc(16 * var(--u)); padding-bottom: calc(16 * var(--u)); }
+.ocard.v2.sm .oc-rd { align-self: center; margin-top: 0; }
+.ocard.v2.sm .oc-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) {
+	.ocard.v2.sm .tk-in, .ocard.v2.sm.no-list .tk-in { grid-template-columns: calc(38 * var(--u)) minmax(0, 1fr); grid-template-areas: "rd a" "p p"; grid-template-rows: auto auto; }
+	.ocard.v2.sm .oc-rd { align-self: start; margin-top: calc(15.5 * var(--u)); }
+	.ocard.v2.sm .oc-txt2 { align-self: start; padding-top: calc(14 * var(--u)); padding-bottom: calc(12 * var(--u)); }
+	/* tops aligned in the sideways scroller; the open one grows down */
+	.opts { align-items: flex-start; }
+}
