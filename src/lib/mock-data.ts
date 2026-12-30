@@ -167,11 +167,15 @@ function SHUTTLE() {
 const isDev = import.meta.env.DEV;
 const sp = () => (typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search));
 /** Owner, 30 Dec (form off): ?mock_off=1 = turned off from the start; ?mock_off=later = loads, then the next call the
- *  client starts is refused. ?mock_wa=0: no help number saved. */
+ *  client starts is refused; ?mock_off=hold = turned off right after the client's first hold: a call with a live hold
+ *  token (promo check, request) still goes through, everything else is refused. ?mock_wa=0: no help number saved. */
 let offLoaded = false;
-export function mockFormOff(onLoad: boolean): FormOff | null {
+let offHoldMade = false;
+export const mockHoldLive = (token: string | null | undefined) => { const h = token ? mockHolds.get(token) : null; return !!h && !h.released && h.expiresAt > Date.now(); };
+export function mockFormOff(onLoad: boolean, holdToken: string | null = null): FormOff | null {
 	const m = isDev ? sp().get('mock_off') : null;
-	if (m !== '1' && m !== 'later') return null;
+	if (m === 'hold' && (onLoad || !offHoldMade || mockHoldLive(holdToken))) return null;
+	if (m !== '1' && m !== 'later' && m !== 'hold') return null;
 	if (m === 'later' && (onLoad || !offLoaded)) { if (onLoad) offLoaded = true; return null; }
 	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
 }
@@ -319,6 +323,7 @@ export async function mockCreateHold(body: HoldBody): Promise<Hold> {
 	const left = m === 'short' && !body.replaceToken ? 130_000 : m === 'ending' && !body.replaceToken ? 3_000 : mins * 60_000;
 	const token = `hold_${Math.random().toString(36).slice(2, 12)}`;
 	mockHolds.set(token, { expiresAt: Date.now() + left, released: false });
+	if (mockValue('mock_off') === 'hold') offHoldMade = true;
 	return { token, expiresAt: new Date(Date.now() + left).toISOString(), serverNow: new Date().toISOString(), holdMinutes: mins, seatsLeft: 6 };
 }
 export async function mockGetHold(token: string): Promise<{ status: string; expiresAt: string; serverNow: string }> {

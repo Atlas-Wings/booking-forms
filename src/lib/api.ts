@@ -35,12 +35,16 @@ const body = (res: Response) => res.json().catch(() => null) as Promise<Record<s
 
 // Owner, 30 Dec (design/form-off): a call the client starts (load, days, hold, promo, send) refused with 410 form_off
 // shows the "not taking requests" page; BookingApp listens here. Payments already started are not refused.
-let offHook: ((off: FormOff) => void) | null = null;
-export const onFormOff = (fn: ((off: FormOff) => void) | null) => { offHook = fn; };
+// "side" = a background or side call (days, promo check): while the client's hold is active it does not switch the page
+// (owner, 30 Dec: a client who is paying can finish); "block" = a refused new hold or request: it always does.
+export type OffFrom = 'side' | 'block';
+let offHook: ((off: FormOff, from: OffFrom) => void) | null = null;
+export const onFormOff = (fn: ((off: FormOff, from: OffFrom) => void) | null) => { offHook = fn; };
 const isOff = (res: Response, b: Record<string, unknown> | null) => res.status === 410 && String(b?.error ?? b?.code ?? '') === 'form_off';
-const offNow = (off: FormOff) => { offHook?.(off); };
-/** Mock: ?mock_off=1 (off from the start) or ?mock_off=later (refused from the next call after the load). */
-const mockOff = () => { const o = mockFormOff(false); if (o) offNow(o); return !!o; };
+const offNow = (off: FormOff, from: OffFrom) => { offHook?.(off, from); };
+/** Mock: ?mock_off=1 (off from the start), later (refused from the next call after the load), hold (after the first hold;
+ *  a live hold token still goes through). */
+const mockOff = (from: OffFrom, holdToken: string | null = null) => { const o = mockFormOff(false, holdToken); if (o) offNow(o, from); return !!o; };
 /** 404/410 product_* answers carry the brand, so "This product is not available" can still show it. */
 const brandOf = (b: Record<string, unknown> | null): Brand | null => mapBrand(b?.brand as Parameters<typeof mapBrand>[0], API);
 
@@ -68,12 +72,12 @@ export async function getForm(productId: string | null, brandId: string | null, 
 
 /** The open, closed and full days of one month ("YYYY-MM"), with the day prices. Throws on any failure. */
 export async function getAvailability(productId: string, brandId: string, month: string, holdToken?: string | null): Promise<MonthAvailability> {
-	if (USE_MOCK) { if (new URLSearchParams(location.search).get('mock_off') === '1' && mockOff()) throw new Error('availability 410'); return mockGetAvailability(productId, month); }
+	if (USE_MOCK) { if (/^(1|hold)$/.test(new URLSearchParams(location.search).get('mock_off') ?? '') && mockOff('side')) throw new Error('availability 410'); return mockGetAvailability(productId, month); }
 	const q = new URLSearchParams({ product: productId, month, brand: brandId });
 	// Batch 16: the client's own spot hold is left out of the seats left.
 	if (holdToken) q.set('holdToken', holdToken);
 	const res = await call(`/api/public/availability?${q}`);
-	if (res.status === 410) { const b = await body(res); if (isOff(res, b)) offNow(mapFormOff(b, API)); }
+	if (res.status === 410) { const b = await body(res); if (isOff(res, b)) offNow(mapFormOff(b, API), 'side'); }
 	if (!res.ok) throw new Error(`availability ${res.status}`);
 	return mapAvailability(await body(res), month);
 }
@@ -94,7 +98,7 @@ function bookingOf(b: Record<string, unknown> | null): BookingResult | null {
  *  `idempotencyKey` (header Idempotency-Key): one per booking attempt; the same key again (a retry after a lost
  *  answer) gets the same booking back from the server, never a second one. */
 export async function sendRequest(req: BookingRequest, idempotencyKey: string): Promise<BookingResult> {
-	if (USE_MOCK) { if (mockOff()) throw { kind: 'off' } satisfies SendError; return mockSendRequest(req, idempotencyKey); }
+	if (USE_MOCK) { if (mockOff('block', req.holdToken ?? null)) throw { kind: 'off' } satisfies SendError; return mockSendRequest(req, idempotencyKey); }
 	let res: Response;
 	try {
 		res = await call('/api/public/requests', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(req) });
@@ -102,7 +106,7 @@ export async function sendRequest(req: BookingRequest, idempotencyKey: string): 
 		throw { kind: 'failed' } satisfies SendError;
 	}
 	const b = await body(res);
-	if (isOff(res, b)) { offNow(mapFormOff(b, API)); throw { kind: 'off' } satisfies SendError; }
+	if (isOff(res, b)) { offNow(mapFormOff(b, API), 'block'); throw { kind: 'off' } satisfies SendError; }
 	if (res.ok) {
 		const done = bookingOf(b);
 		if (!done) throw { kind: 'failed' } satisfies SendError;
@@ -145,7 +149,7 @@ export async function sendRequest(req: BookingRequest, idempotencyKey: string): 
 /** Batch 16: hold the spots on the last step (POST /api/public/holds?brand=…). `replaceToken` = the old hold, freed in
  *  the same go. Resolves with the hold, or throws a HoldError. */
 export async function createHold(brandId: string, body: HoldBody): Promise<Hold> {
-	if (USE_MOCK) { if (mockOff()) throw { kind: 'off' } satisfies HoldError; return mockCreateHold(body); }
+	if (USE_MOCK) { if (mockOff('block')) throw { kind: 'off' } satisfies HoldError; return mockCreateHold(body); }
 	let res: Response;
 	try {
 		res = await call(`/api/public/holds?brand=${encodeURIComponent(brandId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -161,7 +165,7 @@ export async function createHold(brandId: string, body: HoldBody): Promise<Hold>
 		const mins = typeof b?.holdMinutes === 'number' && b.holdMinutes > 0 ? b.holdMinutes : 15;
 		return { token, expiresAt: exp, serverNow: now, holdMinutes: mins, seatsLeft: typeof b?.seatsLeft === 'number' ? b.seatsLeft : null };
 	}
-	if (isOff(res, b)) { offNow(mapFormOff(b, API)); throw { kind: 'off' } satisfies HoldError; }
+	if (isOff(res, b)) { offNow(mapFormOff(b, API), 'block'); throw { kind: 'off' } satisfies HoldError; }
 	const code = String(b?.error ?? '');
 	if (res.status === 409 && code === 'not_enough') throw { kind: 'notEnough', seatsLeft: Math.max(0, Number(b?.seatsLeft) || 0) } satisfies HoldError;
 	if (res.status === 409 && code === 'full') throw { kind: 'full' } satisfies HoldError;
@@ -224,7 +228,7 @@ export function promoError(b: Record<string, unknown> | null, code: string, emai
 
 /** Batch 17: POST /api/public/promo/check?brand=… → the promo (its type and value) or why it doesn't work. */
 export async function checkPromo(brandId: string, body: PromoCheck): Promise<{ ok: true; promo: Promo } | { ok: false; error: PromoError }> {
-	if (USE_MOCK) { if (mockOff()) return { ok: false, error: { reason: 'failed', code: body.code } }; return mockCheckPromo(body); }
+	if (USE_MOCK) { if (mockOff('side', body.holdToken ?? null)) return { ok: false, error: { reason: 'failed', code: body.code } }; return mockCheckPromo(body); }
 	let res: Response;
 	try {
 		res = await call(`/api/public/promo/check?brand=${encodeURIComponent(brandId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -235,7 +239,7 @@ export async function checkPromo(brandId: string, body: PromoCheck): Promise<{ o
 	if (res.ok && b && (b.type === 'percent' || b.type === 'fixed') && Number(b.value) > 0) {
 		return { ok: true, promo: { code: String(b.code ?? body.code).toUpperCase(), type: b.type, value: Number(b.value), ...(Number.isFinite(Number(b.discount)) ? { discount: Number(b.discount), forTotal: body.total } : {}) } };
 	}
-	if (isOff(res, b)) { offNow(mapFormOff(b, API)); return { ok: false, error: { reason: 'failed', code: body.code } }; }
+	if (isOff(res, b)) { offNow(mapFormOff(b, API), 'side'); return { ok: false, error: { reason: 'failed', code: body.code } }; }
 	if (res.status === 429) return { ok: false, error: { reason: 'too_many', code: body.code } };
 	if (res.status === 409 || res.status === 400 || res.status === 404) return { ok: false, error: promoError(b, body.code, body.email) };
 	return { ok: false, error: { reason: 'failed', code: body.code } };

@@ -112,8 +112,15 @@ export default function BookingApp() {
 	const [stateBrand, setStateBrand] = useState<Brand | null>(null);
 	// Owner, 30 Dec (design/form-off): the form is turned off (on load, or the next call the client starts is refused).
 	const [off, setOff] = useState<FormOff | null>(null);
+	// While the client's hold is active, a refused side call (days, promo check) keeps the last data: they can finish
+	// (the server still takes their request). A refused new hold or request switches the page; so does any refused call
+	// once the hold has ended.
+	const holdLive = useRef(false);
 	useEffect(() => {
-		onFormOff((o) => { applyLook({ ...o.look, ...devLook() }, arrival.current.brand ?? null); setOff(o); setLoad('off'); });
+		onFormOff((o, from) => {
+			if (from === 'side' && holdLive.current) return;
+			applyLook({ ...o.look, ...devLook() }, arrival.current.brand ?? null); setOff(o); setLoad('off');
+		});
 		return () => onFormOff(null);
 	}, []);
 	const [draft, setDraft] = useState<Draft>(FIRST_DRAFT);
@@ -393,6 +400,7 @@ export default function BookingApp() {
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
 	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
 	holdTokenRef.current = hold.token;
+	holdLive.current = hold.state.s === 'active';
 	// The hold line (owner, 24 Dec): a tinted box above the receipt (desktop and the "View details" sheet), above the Pay bar (phone).
 	const holdLine = (up: boolean, className = '') => stepNo === 3 && <HoldBar state={hold.state} left={hold.left} minutes={settings?.payment?.holdMinutes ?? 15} onAgain={hold.again} className={className} up={up} />;
 	// Pay waits for an active hold (online payment only; "Send request" has no hold).
@@ -420,7 +428,8 @@ export default function BookingApp() {
 		if (!product) return null;
 		// Final API: {code, kind, productId, total (before the promo), email?}.
 		const email = stepNo === 3 && !allErrors.email ? d.email.trim() : '';
-		return { code, kind: 'booking', productId: product.id, total: estimateTotal(d, product, day) ?? 0, ...(email ? { email } : {}) };
+		// Backend 6db8335: the active hold's token, so the code can still be checked while the form is off.
+		return { code, kind: 'booking', productId: product.id, total: estimateTotal(d, product, day) ?? 0, ...(email ? { email } : {}), ...(hold.token ? { holdToken: hold.token } : {}) };
 	};
 	const applyPromo = async (code: string): Promise<PromoError | null> => {
 		const body = promoBody(code);
