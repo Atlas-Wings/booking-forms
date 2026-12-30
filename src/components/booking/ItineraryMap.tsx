@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import { HAS_GOOGLE, loadGoogle } from '../../lib/maps';
 import type { Itinerary, Product } from '../../lib/types';
 import type { Draft } from './model';
-import { currentLook } from '../../lib/appearance';
+import { currentLook, ON_ACCENT } from '../../lib/appearance';
 import { T } from '../../config/copy';
 import { useIsPhone } from './ui';
 
@@ -21,7 +21,7 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 	useEffect(() => {
 		let gone = false;
 		let cleanup = () => {};
-		const accent = currentLook().accent;
+		const look = currentLook(), accent = look.accent, onAccent = ON_ACCENT[look.accentText];
 		const line: [number, number][] = it.route ?? it.stops.map((s) => [s.lat, s.lng]);
 		if (HAS_GOOGLE) {
 			loadGoogle().then((g) => {
@@ -31,7 +31,7 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 				const info = new g.maps.InfoWindow();
 				const bounds = new g.maps.LatLngBounds();
 				it.stops.forEach((s, i) => {
-					const m = new g.maps.Marker({ map, position: { lat: s.lat, lng: s.lng }, title: s.name, label: { text: String(i + 1), color: '#fff', fontWeight: '700', fontSize: '12px' },
+					const m = new g.maps.Marker({ map, position: { lat: s.lat, lng: s.lng }, title: s.name, label: { text: String(i + 1), color: onAccent, fontWeight: '700', fontSize: '12px' },
 						icon: { path: g.maps.SymbolPath.CIRCLE, scale: 11, fillColor: accent, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2.5 } });
 					m.addListener('click', () => { info.setContent(`<b>${i + 1}. ${esc(s.name)}</b>`); info.open({ map, anchor: m }); });
 					bounds.extend(m.getPosition());
