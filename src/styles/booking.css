@@ -1394,11 +1394,10 @@ html[dir=rtl] .lk-hr { background: linear-gradient(270deg, transparent, #dfe2e7 
 .oc-w-n { text-align: start; }
 /* "Plus de dates" (French, phone) is wider than its chip: the label wraps inside it. */
 @media (max-width: 767px) { .dchip.more b { max-width: 100%; white-space: normal; justify-content: center; text-align: center; line-height: 1.15; } }
-/* Owner, 30 Dec: the car rows have the option ticket's corners (follow Corners); nothing else changes. The line
-   between two rows is drawn on its own (a border-top on a rounded row would bend at its ends), same place and colour. */
+/* Owner, 30 Dec: the car rows have the option ticket's corners (follow Corners). No line between two rows (owner:
+   "I don't want to have a separator between them"): a 4px gap instead, so a hovered and a chosen row never touch. */
 .vcard, .vcard.on { border-radius: calc(14.5 * var(--u) * var(--rk)); }
-.vcard + .vcard, .vcard.on + .vcard { border-top: 0; margin-top: 1px; }
-.vcard + .vcard::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--line); pointer-events: none; }
+.vcard + .vcard, .vcard.on + .vcard { border-top: 0; margin-top: calc(4 * var(--u)); }
 /* The (i) popover hangs from the notice box's end edge (the centred (i) moved; in Arabic it opened off screen). */
 .hold > .hold-info { position: static; }
 .hold > .hold-info .hold-pop { right: 0; left: auto; }
