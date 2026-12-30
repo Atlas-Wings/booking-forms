@@ -245,7 +245,9 @@ export const EN = {
 	openHoursT: 'Time slot',
 	openHoursS: 'Come any time',
 	openHoursLine: (w: string) => `Time slot: ${w}`,
-	windowLine: (from: string, to: string) => `${from}–${to}`,
+	// Owner, 30 Dec: a window that ends the next day says so (18:00–00:00 = until midnight, without it).
+	windowLine: (from: string, to: string) => `${from}–${to}${to < from && to !== '00:00' ? ' (next day)' : ''}`,
+	nextDay: (t: string) => `${t} (next day)`,
 	seatsLeft: (n: number) => (n === 0 ? 'No seats left on this date' : `Only ${n} seat${n === 1 ? '' : 's'} left on this date`),
 	ticketsAfterOption: 'Choose an option first: the tickets depend on it.',
 	rangeNext: (from: number, price: string) => `From ${from} tickets: ${price} each`,

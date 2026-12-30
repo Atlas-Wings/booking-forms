@@ -224,6 +224,15 @@ export function optionDay(optionId: string, day: DayAvailability | null | undefi
 /** Open hours (no start times, windows instead): the visitor comes any time in the windows; no time is sent. */
 export const isOpenHours = (o: { windows?: { from: string; to: string }[]; startTimes: string[] } | null | undefined) => !!o?.windows?.length && !o.startTimes.length;
 /** Owner, 30 Dec (design/option-times): no time is asked or sent: Time slot windows, or "No time" (a date only). */
+/** Owner, 30 Dec: a start time on the next calendar day (nextDayTimes), its label, and its real moment. */
+export const isNextDay = (o: { nextDayTimes?: string[] } | null | undefined, t: string) => !!t && !!o?.nextDayTimes?.includes(t);
+export const timeLabel = (o: { nextDayTimes?: string[] } | null | undefined, t: string) => (isNextDay(o, t) ? T.nextDay(t) : t);
+export function momentOf(date: string, t: string, nextDay: boolean): Date {
+	const at = fromKey(date);
+	if (nextDay) at.setDate(at.getDate() + 1);
+	at.setHours(+t.slice(0, 2), +t.slice(3, 5), 0, 0);
+	return at;
+}
 export const noTimeAsked = (o: { windows?: { from: string; to: string }[]; startTimes: string[]; noTime?: boolean } | null | undefined) => isOpenHours(o) || !!o?.noTime;
 
 /** Sync with the back office (22 Dec): the option's seats left that day (null = no limit, or not known). */
@@ -421,7 +430,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 	else if (option && !option.startTimes.includes(d.time)) e.time = T.errTimeList;
 	else if (d.date) {
 		const w = bookingWindow(s.minNoticeHours, s.bookAheadMonths);
-		if (d.date === toKey(w.minDay) && d.time < `${pad(w.min.getHours())}:${pad(w.min.getMinutes())}`) e.time = T.errTimeSoon(s.minNoticeHours);
+		if (momentOf(d.date, d.time, isNextDay(option, d.time)) < w.min) e.time = T.errTimeSoon(s.minNoticeHours);
 	}
 	// Owner, 22 Dec: no minimum or maximum per people type (children-only bookings are fine); only the option's
 	// people per booking, the seats left and the Form settings max apply.
@@ -595,8 +604,8 @@ export function freeUntil(d: Draft, product: Product): string | null {
 	const opt = optionOf(d, product);
 	const time = isOpenHours(opt) ? opt!.windows![0].from : opt?.noTime ? '00:00' : d.time;
 	if (!h || !d.date || !time) return null;
-	const at = fromKey(d.date);
-	at.setHours(+time.slice(0, 2), +time.slice(3, 5));
+	// A next-day start time (or a window's start, always on the chosen day) counts from its real moment.
+	const at = momentOf(d.date, time, !isOpenHours(opt) && !opt?.noTime && isNextDay(opt, time));
 	at.setTime(at.getTime() - h * 3600_000);
 	const mon = new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(at);
 	return `${at.getDate()} ${mon}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;

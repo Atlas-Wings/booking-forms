@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
@@ -378,7 +378,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											) : (
 												<>
 													<small className="oc-th">{T.chooseStart}</small>
-													<TimeChips value={on ? draft.time : ''} times={o.startTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
+													<TimeChips value={on ? draft.time : ''} times={o.startTimes} nextDay={o.nextDayTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
 														label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
 												</>
 											)}
@@ -1027,7 +1027,7 @@ function WhenLines({ product, draft, short, day = null }: { product: Product; dr
 			{isOpenHours(option)
 				? <li><Ic n="Clock" size={14.5} /><span className="ell" title={option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', ')}>{T.openHoursLine(option!.windows!.map((w) => T.windowLine(w.from, w.to)).join(', '))}{dur && ` · ${dur}`}</span></li>
 				: option?.noTime ? (dur && <li><Ic n="Clock" size={14.5} /><span>{dur}</span></li>) /* "No time": the length only, if any */
-				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time || T.noTime}{dur && ` · ${dur}`}</span></li>}
+				: <li><Ic n="Clock" size={14.5} /><span className={draft.time ? '' : 'muted'}>{draft.time ? timeLabel(option, draft.time) : T.noTime}{dur && ` · ${dur}`}</span></li>}
 			{group ? <li><Ic n="People" size={14.5} /><span className="ell">{group}</span></li>
 				: <li><Ic n="People" size={14.5} /><span className={`ell${n ? '' : ' muted'}`} title={people}>{n ? (short ? (option?.vehicles ? T.travelersN(n) : T.ticketsN(n)) : <bdi>{people}</bdi>) : T.noTickets}</span></li>}
 			{!short && (product.pickup.available || option?.pickup) && <li><Ic n="Location" size={14.5} /><span className="ell" title={pickupText(product, draft)}>{pickupText(product, draft)}</span></li>}

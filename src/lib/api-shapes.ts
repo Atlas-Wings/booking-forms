@@ -33,7 +33,7 @@ export interface ServerForm {
 		subCategory?: { id?: string; name?: string } | null;
 		currency?: string;
 		priceFrom?: number | null;
-		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[];
+		options?: { id?: string; name?: string; description?: string | null; durationMinutes?: number | null; startTimes?: string[]; nextDayTimes?: string[] | null;
 			scheduleMode?: string | null; windows?: { from?: string; to?: string }[] | null;
 			included?: string[]; notIncluded?: string[];
 			prices?: { peopleType?: string; price?: number; oldPrice?: number | null }[];
@@ -128,7 +128,13 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		name: str(o.name, T.optionDefault),
 		description: str(o.description) || null,
 		durationMinutes: typeof o.durationMinutes === 'number' && o.durationMinutes > 0 ? o.durationMinutes : null,
-		startTimes: [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))].sort(),
+		// Owner, 30 Dec: the server's order (evening times, then the next day's), not sorted by clock; next-day times after.
+		...(() => {
+			const all = [...new Set((o.startTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))];
+			const nd = [...new Set((o.nextDayTimes ?? []).map((t) => str(t)).filter((t) => HHMM.test(t)))];
+			if (!nd.length) return { startTimes: all.sort(), nextDayTimes: [] as string[] };
+			return { startTimes: [...all.filter((t) => !nd.includes(t)), ...nd], nextDayTimes: nd };
+		})(),
 		prices,
 		oldPrices,
 		// Time slots: the windows, valid (a start time list is ignored then). Owner, 30 Dec: an end earlier than the

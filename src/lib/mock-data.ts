@@ -136,6 +136,9 @@ const PRODUCTS: Record<string, Product> = {
 			// Owner, 30 Dec (option times): a Time slot window past midnight, and "No time" (a date only).
 			{ id: 'opt_night', name: 'Night under the stars — Agafay camp', description: 'Dinner, music and stargazing. Come any time in the evening.', durationMinutes: null,
 				startTimes: [], windows: [{ from: '18:00', to: '03:00' }], prices: { adult: 35, child: 20, infant: 0 }, included: ['Dinner', 'Fire show'], notIncluded: ['Transport'] },
+			// Owner, 30 Dec (Backend 7927b10): start times after midnight belong to the evening's day.
+			{ id: 'opt_party', name: 'Desert night party', description: 'Music under the stars; the last shuttle leaves at 01:00.', durationMinutes: 180,
+				startTimes: ['21:00', '23:00', '00:00', '01:00'], nextDayTimes: ['00:00', '01:00'], prices: { adult: 25, child: 15, infant: 0 }, included: ['Shuttle', 'Show'], notIncluded: [] },
 			{ id: 'opt_pass', name: 'Hammam day pass', description: 'Valid all day on the date you choose.', durationMinutes: null, noTime: true,
 				startTimes: [], prices: { adult: 18, child: 10, infant: 0 }, included: ['Hammam and scrub'], notIncluded: [] },
 		],

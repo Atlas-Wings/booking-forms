@@ -167,18 +167,25 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 }
 
 /** The start times of the chosen option, as chips. On the first bookable day, times under the minimum notice are off. */
-export function TimeChips({ value, onChange, times, date, win, settings, disabled, label = T.time }: {
-	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean; label?: string;
+export function TimeChips({ value, onChange, times, date, win, settings, disabled, label = T.time, nextDay = [] }: {
+	value: string; onChange: (v: string) => void; times: string[]; date: string; win: { min: Date; minDay: Date }; settings: FormSettings; disabled?: boolean; label?: string; nextDay?: string[];
 }) {
-	const minTime = date && date === toKey(win.minDay) ? `${pad(win.min.getHours())}:${pad(win.min.getMinutes())}` : '';
+	// Owner, 30 Dec: a next-day time ("01:00 (next day)") is on the following calendar day: too soon by its real moment.
+	const soon = (t: string) => {
+		if (!date) return false;
+		const at = fromKey(date);
+		if (nextDay.includes(t)) at.setDate(at.getDate() + 1);
+		at.setHours(+t.slice(0, 2), +t.slice(3, 5), 0, 0);
+		return at < win.min;
+	};
 	return (
 		<div className="times" role="group" aria-label={label}>
 			{times.map((t) => {
-				const off = !!minTime && t < minTime;
+				const off = soon(t);
 				return (
 					<button type="button" key={t} className={`tchip${t === value ? ' on' : ''}`} disabled={disabled || off} aria-pressed={t === value}
 						title={off ? T.tooSoon(settings.minNoticeHours) : undefined} onClick={() => onChange(t)}>
-						<b className="num">{t}</b>
+						<b className="num">{nextDay.includes(t) ? T.nextDay(t) : t}</b>
 					</button>
 				);
 			})}

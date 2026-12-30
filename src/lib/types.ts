@@ -53,6 +53,10 @@ export interface ProductOption {
 	/** Owner, 30 Dec (design/option-times): server scheduleMode "none": the client picks a date only; no time is asked,
 	 *  shown or sent. A window may pass midnight ("18:00"–"03:00" ends the next day). */
 	noTime?: boolean;
+	/** Owner, 30 Dec (Backend 7927b10): start times that fall on the NEXT calendar day ("01:00" after the evening ones).
+	 *  Shown "01:00 (next day)"; the date sent stays the chosen day; notice and free cancellation count from the real
+	 *  moment. */
+	nextDayTimes?: string[];
 	/** A guide the client can add (options[].guide: provided and not included): its price per booking, its type
 	 *  (driver, local, certified, cookingInstructor) and languages. null = none for sale (none, or included). */
 	guide?: OptionGuide | null;
