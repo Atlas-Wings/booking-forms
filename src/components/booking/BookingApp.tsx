@@ -762,7 +762,7 @@ export default function BookingApp() {
 	if (loading) return <div className="page-load" role="status" aria-live="polite"><span className="page-spin" aria-hidden /><span className="sr-only">{T.legalLoading}</span></div>;
 
 	return (
-		<div className="bf">
+		<div className={full ? 'bf is-full' : 'bf'}>
 			<header className="top">
 				<div className="top-in">
 					{/* Owner, 26 Dec (Art direction's header): brand lockup ("by" the provider) · step dots · language + help.
