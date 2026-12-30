@@ -313,15 +313,43 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		if (Math.abs(d) > 1) box.scrollBy({ left: d, behavior: smooth && !calm ? 'smooth' : 'auto' });
 	};
+	// Owner, 30 Dec ("it scrolls the content down or up instead of staying put"): the tapped ticket stays where it is,
+	// on every frame. A ticket ABOVE it closes at once (an animated close above would move it); only the tapped ticket and
+	// those after it animate (a ticket growing down doesn't move its own top). The page is corrected before each paint:
+	// in this layout effect, then by a ResizeObserver for 2 s (the itinerary map, prices, fonts that come later), until
+	// the client scrolls. Where the page can't scroll (its top or its end), the room is kept: the freed space above the
+	// ticket, or the page's old height; both go when that changes nothing on screen (or when the client scrolls).
 	const snap = useRef<{ h: Map<string, number>; id: string; top: number; doc: number } | null>(null);
-	const letGo = useRef<(() => void) | null>(null); // the last change's "keep the page height" listener
+	const keepers = useRef<{ stop: () => void; flush: () => void } | null>(null);
+	// The tickets as they are at the very start of a click or key press (before anything of the form runs): the place
+	// to keep is where the ticket was under the finger, even while an earlier tap's animation still moves it.
+	const atInput = useRef<{ t: number; tops: Map<string, number>; h: Map<string, number>; doc: number } | null>(null);
+	useEffect(() => {
+		const rec = () => {
+			const box = optsRef.current;
+			if (!box) return;
+			const tops = new Map<string, number>(), h = new Map<string, number>();
+			box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => { const c = w.querySelector<HTMLElement>('.ocard'); if (c && w.dataset.id) { tops.set(w.dataset.id, w.getBoundingClientRect().top); h.set(w.dataset.id, c.getBoundingClientRect().height); } });
+			atInput.current = { t: performance.now(), tops, h, doc: document.documentElement.scrollHeight };
+		};
+		document.addEventListener('click', rec, true);
+		document.addEventListener('keydown', rec, true);
+		return () => { document.removeEventListener('click', rec, true); document.removeEventListener('keydown', rec, true); };
+	}, []);
 	const takeSnap = (id: string) => {
 		const box = optsRef.current;
 		const wrap = box?.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(id)}"]`);
 		if (!box || !wrap) return;
-		const h = new Map<string, number>();
-		box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => { const c = w.querySelector<HTMLElement>('.ocard'); if (c && w.dataset.id) h.set(w.dataset.id, c.getBoundingClientRect().height); });
-		snap.current = { h, id, top: wrap.getBoundingClientRect().top, doc: document.documentElement.scrollHeight };
+		const fresh = atInput.current && performance.now() - atInput.current.t < 100 ? atInput.current : null;
+		atInput.current = null;
+		const h = fresh?.h ?? new Map<string, number>();
+		if (!fresh) box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => { const c = w.querySelector<HTMLElement>('.ocard'); if (c && w.dataset.id) h.set(w.dataset.id, c.getBoundingClientRect().height); });
+		const top = fresh?.tops.get(id) ?? wrap.getBoundingClientRect().top;
+		const doc = fresh?.doc ?? document.documentElement.scrollHeight;
+		keepers.current?.flush(); // the last tap's held room goes (and its corrections stop)
+		keepers.current = null;
+		box.querySelectorAll<HTMLElement>('.ocard').forEach((c) => { c.getAnimations?.().forEach((a) => a.cancel()); c.style.overflow = ''; }); // a second quick tap: the first one's animations end here
+		snap.current = { h, id, top, doc };
 	};
 	useLayoutEffect(() => {
 		const s = snap.current;
@@ -330,15 +358,28 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		if (!s || !box) return;
 		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		const wrap = box.querySelector<HTMLElement>(`.oc-wrap[data-id="${CSS.escape(s.id)}"]`);
-		// A shorter page (a ticket closed, the option's itinerary map gone) would make the browser pull the page down when
-		// it is scrolled to its end. The page keeps its old height until that can't happen any more (or the client scrolls).
-		letGo.current?.();
-		letGo.current = null;
 		const page = box.closest<HTMLElement>('.bf');
-		const keep = !!page && document.documentElement.scrollHeight < s.doc - 1;
-		if (keep) page!.style.minHeight = `${s.doc}px`;
-		const hold = () => { if (wrap) { const d = wrap.getBoundingClientRect().top - s.top; if (Math.abs(d) > .5) window.scrollBy({ top: d, behavior: 'instant' }); } };
-		if (!calm) box.querySelectorAll<HTMLElement>('.oc-wrap').forEach((w) => {
+		if (!wrap || !page) return;
+		// The page keeps (at least) its height of the tap: a shorter page would pull it down at its end.
+		const minH = Math.max(s.doc, parseFloat(page.style.minHeight) || 0);
+		page.style.minHeight = `${minH}px`;
+		// The freed space kept above the ticket when the page can't scroll up far enough (near its top).
+		let room = 0;
+		const roomEl = phone ? box : wrap; // phone: the whole row (the tickets' tops stay in line)
+		const setRoom = (n: number) => { room = Math.max(0, n); roomEl.style.marginTop = room > 0.5 ? `${room}px` : ''; };
+		const hold = () => {
+			const d = wrap.getBoundingClientRect().top - s.top;
+			if (Math.abs(d) <= 0.5) return;
+			const y = window.scrollY;
+			window.scrollBy({ top: d, behavior: 'instant' });
+			const left = d - (window.scrollY - y); // what scrolling could not do
+			if (left < -0.5) setRoom(room - left); // moved up at the page's top: keep the space above it
+			else if (left > 0.5 && room > 0) { const take = Math.min(room, left); setRoom(room - take); } // moved down: give room back first
+		};
+		const all = [...box.querySelectorAll<HTMLElement>('.oc-wrap')];
+		const at = all.indexOf(wrap);
+		if (!calm) all.forEach((w, i) => {
+			if (!phone && i < at) return; // above the tapped ticket: no animation (it would move the ticket)
 			const c = w.querySelector<HTMLElement>('.ocard');
 			const from = w.dataset.id ? s.h.get(w.dataset.id) : undefined;
 			if (!c || from === undefined) return;
@@ -349,35 +390,55 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		});
 		hold();
 		slideTo(s.id, true);
-		const release = () => {
-			if (!keep || !page) return;
-			const held = page.style.minHeight;
-			// Would the page still reach this point without the extra height? (read before the browser moves it)
-			const fits = (at: number) => {
+		// Later changes (the option's map and prices, fonts, the price part's width): corrected after layout, before paint.
+		const ro = new ResizeObserver(() => hold());
+		[page, box, ...all, ...[...(page.querySelectorAll<HTMLElement>('.col > *, .side > *'))]].forEach((el) => ro.observe(el));
+		const until = window.setTimeout(() => stop(), 2000);
+		const intent = () => stop(); // the client scrolls: the page is theirs again
+		const opts = { passive: true, capture: true } as const;
+		const onKey = (e: KeyboardEvent) => { if (['PageDown', 'PageUp', 'Home', 'End', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key) && !(e.target as HTMLElement)?.closest?.('input, textarea, [role=radiogroup]')) stop(); };
+		window.addEventListener('wheel', intent, opts);
+		window.addEventListener('touchmove', intent, opts);
+		window.addEventListener('keydown', onKey, true);
+		let stopped = false;
+		let onScroll: (() => void) | null = null;
+		// The kept room and height go when that changes nothing on screen: the space above when the page has scrolled at
+		// least that far (removed and scrolled back in the same frame), the height when the page still reaches this point.
+		const tidy = () => {
+			const y = window.scrollY;
+			if (room > 0.5 && y >= room) { const r = room; setRoom(0); window.scrollTo({ top: y - r, behavior: 'instant' }); }
+			if (page.style.minHeight) {
+				const y2 = window.scrollY, held = page.style.minHeight;
 				page.style.minHeight = '';
-				const ok = at <= document.documentElement.scrollHeight - window.innerHeight + 1;
-				if (!ok) { page.style.minHeight = held; window.scrollTo({ top: at, behavior: 'instant' }); }
-				return ok;
-			};
-			if (fits(window.scrollY)) return;
-			// Let go when the client scrolls up far enough (the end of the page comes back by itself then).
-			let y = window.scrollY;
-			const onScroll = () => {
-				const at = window.scrollY;
-				if (at >= y) { y = at; return; }
-				y = at;
-				if (fits(at)) window.removeEventListener('scroll', onScroll);
-			};
-			window.addEventListener('scroll', onScroll, { passive: true });
-			letGo.current = () => window.removeEventListener('scroll', onScroll);
+				if (y2 > document.documentElement.scrollHeight - window.innerHeight + 1) { page.style.minHeight = held; window.scrollTo({ top: y2, behavior: 'instant' }); }
+			}
+			return room <= 0.5 && !page.style.minHeight;
 		};
-		if (calm) { release(); return; }
-		const end = performance.now() + 240;
-		let raf = 0;
-		const step = () => { hold(); if (performance.now() < end) raf = requestAnimationFrame(step); else release(); };
-		raf = requestAnimationFrame(step);
-		return () => cancelAnimationFrame(raf);
-	}, [draft.optionId]);
+		function stop() {
+			if (stopped) return;
+			stopped = true;
+			window.clearTimeout(until);
+			ro.disconnect();
+			window.removeEventListener('wheel', intent, opts);
+			window.removeEventListener('touchmove', intent, opts);
+			window.removeEventListener('keydown', onKey, true);
+			if (tidy()) return;
+			onScroll = () => { if (tidy() && onScroll) { window.removeEventListener('scroll', onScroll); onScroll = null; } };
+			window.addEventListener('scroll', onScroll, { passive: true });
+		}
+		keepers.current = {
+			stop,
+			// A new tap: stop, and give the kept room back now (scrolled back where the page can, so nothing moves).
+			flush: () => {
+				stop();
+				if (onScroll) { window.removeEventListener('scroll', onScroll); onScroll = null; }
+				if (room > 0.5) { const y = window.scrollY, r = room; setRoom(0); window.scrollTo({ top: Math.max(0, y - r), behavior: 'instant' }); }
+				// the page's kept height stays: the new tap keeps the larger one, and lets it go the same way
+			},
+		};
+		if (calm) stop();
+	}, [draft.optionId]); // eslint-disable-line react-hooks/exhaustive-deps
+	useEffect(() => () => keepers.current?.flush(), []);
 	// Owner, 30 Dec: "Free cancellation" stays on one line: the price part is as wide as that line (in this language,
 	// font and size) or the widest price, never narrower than before. The notches and the cut follow (--tw).
 	const probeRef = useRef<HTMLSpanElement>(null);
@@ -477,7 +538,15 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 								    "Choose start time:" and the chips. Middle: what's included. Right, after the dashed cut (two
 								    notches): the price, "for 2 people", Free cancellation. Phone: the same parts stacked. */}
 								<div className="tk-in">
-									<label className="oc-a" htmlFor={rid}>
+									{/* Owner, 30 Dec: a click on the ticket's text or radio picks it here, and the radio gets the focus without
+									    scrolling (the browser's own label click focused it and could scroll the page a few pixels first). */}
+									<label className="oc-a" htmlFor={rid} onClick={(e) => {
+										if ((e.target as HTMLElement).tagName === 'INPUT') return; // the radio's own click (keyboard: Space)
+										e.preventDefault();
+										if (dis || shut) return;
+										pick();
+										document.getElementById(rid)?.focus({ preventScroll: true });
+									}}>
 										<input id={rid} type="radio" className="sr-only" name="option" value={o.id} checked={on} disabled={dis || shut}
 											aria-describedby={shut ? `${rid}-x` : undefined} onChange={() => pick()} />
 										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />

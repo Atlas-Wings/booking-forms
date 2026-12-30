@@ -777,7 +777,7 @@ export default function BookingApp() {
 						{!loading && s && <LangButton value={lang} options={load === 'off' ? (off?.languages ?? []).filter(isUiLang) : langOptions} onChange={(c) => { if (!isUiLang(c)) return; changeLang(c); if (s.languages.includes(c)) setDraft((d) => ({ ...d, language: c })); }} />}
 						{helpWa ? (
 							<a className="help" href={helpWa} target="_blank" rel="noopener noreferrer" aria-label={T.helpWa}>
-								<Ic n="Whatsapp" size={14.5} /><span className="desk-only">{T.help}</span>
+								<Ic n="Whatsapp" size={15.5} /><span className="desk-only">{T.help}</span>
 							</a>
 						) : <span className="tb-ic phone-only" aria-hidden />}
 					</span>
