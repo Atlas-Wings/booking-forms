@@ -96,7 +96,8 @@ html { scroll-behavior: smooth; }
 .steps a.on { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: calc(3.5 * var(--u)); } .steps a.past { color: var(--good); }
 .top-r { margin-left: auto; display: flex; align-items: center; gap: calc(14.5 * var(--u)); font-size: calc(12.5 * var(--u)); flex: none; }
 .top .sec { display: inline-flex; align-items: center; gap: calc(5.5 * var(--u)); color: var(--muted); }
-.help { display: inline-flex; align-items: center; gap: calc(5.5 * var(--u)); height: calc(34 * var(--u)); padding: 0 calc(12.5 * var(--u)); border: 1px solid var(--line); border-radius: calc(9 * var(--u) * var(--rk)); color: var(--ink); font-weight: 600; text-decoration: none; } .help svg { color: #16a34a; }
+/* Owner, 30 Dec (same header): the Help button exactly as the transfer form's (36 high, corners 10, white, its green). */
+.help { display: inline-flex; align-items: center; gap: calc(5.5 * var(--u)); height: calc(36 * var(--u)); padding: 0 calc(12.5 * var(--u)); border: 1px solid var(--line); border-radius: calc(10 * var(--u) * var(--rk)); background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; } .help svg { color: #22a55b; }
 
 /* page */
 .wrap { max-width: calc(1080 * var(--u)); margin: 0 auto; padding: calc(25 * var(--u)) calc(21.5 * var(--u)) calc(72 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) calc(342 * var(--u)); gap: calc(43 * var(--u)); align-items: start; }
@@ -360,7 +361,7 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 	.top-in { height: calc(50.5 * var(--u)); padding: 0 calc(11 * var(--u)); gap: calc(7 * var(--u)); }
 	.tb-t { flex: 1; min-width: 0; text-align: center; font-size: calc(14.5 * var(--u)); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tb-ic { all: unset; box-sizing: border-box; cursor: pointer; width: calc(36 * var(--u)); height: calc(36 * var(--u)); display: grid !important; place-items: center; color: var(--ink); flex: none; }
-	.top-r { margin-left: 0; gap: 0; } .help { width: calc(36 * var(--u)); height: calc(36 * var(--u)); padding: 0; border: 0; justify-content: center; } .help svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+	.top-r { margin-left: 0; gap: 0; } .help { width: calc(36 * var(--u)); padding: 0; justify-content: center; } /* phone: the transfer form's square icon button (its border, corners and icon size) */
 	.ph-hero { display: block; position: relative; padding: calc(16 * var(--u)) calc(14.5 * var(--u)) calc(3.5 * var(--u)); }
 	.ph-tint { position: absolute; left: 0; right: 0; top: 0; height: calc(135 * var(--u)); overflow: hidden; background: linear-gradient(135deg, var(--brand-light) 0%, var(--brand) 55%, var(--brand-deep) 100%); }
 	.ph-sumcard { position: relative; margin-top: calc(36 * var(--u)); padding: calc(14.5 * var(--u)); border-radius: calc(14.5 * var(--u) * var(--rk)); background: #fff; box-shadow: 0 calc(5.5 * var(--u)) calc(21.5 * var(--u)) calc(-7 * var(--u)) rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: calc(11 * var(--u)); }
