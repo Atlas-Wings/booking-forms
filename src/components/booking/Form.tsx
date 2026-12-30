@@ -14,6 +14,7 @@ import { cleanLegalHtml, getLegalList, getLegalPage, pickLegal, type LegalRef } 
 import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
+import { FONTS, inkOn } from '../../lib/appearance';
 import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
@@ -257,6 +258,18 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		cards.forEach((c) => ro.observe(c));
 		return () => ro.disconnect();
 	}, [phone, product.options.length, draft.optionId, draft.date, draft.people]);
+	// Owner, 30 Dec: a ribbon's width depends on its text and own font: the option's name clears exactly that (phone).
+	useEffect(() => {
+		const box = optsRef.current;
+		if (!box) return;
+		const ribs = [...box.querySelectorAll<HTMLElement>('.oc-rib')];
+		const measure = () => ribs.forEach((r) => r.closest<HTMLElement>('.oc-wrap')?.style.setProperty('--ribw', `${r.offsetWidth}px`));
+		measure();
+		document.fonts?.ready.then(measure);
+		const ro = new ResizeObserver(measure);
+		ribs.forEach((r) => ro.observe(r));
+		return () => ro.disconnect();
+	}, [product.options]);
 	// The position dots: the card nearest the scroller's left edge.
 	const onOptsScroll = () => {
 		const box = optsRef.current;
@@ -373,7 +386,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 								</div>
 								<span className="tk-perf" aria-hidden />
 							</div>
-							{o.ribbon && <span className="oc-rib">{o.ribbon}</span>}
+							{/* Owner, 30 Dec: the option's own ribbon colour (words dark or white by contrast) and font; the form's
+							    font stays behind it for the letters it lacks (Arabic). */}
+							{o.ribbon && <span className="oc-rib" title={o.ribbon}
+								style={{ ...(o.ribbonColor ? { '--rib': o.ribbonColor, '--rib-ink': inkOn(o.ribbonColor) } : {}), ...(o.ribbonFont ? { fontFamily: `${FONTS[o.ribbonFont]}, var(--font)` } : {}) } as CSSProperties}>{o.ribbon}</span>}
 							</div>
 						);
 					})}

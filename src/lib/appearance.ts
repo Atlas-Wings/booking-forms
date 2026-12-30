@@ -104,6 +104,14 @@ export function currentLook(): Look {
 	return parseLook({ accent: cs.getPropertyValue('--accent').trim(), size: Number.isFinite(s) ? Math.round(s * 100) : 90, font, header: document.documentElement.dataset.header, corners: document.documentElement.dataset.corners, background: document.documentElement.dataset.bg, carPanel: document.documentElement.style.getPropertyValue('--car-panel').trim() });
 }
 
+/** Owner, 30 Dec: the words on a coloured strip (the option's ribbon): dark or white, whichever contrasts more. */
+export function inkOn(hex: string): string {
+	const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	const dark = 0.0177; // #1d1d1f
+	return (L + 0.05) / (dark + 0.05) > 1.05 / (L + 0.05) ? '#1d1d1f' : '#ffffff';
+}
+
 const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
 /** Stripe's Payment Element styled like the form's own fields (booking.css .in): the sizes at 90 % × the size, the
