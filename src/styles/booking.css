@@ -1218,7 +1218,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
    as the back office: a 3:2 box; the panel 15.1667%–62.3333% across, full height, corners 9.894% / 7%; the image fits
    the whole box (files are 600 × 400). Old images still carry a painted panel until they are uploaded again. */
 .vcard .vc-img:not(.none) { position: relative; overflow: hidden; }
-.vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--accent); }
+.vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--car-panel, var(--accent)); } /* owner, 30 Dec: Form settings → appearance.carPanel, else the accent */
 .vcard .vc-img:not(.none) img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
 .vcard.dis .vc-img:not(.none)::before { background: var(--line); }
 /* Owner, 26 Dec: the car's "Not available for …" note is rose text and its icon, no pill; the radios sit on the top
