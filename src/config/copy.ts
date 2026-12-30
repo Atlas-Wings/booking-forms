@@ -266,7 +266,9 @@ export const EN = {
 	pickupLaterP: 'Add your pickup location at least 24 hours before your activity (ideally sooner) so your activity provider can accommodate you. We will contact you on WhatsApp.',
 	pickupLaterLine: 'Pickup: decide later',
 	pickupNotYet: 'Pickup: not chosen yet',
-	pickupT: 'Pickup point',
+	pickupT: 'Do you know where you want to be picked up?',
+	/** The short name of the pickup choice (screen readers: its radio groups), as the title was. */
+	pickupPointT: 'Pickup point',
 	pickupS: 'Where should we pick you up? Search your hotel or riad, or tap the map to drop a pin.',
 	pickupSNoSearch: 'Tap the map where we should pick you up (your hotel or riad). You can drag the pin.',
 	pickupPlacesS: 'Choose where we pick you up.',

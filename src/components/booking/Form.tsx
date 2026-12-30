@@ -390,10 +390,11 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 }
 
 /** The words of the zone picker: pickup (places or radius) and drop-off (batch 13, radius only). */
-const ZONE_TEXT = {
-	pickup: { t: T.pickupT, s: T.pickupS, sNo: T.pickupSNoSearch, note: T.pickupAddressNote, map: T.pickupMap, free: T.pickupFree, outT: T.pickupOutT },
-	dropoff: { t: T.dropoffT, s: T.dropoffS, sNo: T.dropoffSNoSearch, note: T.dropoffAddressNote, map: T.dropoffMap, free: T.dropoffFree, outT: T.dropoffOutT },
-};
+// Read at render time: T follows the chosen language (a module-level copy stayed English).
+const zoneText = (kind: 'pickup' | 'dropoff') => ({
+	pickup: { t: T.pickupT, a: T.pickupPointT, s: T.pickupS, sNo: T.pickupSNoSearch, note: T.pickupAddressNote, map: T.pickupMap, free: T.pickupFree, outT: T.pickupOutT },
+	dropoff: { t: T.dropoffT, a: T.dropoffT, s: T.dropoffS, sNo: T.dropoffSNoSearch, note: T.dropoffAddressNote, map: T.dropoffMap, free: T.dropoffFree, outT: T.dropoffOutT },
+})[kind];
 
 /** The pickup point (kind "pickup") or the drop-off point (kind "dropoff") of an option with zones: a list of
  *  places (pickup only), or an address search (Google key) and a map with the center and the rings where the
@@ -401,7 +402,7 @@ const ZONE_TEXT = {
 export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, dis }: { kind: 'pickup' | 'dropoff' } & Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'settings' | 'dis'>) {
 	const rule = kind === 'pickup' ? pickupRule(draft, product) : dropoffRule(draft, product);
 	const value = draft[kind];
-	const tx = ZONE_TEXT[kind];
+	const tx = zoneText(kind);
 	const money = moneyFmt(product.currency);
 	const [q, setQ] = useState(value?.address ?? '');
 	const [sugs, setSugs] = useState<Suggestion[]>([]);
@@ -431,7 +432,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 			<h2>{tx.t}</h2>
 			{kind === 'pickup' ? (
 				// Owner, 23 Dec: one card like "Pay with" (two rows, a divider); only the chosen row opens. "Now" = the pickup as before; "Decide later" = a note.
-				<div className="pm pk-when" role="radiogroup" aria-label={tx.t}>
+				<div className="pm pk-when" role="radiogroup" aria-label={tx.a}>
 					<div className={`pm-r${now ? ' on' : ''}`}>
 						<label className="pm-t">
 							<input type="radio" name="pickup-when" className="sr-only" checked={now} disabled={dis} aria-describedby={errors[kind] && !when ? `${id}-when-err` : undefined} onChange={() => up({ pickupLater: false })} /* not marked: the point gets its own check later */ />
@@ -440,7 +441,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 						{now && <div className="pm-b">
 							<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 							{rule.mode === 'places' ? (
-								<div className="pk-places" role="radiogroup" aria-label={tx.t}>
+								<div className="pk-places" role="radiogroup" aria-label={tx.a}>
 									{rule.places.map((p) => {
 										const on = value?.placeId === p.id;
 										return (
@@ -508,7 +509,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 				<>
 			<p className="sub">{rule.mode === 'places' ? T.pickupPlacesS : HAS_GOOGLE ? tx.s : tx.sNo}</p>
 			{rule.mode === 'places' ? (
-				<div className="pk-places" role="radiogroup" aria-label={tx.t}>
+				<div className="pk-places" role="radiogroup" aria-label={tx.a}>
 					{rule.places.map((p) => {
 						const on = value?.placeId === p.id;
 						return (
