@@ -91,6 +91,10 @@ export const EN = {
 	errTimeSoon: (h: number) => `Too soon: book at least ${h === 1 ? '1 hour' : `${h} hours`} ahead.`,
 	// Owner, 30 Dec (option notice): the chosen day is too soon for this option's own notice.
 	errOptionSoon: (h: number) => `This option must be booked at least ${h === 1 ? '1 hour' : `${h} hours`} ahead. Choose a later date or another option.`,
+	// Owner, 30 Dec (from the website): what the trip page sent but can't be used.
+	siteDateNo: (day: string) => `${day} can't be booked. Choose another day.`,
+	siteMax: (n: number) => `Up to ${n} people per booking: we kept ${n}.`,
+	siteKids: 'Choose the tickets for the children.',
 	errTickets: 'Add at least 1 ticket.',
 	errTicketsMax: 'Too many people for one booking.',
 	errTicketsBad: 'Check the number of tickets.',

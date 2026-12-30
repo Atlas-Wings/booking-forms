@@ -1542,3 +1542,8 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .stp-wrap { min-width: max-content; }
 .top-in > .lk { min-width: 0; } .lk-t { min-width: 0; } .lk-by { min-width: 0; } .lk-by b { min-width: 0; white-space: nowrap; }
 .lk-n { max-width: min(calc(240 * var(--u)), 100%); }
+
+/* Owner, 30 Dec (from the website): a calm note above the form when the trip page's date or travellers can't be used. */
+.site-notes { display: flex; flex-direction: column; gap: calc(6 * var(--u)); margin: 0 0 calc(18 * var(--u)); }
+.site-note { display: flex; align-items: flex-start; gap: calc(8 * var(--u)); margin: 0; padding: calc(10 * var(--u)) calc(12 * var(--u)); border-radius: calc(10 * var(--u) * var(--rk)); background: var(--line-2); color: var(--ink); font-size: calc(13 * var(--u)); line-height: 1.4; }
+.site-note svg { flex: none; color: var(--muted); margin-top: calc(1 * var(--u)); }

@@ -33,6 +33,11 @@ export interface Draft {
 	guidePrice?: number | null;
 	/** The saved guide was turned off and that changed the price: told in the receipt and the guide section. */
 	guideGone?: boolean;
+	/** Owner, 30 Dec (from the website): the travellers the client chose on the trip page, used for the tickets when
+	 *  an option is picked (adults → the adult type, children → the child type), while the group size is still theirs. */
+	fromSite?: { adults: number; children: number };
+	/** The website's children found no fitting ticket type: the client chooses theirs (told above the form). */
+	kidsLeft?: boolean;
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
 	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}).
@@ -94,6 +99,25 @@ function requestGuide(d: Draft, product: Product): { id?: string; languages?: st
 	if (!g) return null;
 	const languages = guideLangsOf(d, product).map((l) => l.code);
 	return optionOf(d, product)?.guidesApi && g.id ? { id: g.id, languages } : { languages };
+}
+/** Owner, 30 Dec (from the website): the option's tickets for the trip page's adults and children, by the product's own
+ *  rules: adults → the adult type, children → the child type (by its ages); one type for everyone = all in it; vehicles
+ *  or travellers = the number of people. No fitting child type: the children are left for the client (never a wrong
+ *  price). Each type's limits apply. null = nothing to set (no option, no types). */
+export function siteTickets(product: Product, optionId: string, adults: number, children: number): { tickets: Tickets; kidsLeft: boolean } | null {
+	const o = product.options.find((x) => x.id === optionId);
+	if (!o) return null;
+	const n = adults + children;
+	const types = typesOf(product, optionId);
+	if (o.vehicles || (types.length === 1 && types[0].code === TRAVELER)) return { tickets: { [TRAVELER]: n }, kidsLeft: false };
+	if (!types.length) return null;
+	const t: Tickets = Object.fromEntries(types.map((x) => [x.code, 0]));
+	if (types.length === 1) { t[types[0].code] = Math.min(n, types[0].maxCount || n); return { tickets: t, kidsLeft: false }; }
+	const adultT = types.find((x) => x.code === 'adult') ?? types.find((x) => (x.minAge ?? 0) >= 12 && x.maxAge === null) ?? types[0];
+	const childT = types.find((x) => x !== adultT && x.code === 'child') ?? types.find((x) => x !== adultT && x.maxAge !== null && x.maxAge < 18 && (x.minAge ?? 0) >= 2) ?? null;
+	t[adultT.code] = Math.min(adults, adultT.maxCount || adults);
+	if (childT && children) t[childT.code] = Math.min(children, childT.maxCount || children);
+	return { tickets: t, kidsLeft: children > 0 && !childT };
 }
 /** Owner, 30 Dec (option notice): an option's minimum notice in hours (its own if the server sends it, else the
  *  general one). */
