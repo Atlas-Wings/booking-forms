@@ -1422,3 +1422,12 @@ html[lang="ar"] { --font-ar: 'Cairo Variable'; }
 @media (max-width: 767px) { .form-off { margin-top: calc(48 * var(--u)); } .form-off h1 { font-size: calc(21 * var(--u)); } .btn-wa { width: 100%; } }
 /* Owner, 30 Dec: the footer lists every legal page; on a phone it wraps between pages, never inside a name. */
 .bf-foot .foot-l { white-space: nowrap; }
+/* Owner, 30 Dec: the notice flows as one line of text (centred): a long text wraps, and the (i) stays glued to its last
+   word (no space between them, so no break), never alone on a line. */
+.hold:not(.hold-x) { display: block; }
+.hold:not(.hold-x) > .hold-i { display: inline-grid; vertical-align: calc(-3 * var(--u)); margin-inline-end: calc(5.5 * var(--u)); }
+.hold:not(.hold-x) > .hold-t { display: inline; }
+.hold-end { white-space: nowrap; }
+.hold .hold-end > .hold-info { display: inline-flex; vertical-align: middle; margin-inline-start: calc(3 * var(--u)); position: static; }
+.hold .hold-end > .hold-info .hold-pop { right: 0; left: auto; white-space: normal; }
+html[dir=rtl] .hold .hold-end > .hold-info .hold-pop { right: auto; left: 0; }
