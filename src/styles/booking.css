@@ -1483,3 +1483,11 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 	.oc-wrap.has-rib > .ocard.v2.sm .oc-pr { padding-top: calc(39 * var(--u)); } /* clear of the ribbon */
 	.oc-wrap:has(> .ocard.v2.sm) .oc-rib { max-width: calc(max(calc(140 * var(--u)), var(--twf, 0px)) - 6 * var(--u)); }
 }
+/* Owner, 30 Dec (design/pay-logos): the brands' own logos in "Pay with", in place of the home-made tiles and names
+   (Google Pay 20u × 48.2u, PayPal 19u × 67.3u). Never recoloured, framed or mirrored (Arabic: ltr); a greyed row
+   ("Coming soon", "Not available on this device") only dims the logo. */
+.pm-logo { flex: none; display: block; direction: ltr; transform: none; }
+.gp-logo { width: calc(48.2 * var(--u)); height: calc(20 * var(--u)); }
+.pp-logo { width: calc(67.3 * var(--u)); height: calc(19 * var(--u)); }
+.pm-r.dis .pm-logo { opacity: .45; }
+.paym-g { flex: none; align-self: center; width: calc(34 * var(--u)); height: calc(14 * var(--u)); direction: ltr; }

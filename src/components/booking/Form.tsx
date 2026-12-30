@@ -188,7 +188,9 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 			{/* Batch 12, like Headout's "Select your payment method": the ways to pay (all on Stripe's page) and the lock line. */}
 			<div className="paym">
 				<span className="paym-l"><Ic n="Lock1" size={12.5} />{T.payS}</span>
-				<span className="paym-c" aria-label={T.payMethodsT}>{['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay'].map((m) => <i key={m}>{m}</i>)}</span>
+				<span className="paym-c" aria-label={T.payMethodsT}>{['Visa', 'Mastercard', 'Amex', 'Apple Pay'].map((m) => <i key={m}>{m}</i>)}
+					{/* Owner, 30 Dec (design/pay-logos): Google Pay's own logo, never in a frame. */}
+					<img className="paym-g" src="/pay/gpay.svg" width={34} height={14} alt="Google Pay" /></span>
 			</div>
 			{pay.fullOk ? (
 				<div className="paybox" role="radiogroup" aria-label={T.payT}>

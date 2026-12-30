@@ -98,8 +98,9 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 					<span className="pm-t">
 						<input type="radio" name="paymethod" className="sr-only" disabled />
 						<span className="radio" />
-						<span className="pp" aria-hidden>P</span>
-						<b>{T.payPaypal}</b>
+						{/* Owner, 30 Dec (design/pay-logos): PayPal's own logo replaces the tile and the name (kept for screen readers). */}
+						<img className="pm-logo pp-logo" src="/pay/paypal.svg" width={67} height={19} alt="" aria-hidden="true" />
+						<span className="sr-only">{T.payPaypal}</span>
 						<span className="soon"><Ic n="Clock" size={11} />{T.soon}</span>
 					</span>
 				</div>
@@ -230,8 +231,11 @@ function WalletRow({ kind, on, onPick, onGone, wallet, stripeKey, amount, curren
 			<label className="pm-t">
 				<input type="radio" name="paymethod" className="sr-only" checked={on} disabled={disabled || avail === false} onChange={onPick} />
 				<span className={`radio${on ? ' on' : ''}`} />
-				{kind === 'gpay' ? <span className="gp-mark" aria-hidden>G</span> : <span className="ap-mark" aria-hidden><Ic n="Apple" v="Bold" size={12.5} /></span>}
-				<b>{w.name()}</b>
+				{/* Owner, 30 Dec (design/pay-logos): Google Pay's own logo replaces the tile and the name (kept for screen readers).
+				    Apple Pay keeps its tile and words until Apple's file is here. */}
+				{kind === 'gpay'
+					? <><img className="pm-logo gp-logo" src="/pay/gpay.svg" width={48} height={20} alt="" aria-hidden="true" /><span className="sr-only">{w.name()}</span></>
+					: <><span className="ap-mark" aria-hidden><Ic n="Apple" v="Bold" size={12.5} /></span><b>{w.name()}</b></>}
 				{avail === false && <span className="pm-na">{T.payGpayNa}</span>}
 			</label>
 			<div className={`pm-b${on ? '' : ' fold'}`} aria-hidden={!on || undefined}>
