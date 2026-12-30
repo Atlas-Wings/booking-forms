@@ -1196,7 +1196,7 @@ function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: {
 		<section className={`sec-b gd-sec${errors.guide ? ' has-err' : ''}`} id="s-guide" data-field="guide">
 			<h2>{guide.included ? T.guideSecTIncl : T.guideSecT}</h2>
 			<label className={`add gd-row${on ? ' on' : ''}${guide.included ? ' req' : ''}`}>
-				<span className="add-i" aria-hidden><Ic n="Teacher" size={16} /></span>
+				<span className="add-i" aria-hidden><Ic n="GuideFlag" size={16} /></span>
 				<span className="two grow">
 					<b className="ell" title={T.guideT(guide.type)}>{T.guideT(guide.type)}</b>
 					<small>{guide.included ? T.guideSubIncl : on ? T.guideSubOn : T.guideSubOff}</small>
