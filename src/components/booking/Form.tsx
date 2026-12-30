@@ -1,7 +1,7 @@
 // The one-page form, v3 "Headout style" (design/booking-form/v3-headout-style, owner approved 9 Dec 2026):
 // product header, the sections (date strip, option tickets with their times, tickets, pickup, add-ons, your details, payment, send),
 // the summary card with the receipt shape (sticky on desktop), the phone hero card, bottom bar and details sheet.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
@@ -14,7 +14,7 @@ import { cleanLegalHtml, getLegalList, getLegalPage, pickLegal, type LegalRef } 
 import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
-import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, GUIDE_MAX_LANGS, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+import { addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
 	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
@@ -1145,17 +1145,23 @@ function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: {
 	const money = moneyFmt(product.currency);
 	const on = guide.included || !!draft.guide;
 	const picked = guideLangsOf(draft, product);
-	const full = picked.length >= GUIDE_MAX_LANGS;
 	const names = picked.map((l) => l.label).join(', ');
-	const toggle = (code: string) => {
-		const cur = picked.map((l) => l.code);
-		onLangs(cur.includes(code) ? cur.filter((c) => c !== code) : full ? cur : [...cur, code]);
+	// Owner, 30 Dec: one language, as a radio: picking another replaces it (no limit state, nothing greyed).
+	const pick = (code: string) => { if (picked[0]?.code !== code) onLangs([code]); };
+	const cur = Math.max(0, guide.languages.findIndex((l) => l.code === picked[0]?.code));
+	const onKey = (e: ReactKeyEvent<HTMLDivElement>) => {
+		const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+		if (!d || disabled) return;
+		e.preventDefault();
+		const rtl = document.documentElement.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft');
+		const n = guide.languages.length, i = (cur + (rtl ? -d : d) + n) % n;
+		pick(guide.languages[i].code);
+		(e.currentTarget.children[i] as HTMLElement | undefined)?.focus();
 	};
-	const hint = <span className={`gd-hint${full && guide.languages.length > GUIDE_MAX_LANGS ? ' max' : ''}`}><Ic n="InfoCircle" size={12.5} v="Bold" />{full && guide.languages.length > GUIDE_MAX_LANGS ? T.guideMax : T.guidePick}</span>;
+	const hint = <span className="gd-hint"><Ic n="InfoCircle" size={12.5} v="Bold" />{T.guidePick}</span>;
 	return (
 		<section className={`sec-b gd-sec${errors.guide ? ' has-err' : ''}`} id="s-guide" data-field="guide">
-			<h2>{T.guideSecT}</h2>
-			<p className="sub">{guide.included ? T.guideSecSIncl : T.guideSecS}</p>
+			<h2>{guide.included ? T.guideSecTIncl : T.guideSecT}</h2>
 			<label className={`add gd-row${on ? ' on' : ''}${guide.included ? ' req' : ''}`}>
 				<span className="add-i" aria-hidden><Ic n="Teacher" size={16} /></span>
 				<span className="two grow">
@@ -1171,12 +1177,12 @@ function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: {
 			</label>
 			{on && (
 				<div className="gd-body">
-					{!guide.included && <div className="gd-h"><b>{T.guideLangsT}</b>{hint}</div>}
-					<div className="gd-tiles" role="group" aria-label={T.guideLangsT}>
-						{guide.languages.map((l) => {
-							const sel = picked.some((p) => p.code === l.code), off = !sel && full;
+					<div className="gd-h"><b id="gd-h">{T.guideLangsT}</b>{hint}</div>
+					<div className="gd-tiles" role="radiogroup" aria-labelledby="gd-h" onKeyDown={onKey}>
+						{guide.languages.map((l, i) => {
+							const sel = picked[0]?.code === l.code;
 							return (
-								<button type="button" key={l.code} role="checkbox" aria-checked={sel} disabled={disabled || off} className={`gd-t${sel ? ' on' : ''}${off ? ' off' : ''}`} onClick={() => toggle(l.code)}>
+								<button type="button" key={l.code} role="radio" aria-checked={sel} tabIndex={i === cur ? 0 : -1} disabled={disabled} className={`gd-t${sel ? ' on' : ''}`} onClick={() => pick(l.code)}>
 									{GUIDE_FLAG[l.code] ? <Flag iso={GUIDE_FLAG[l.code]} /> : <span className="gd-globe" aria-hidden><Ic n="Global" size={12.5} v="Linear" /></span>}
 									<span className="gd-n ell">{l.label}</span>
 									<span className="gd-cb" aria-hidden>{sel && <Ic n="TickSquare" size={14} v="Bold" />}</span>
@@ -1186,7 +1192,7 @@ function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: {
 					</div>
 					<div className="gd-f">
 						{picked.length > 0 && <span className="gd-ok"><Ic n="TickCircle" size={13.5} v="Bold" />{guide.included ? T.guideYours(names) : T.guideAdded(names)}</span>}
-						{guide.included ? hint : picked.length > 0 && <b className="num gd-plus">+{money(guide.price ?? 0)}</b>}
+						{!guide.included && picked.length > 0 && <b className="num gd-plus">+{money(guide.price ?? 0)}</b>}
 					</div>
 				</div>
 			)}

@@ -66,7 +66,8 @@ export function hasExtras(d: Draft, product: Product): boolean {
 /** The option's guide when it is on: included (always), or for sale and switched on by the client. */
 export const guideOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide ?? null; return g && (g.included || d.guide) ? g : null; };
 /** Owner, 25 Dec: a client picks at most 2 of the guide's languages. */
-export const GUIDE_MAX_LANGS = 2;
+/** Owner, 30 Dec: the client picks one language (was up to 2; the server still accepts 2, an old draft keeps the first). */
+export const GUIDE_MAX_LANGS = 1;
 /** The picked languages that the option's guide speaks (in the guide's order). */
 export const guideLangsOf = (d: Draft, product: Product) => { const g = optionOf(d, product)?.guide; return g ? g.languages.filter((l) => (d.guideLangs ?? []).includes(l.code)).slice(0, GUIDE_MAX_LANGS) : []; };
 /** The date strip starts on the first bookable day; a date further on moves it (the date sits 4th). */
