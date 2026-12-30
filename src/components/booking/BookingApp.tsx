@@ -33,7 +33,7 @@ function startLang(): UiLang {
 	return 'en';
 }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, FIELD_ORDER, freeUntil, hasExtras, isOpenHours, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct';
@@ -295,6 +295,13 @@ export default function BookingApp() {
 		return date && typeof st === 'object' ? st.days[date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
 	}, [months]);
 	const day: DayAvailability | null = draft.date && typeof dayState === 'object' ? dayState.days[draft.date] ?? { status: 'closed', priceFrom: null, prices: null } : null;
+	// Owner, 30 Dec: a picked car that no longer fits the group is cleared (it is hidden now); the first car that fits
+	// is then shown as chosen (chosenVehicle), so the price always matches the car shown. One that fits again comes back.
+	useEffect(() => {
+		const rule = product ? vehicleRule(draft, product) : null;
+		const picked = rule?.vehicles.find((v) => v.id === draft.vehicleId);
+		if (picked && !vehicleRow(picked, seatCount(draft), draft.optionId, day)) setDraft((d) => (d.vehicleId === picked.id ? { ...d, vehicleId: '' } : d));
+	}, [product, draft, day]);
 	// A saved draft's date is checked too: load its month even if the picker shows another one.
 	useEffect(() => { if (load === 'ok' && monthOfDate && !months[monthOfDate]) loadMonth(monthOfDate); }, [load, monthOfDate, months, loadMonth]);
 

@@ -240,8 +240,6 @@ export const FR: Copy = {
 	errNoVehicle: 'Aucun véhicule ne prend autant de personnes. Choisissez moins ou plus de personnes.',
 	errVehicle: 'Choisissez une voiture',
 	errVehiclePick: (n) => `Votre voiture ne convient pas pour ${n} voyageur${s(n)}. Choisissez une autre voiture.`,
-	vehicleNotFor: (n, max) => `Non disponible pour ${n} voyageur${s(n)} · ${max} places maximum`,
-	vehicleFrom: (from) => `À partir de ${from} voyageurs`,
 	errVehicleGone: "Ce véhicule n'est plus proposé. Choisissez-en un autre.",
 	errVehicleSmall: "Ce véhicule n'est pas proposé pour autant de personnes. Choisissez-en un autre.",
 

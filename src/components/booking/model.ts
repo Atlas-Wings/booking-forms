@@ -654,8 +654,8 @@ export function chosenVehicle(d: Draft, product: Product, day: DayAvailability |
 	if (!rule) return null;
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
-	// Owner, 24 Dec: a car the client picked that no longer fits the group is unselected (null: they pick another);
-	// with no pick yet, the first car that fits, in the back office's order, is shown as chosen.
-	if (picked) return fits(rule, picked, n) ? picked : null;
+	// Owner, 30 Dec: a car that doesn't fit the group is hidden; a picked one that no longer fits is cleared
+	// (BookingApp) and the preselect rule applies again: the first car that fits, in the back office's order.
+	if (picked && vehicleRow(picked, n, d.optionId, day)) return picked;
 	return rule.vehicles.find((v) => vehicleRow(v, n, d.optionId, day)) ?? null;
 }

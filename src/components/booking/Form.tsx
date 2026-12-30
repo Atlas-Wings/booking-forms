@@ -572,7 +572,7 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis, 
 	return (
 		<>
 			{/* Owner, 23 Dec: step 2 starts with the car of a vehicle option. */}
-			{optionOf(draft, product)?.vehicles && <VehicleCards draft={draft} up={up} touch={touch} errors={errors} product={product} day={day} dis={dis} />}
+			{optionOf(draft, product)?.vehicles && <VehicleCards draft={draft} up={up} touch={touch} errors={errors} product={product} day={day} dis={dis} helpWa={settings.helpWhatsapp ?? null} />}
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<Safety draft={draft} product={product} errors={errors} disabled={dis} onChange={(kind, n) => { up({ safety: { ...(draft.safety ?? {}), [kind]: n } }); touch('safety'); }} />
@@ -755,30 +755,28 @@ function RangeHint({ ranges, n, optionId, day, money }: { ranges: SeatRange[]; n
 /** byVehicle (batch 13; batch 18): the vehicles that have a price row for the group size (the people stepper in the
  *  receipt), cheapest first, each with that row's price for the whole vehicle: "€100 for 1–4 people" (old price
  *  struck if set). The cheapest is shown as chosen until the client picks another. No vehicle for N: says so. */
-function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'day' | 'dis'>) {
+function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: Pick<StepFieldProps, 'draft' | 'up' | 'touch' | 'errors' | 'product' | 'day' | 'dis'> & { helpWa: string | null }) {
 	const rule = optionOf(draft, product)!.vehicles!;
 	const money = moneyFmt(product.currency);
 	const n = seatCount(draft);
 	const chosen = chosenVehicle(draft, product, day);
-	// Owner, 24 Dec: the cars in the back office's order; one that doesn't fit the group stays in its place, greyed out
-	// with a note why.
-	const all = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day) }));
-	const offered = all.filter((x) => x.r);
-	const pics = rule.vehicles.some((v) => v.imageUrl);
-	const why = (v: VehicleCard) => (n > v.maxPeople ? T.vehicleNotFor(n, v.maxPeople) : v.ranges.length && n < v.ranges[0].from ? T.vehicleFrom(v.ranges[0].from) : T.vehicleNotFor(n, v.maxPeople));
+	// Owner, 30 Dec: only the cars that fit the group, in the back office's order (one that doesn't fit is hidden, and
+	// comes back when the group changes). None fits: one line says so, with the WhatsApp help.
+	const offered = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day)! })).filter((x) => x.r);
+	const pics = offered.some(({ v }) => v.imageUrl);
+	const wa = waLink(helpWa, `${T.noVehicleT(n)}: ${product.name}`);
 	const err = errors.vehicle;
 	return (
 		<section className={`sec-b${err ? ' has-err' : ''}`} id="s-vehicles" data-field="vehicle">
 			<h2>{T.chooseVehicle}</h2>
-			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}</span></p>}
-			{all.length > 0 && (
+			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}{wa && <> <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a></>}</span></p>}
+			{offered.length > 0 && (
 				<div className={`vehs${errors.tickets || err ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle} aria-describedby={err ? 'veh-err' : undefined}>
-					{all.map(({ v, r }) => {
-						const on = !!r && chosen?.id === v.id;
-						const off = !r;
+					{offered.map(({ v, r }) => {
+						const on = chosen?.id === v.id;
 						return (
-							<label key={v.id} className={`vcard${on ? ' on' : ''}${off ? ' dis' : ''}`}>
-								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis || off}
+							<label key={v.id} className={`vcard${on ? ' on' : ''}`}>
+								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
 									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id }); touch('vehicle'); }} />
 								<span className={`radio${on ? ' on' : ''}`} />
 								{/* Owner, 24 Dec: the class's image as uploaded (its green panel is baked in); a class without one shows a
@@ -787,14 +785,11 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis }: Pick<Step
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
 									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
-									{off && <small className="vc-off" id={`veh-${v.id}`}><Ic n="InfoCircle" size={11.5} />{why(v)}</small>}
 								</span>
-								{r && (
-									<span className="vc-p">
-										<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>
-										<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r.from, r.to)}</small>
-									</span>
-								)}
+								<span className="vc-p">
+									<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>
+									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r.from, r.to)}</small>
+								</span>
 							</label>
 						);
 					})}

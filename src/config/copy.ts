@@ -250,8 +250,6 @@ export const EN = {
 	errNoVehicle: 'No vehicle takes this many people. Choose fewer or more people.',
 	errVehicle: 'Choose a car',
 	errVehiclePick: (n: number) => `Your car doesn't fit ${n} ${n === 1 ? 'traveler' : 'travelers'}. Choose another car.`,
-	vehicleNotFor: (n: number, max: number) => `Not available for ${n} ${n === 1 ? 'traveler' : 'travelers'} · up to ${max} seats`,
-	vehicleFrom: (from: number) => `From ${from} travelers`,
 	errVehicleGone: 'This vehicle is no longer offered. Please choose another one.',
 	errVehicleSmall: 'This vehicle is not offered for this many people. Please choose another one.',
 

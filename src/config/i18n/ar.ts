@@ -250,8 +250,6 @@ export const AR: Copy = {
 	errNoVehicle: 'لا توجد مركبة تتسع لهذا العدد. اختر عددًا أقل أو أكثر من الأشخاص.',
 	errVehicle: 'اختر سيارة',
 	errVehiclePick: (n) => `سيارتك لا تتسع لـ ${travelers(n)}. اختر سيارة أخرى.`,
-	vehicleNotFor: (n, max) => `غير متاحة لـ ${travelers(n)} · حتى ${seats(max)}`,
-	vehicleFrom: (from) => `ابتداءً من ${travelers(from)}`,
 	errVehicleGone: 'لم تعد هذه المركبة معروضة. يرجى اختيار مركبة أخرى.',
 	errVehicleSmall: 'هذه المركبة غير معروضة لهذا العدد من الأشخاص. يرجى اختيار مركبة أخرى.',
 

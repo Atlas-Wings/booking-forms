@@ -618,7 +618,6 @@ label.pr { cursor: pointer; } .pr.on { background: var(--brand-soft); } .pr.on .
 .vc-p small { font-size: calc(11.5 * var(--u)); color: var(--muted); } .vc-p b { font-size: calc(15.5 * var(--u)); }
 .vc-t { color: var(--ink) !important; font-weight: 600; }
 .vc-x { color: var(--bad) !important; }
-.vcard.dis { cursor: not-allowed; background: var(--line-2); } .vcard.dis b { color: var(--faint); } .vcard.dis .radio { background: var(--line-2); }
 .loadf .vcard { background: var(--sk) !important; border-color: transparent !important; }
 @media (max-width: 767px) {
 	.vcard { padding: calc(11 * var(--u)) calc(12.5 * var(--u)); gap: calc(9 * var(--u)); }
@@ -1041,7 +1040,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vc-img { flex: none; position: relative; display: grid; place-items: center; width: calc(92 * var(--u)); height: calc(56 * var(--u)); padding: calc(4 * var(--u)) calc(6 * var(--u)); border-radius: calc(9 * var(--u) * var(--rk)); background: linear-gradient(160deg, var(--brand-soft), var(--brand-tint)); color: var(--brand); overflow: hidden; }
 .vc-img img { width: 100%; height: 100%; object-fit: contain; }
 .vcard.on .vc-img { background: linear-gradient(160deg, #fff, var(--brand-soft)); }
-.vcard.dis .vc-img { filter: grayscale(1); opacity: .55; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(46 * var(--u)); padding: calc(3 * var(--u)) calc(4.5 * var(--u)); } }
 
 
@@ -1059,8 +1057,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 @media (max-width: 767px) { .vc-img { width: calc(72 * var(--u)); height: calc(48 * var(--u)); } }
 /* Owner, 24 Dec (car cards): a car that doesn't fit the group stays in the list, greyed out and not selectable, with
    a short note why (minimal styling: the card's look waits for the new "Choose your car" design). */
-.vcard.dis .vc-img img { filter: grayscale(1); opacity: .5; } .vcard.dis .two small { color: var(--faint); }
-.vcard .two small.vc-off { color: var(--muted); font-weight: 600; margin-top: calc(2 * var(--u)); align-items: flex-start; } .vcard .two small.vc-off svg { margin-top: .2em; }
 .novh + .vehs { margin-top: calc(9 * var(--u)); }
 /* Owner, 24 Dec ("Choose your car", Art direction's option B, plain): no card border, no ticket shape. Plain rows
    split by one straight line: the big car image as uploaded (whole, at its own 3:2 ratio, nothing behind or around it),
@@ -1073,7 +1069,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard.on { border: 0; background: color-mix(in oklab, var(--brand-soft) 70%, #fff); }
 .vcard.on + .vcard { border-top: 1px solid var(--line); }
 .vcard:has(input:focus-visible) { outline-offset: calc(-2 * var(--u)); }
-.vcard.dis { background: none; }
 .vcard .vc-img { order: 0; width: calc(210 * var(--u)); height: calc(140 * var(--u)); padding: 0; overflow: visible; background: none; border-radius: 0; }
 .vcard .vc-img img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
 .vcard .vc-img.none { background: var(--line-2); border-radius: calc(11 * var(--u) * var(--rk)); }
@@ -1082,9 +1077,6 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard .two small { font-size: calc(12.5 * var(--u)); }
 .vcard .vc-p { order: 2; } .vcard .vc-p b { font-size: calc(19 * var(--u)); }
 .vcard > .radio { order: 3; flex: none; }
-.vcard .two small.vc-off { align-self: flex-start; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); padding: calc(3 * var(--u)) calc(9 * var(--u)); border: 1px solid #f6d2df; border-radius: 99px; background: #fdf1f5; color: #8f1747; font-weight: 600; font-size: calc(11.5 * var(--u)); white-space: normal; }
-.vcard .two small.vc-off svg { margin: 0; color: #c2185b; flex: none; }
-.vcard.dis .vc-img img { filter: grayscale(1); opacity: .45; } .vcard.dis b, .vcard.dis .two small:not(.vc-off) { color: var(--faint); }
 @media (max-width: 767px) {
 	.vcard { display: grid; grid-template-columns: calc(124 * var(--u)) minmax(0, 1fr) auto; grid-template-areas: "img two radio" "img price radio"; align-items: center; column-gap: calc(12.5 * var(--u)); row-gap: calc(4 * var(--u)); padding: calc(12.5 * var(--u)) calc(7 * var(--u)); }
 	.vcard .vc-img { grid-area: img; width: calc(124 * var(--u)); height: calc(83 * var(--u)); }
@@ -1221,10 +1213,8 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .vcard .vc-img:not(.none) { position: relative; overflow: hidden; }
 .vcard .vc-img:not(.none)::before { content: ""; position: absolute; left: 15.1667%; width: 47.1667%; top: 0; height: 100%; border-radius: 9.894% / 7%; background: var(--car-panel, var(--accent)); } /* owner, 30 Dec: Form settings → appearance.carPanel, else the accent */
 .vcard .vc-img:not(.none) img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
-.vcard.dis .vc-img:not(.none)::before { background: var(--line); }
 /* Owner, 26 Dec: the car's "Not available for …" note is rose text and its icon, no pill; the radios sit on the top
    row: the option card's beside its title, the car row's at the top of the row. */
-.vcard .two small.vc-off { padding: 0; border: 0; background: none; color: #8f1747; }
 .oc-rd { align-self: start; margin-top: calc(17.5 * var(--u)); }
 .vcard > .radio { align-self: flex-start; margin-top: calc(10 * var(--u)); }
 @media (max-width: 767px) {
