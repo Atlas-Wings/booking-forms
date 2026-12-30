@@ -6,7 +6,7 @@ import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind }
 import { BOOKING_CONFIG } from '../../config/booking';
 import { intlLocale, T } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
-import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
+import type { OptionGuide, Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
 import { MIN_SEARCH, newSearch, resolvePlace, SEARCH_PAUSE, searchPlaces, useMapsMode, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
@@ -15,8 +15,8 @@ import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
-import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen } from './model';
+import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -495,7 +495,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						// Owner, 22 Dec: an option closed that day, or that can't take the group (its people per booking,
 						// seats left, last price range, largest vehicle), is greyed with the reason.
 						const fit = st === 'open' ? optionFit(product, settings, o.id, draft.people, day) : null;
-						const shut = st !== 'open' || !!fit;
+						// Owner, 30 Dec (option notice): the chosen day is too soon for this option's own notice: greyed with its hours.
+						// (before "closed": the server closes an option on days too soon for it, and the hours are the real reason)
+						const soon = !fit && tooSoonFor(o, draft.date, settings) ? T.tooSoon(noticeOf(o, settings)) : null;
+						const shut = st !== 'open' || !!fit || !!soon;
 						// Its price for the group (a "from" price for age types: the ages come after).
 						const gp = shut ? null : groupPrice(product, o.id, draft.people, day);
 						const unit = leadLabel(product, o.id);
@@ -568,7 +571,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 											) : (
 												<>
 													<small className="oc-th">{T.chooseStart}</small>
-													<TimeChips value={on ? draft.time : ''} times={o.startTimes} nextDay={o.nextDayTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut}
+													<TimeChips value={on ? draft.time : ''} times={o.startTimes} nextDay={o.nextDayTimes} date={draft.date} win={win} settings={settings} disabled={dis || shut} notice={noticeOf(o, settings)}
 														label={`${T.time}: ${o.name}`} onChange={(v) => pick(v)} />
 												</>
 											)}
@@ -581,7 +584,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										</ul>
 									)}
 									<div className="oc-pr">
-										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
+										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? soon ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
 											: gp && <span className="oc-big" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>
 												{gp.from && <small className="oc-from">{T.from}</small>}
 												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}
@@ -811,7 +814,13 @@ export function ExtraFields({ draft, up, touch, errors, product, settings, dis, 
 			<ZoneBlock kind="pickup" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<ZoneBlock kind="dropoff" draft={draft} up={up} touch={touch} errors={errors} product={product} settings={settings} dis={dis} />
 			<Safety draft={draft} product={product} errors={errors} disabled={dis} onChange={(kind, n) => { up({ safety: { ...(draft.safety ?? {}), [kind]: n } }); touch('safety'); }} />
-			<GuideSection draft={draft} product={product} errors={errors} disabled={dis} onSwitch={(on) => { up({ guide: on }); if (!on) touch('guide'); }}
+			<GuideSection draft={draft} product={product} errors={errors} disabled={dis}
+				onPick={(g) => {
+					// Owner, 30 Dec (multiple guides): the chosen guide (by id), or "" = no guide; a language the new guide speaks stays.
+					const langs = g ? (draft.guideLangs ?? []).filter((c) => g.languages.some((l) => l.code === c)) : [];
+					up({ guide: !!g, guideId: g ? g.id ?? undefined : '', guidePrice: g ? (g.included ? 0 : g.price ?? 0) : null, guideLangs: langs, guideGone: false });
+					if (!g) touch('guide');
+				}}
 				onLangs={(codes) => { up({ guideLangs: codes }); touch('guide'); }} />
 			<AddOns draft={draft} product={product} disabled={dis} onToggle={(id, on) => up({ addOns: on ? [...draft.addOns.filter((x) => x !== id), id] : draft.addOns.filter((x) => x !== id) })} />
 		</>
@@ -1192,7 +1201,7 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		// Batch 19: the safety items, before the guide and the add-ons: "Child seat × 2  €10".
 		for (const x of chosenSafety(draft, product)) lines.push({ k: `s-${x.item.kind}`, label: x.item.name, each: `× ${x.n}`, sum: x.amount > 0 ? money(x.amount) : T.free });
 		// Owner, 25 Dec: "Local guide EN · FR  €25" (or "· Included").
-		if (g) lines.push({ k: 'guide', label: T.guideT(g.type), each: guideLangsOf(draft, product).map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
+		if (g) lines.push({ k: 'guide', label: T.guideLine(g.name || T.guideT(g.type)), each: guideLangsOf(draft, product).map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
 		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
@@ -1370,69 +1379,138 @@ function Safety({ draft, product, errors, disabled, onChange }: { draft: Draft; 
  *  "other" = a globe with the back office's free text. */
 const GUIDE_FLAG: Record<string, string> = { en: 'GB', fr: 'FR', es: 'ES', it: 'IT', ar: 'MA' };
 
-/** Owner, 25 Dec (design/local-guide FINAL2): "Local guide" between Safety and "Enhance your experience". For sale:
- *  "€25 per booking" then a switch; off = the row only; on = the language tiles (1 or 2) and "Guide added · …".
- *  Included: an "Included" pill, a lock and the switch on (locked), no price; the client picks the languages.
- *  No guide on the option: nothing. */
-function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: { draft: Draft; product: Product; errors: Errors; disabled: boolean;
-	onSwitch: (on: boolean) => void; onLangs: (codes: string[]) => void }) {
-	const guide = optionOf(draft, product)?.guide ?? null;
-	if (!guide) return null;
+/** Owner, 25 Dec (design/local-guide FINAL2): the guide section between Safety and "Enhance your experience".
+ *  Owner, 30 Dec (design/multiple-guides): ONE guide = the live switch row (its name, else its type; the type under a
+ *  name; its extra; "Speaks English" for one language, else the language tiles when on). TWO or more = pick one, as
+ *  the car rows (no lines, a 4u gap, rounded rows, the whole row clicks, one native radio group): "No guide" first
+ *  when none is included, else the first included guide is chosen (another guide, never none); the chosen guide's
+ *  language tiles open inside its row; more than 4: "Show all N guides". No guide on the option: nothing. */
+function GuideSection({ draft, product, errors, disabled, onPick, onLangs }: { draft: Draft; product: Product; errors: Errors; disabled: boolean;
+	onPick: (g: OptionGuide | null) => void; onLangs: (codes: string[]) => void }) {
+	const [all, setAll] = useState(false);
+	const gs = guidesOf(draft, product);
+	if (!gs.length) return null;
 	const money = moneyFmt(product.currency);
-	const on = guide.included || !!draft.guide;
+	const chosen = guideOf(draft, product);
 	const picked = guideLangsOf(draft, product);
-	const names = picked.map((l) => l.label).join(', ');
-	// Owner, 30 Dec: one language, as a radio: picking another replaces it (no limit state, nothing greyed).
-	const pick = (code: string) => { if (picked[0]?.code !== code) onLangs([code]); };
-	const cur = Math.max(0, guide.languages.findIndex((l) => l.code === picked[0]?.code));
-	const onKey = (e: ReactKeyEvent<HTMLDivElement>) => {
-		const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-		if (!d || disabled) return;
-		e.preventDefault();
-		const rtl = document.documentElement.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft');
-		const n = guide.languages.length, i = (cur + (rtl ? -d : d) + n) % n;
-		pick(guide.languages[i].code);
-		(e.currentTarget.children[i] as HTMLElement | undefined)?.focus();
+	const langName = (l: { code: string; label: string }) => (l.code === 'other' ? l.label : T.guideLangName(l.code));
+	const title = (g: OptionGuide) => g.name || T.guideT(g.type);
+	const flag = (l: { code: string }) => (GUIDE_FLAG[l.code] ? <Flag key={l.code} iso={GUIDE_FLAG[l.code]} /> : <span key={l.code} className="gd-globe" aria-hidden><Ic n="Global" size={12.5} v="Linear" /></span>);
+	// The extra: a small sparkle (a four-point star), then the text, cut with … (all of it in the tooltip).
+	const extra = (g: OptionGuide) => g.extra && <small className="gd-x ell" title={g.extra}><svg className="gd-sp" viewBox="0 0 12 12" aria-hidden><path d="M6 .8c.4 2.6 1.6 3.8 4.2 4.2v.2C7.6 5.6 6.4 6.8 6 9.4h-.1C5.6 6.8 4.4 5.6 1.8 5.2V5C4.4 4.6 5.6 3.4 5.9.8z" fill="currentColor" /><path d="M10 8.2c.15.9.55 1.3 1.45 1.45v.1c-.9.15-1.3.55-1.45 1.45h-.05c-.15-.9-.55-1.3-1.45-1.45v-.1c.9-.15 1.3-.55 1.45-1.45z" fill="currentColor" /></svg>{g.extra}</small>;
+	const langLine = (g: OptionGuide) => (g.languages.length === 1
+		? <small className="gd-l">{flag(g.languages[0])}{T.guideSpeaks(langName(g.languages[0]))}</small>
+		: <small className="gd-l" title={g.languages.map(langName).join(' · ')}>
+			<span className="gd-fl">{g.languages.slice(0, 3).map(flag)}{g.languages.length > 3 && <i className="gd-more-n">+{g.languages.length - 3}</i>}</span>
+			<span className="ell">{g.languages.map(langName).join(' · ')}</span>
+		</small>);
+	const price = (g: OptionGuide) => (g.included
+		? <span className="gd-inc"><Ic n="TickCircle" size={12.5} v="Bold" />{T.guideIncluded}</span>
+		: <span className="gd-p"><b className="num">{money(g.price ?? 0)}</b><small>{T.guidePerBooking}</small></span>);
+	// The language tiles of the chosen guide (2+ languages): one language, as radios with arrow keys.
+	const tiles = (g: OptionGuide) => {
+		const cur = Math.max(0, g.languages.findIndex((l) => l.code === picked[0]?.code));
+		const pick = (code: string) => { if (picked[0]?.code !== code) onLangs([code]); };
+		const onKey = (e: ReactKeyEvent<HTMLDivElement>) => {
+			const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+			if (!d || disabled) return;
+			e.preventDefault();
+			const rtl = document.documentElement.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft');
+			const n = g.languages.length, i = (cur + (rtl ? -d : d) + n) % n;
+			pick(g.languages[i].code);
+			(e.currentTarget.children[i] as HTMLElement | undefined)?.focus();
+		};
+		return (
+			<>
+				<div className="gd-h"><b id="gd-h">{T.guideLangsT}</b><span className="gd-hint"><Ic n="InfoCircle" size={12.5} v="Bold" />{T.guidePick}</span></div>
+				<div className="gd-tiles" role="radiogroup" aria-labelledby="gd-h" onKeyDown={onKey}>
+					{g.languages.map((l, i) => {
+						const sel = picked[0]?.code === l.code;
+						return (
+							<button type="button" key={l.code} role="radio" aria-checked={sel} tabIndex={i === cur ? 0 : -1} disabled={disabled} className={`gd-t${sel ? ' on' : ''}`} onClick={() => pick(l.code)}>
+								{flag(l)}
+								<span className="gd-n ell">{langName(l)}</span>
+								<span className={`gd-rd${sel ? ' on' : ''}`} aria-hidden /> {/* owner, 30 Dec: one language = the form's round radio */}
+							</button>
+						);
+					})}
+				</div>
+			</>
+		);
 	};
-	const hint = <span className="gd-hint"><Ic n="InfoCircle" size={12.5} v="Bold" />{T.guidePick}</span>;
+	const err = <>{errors.guide && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.guide}</span>}{draft.guideGone && <Notice n={{ t: T.guideGoneT, p: T.guideGoneP }} />}</>;
+
+	if (gs.length === 1) {
+		const g = gs[0];
+		const on = !!chosen;
+		const names = picked.map(langName).join(', ');
+		return (
+			<section className={`sec-b gd-sec${errors.guide ? ' has-err' : ''}`} id="s-guide" data-field="guide">
+				<h2>{g.included ? T.guideSecTIncl : T.guideSecT}</h2>
+				<label className={`add gd-row${on ? ' on' : ''}${g.included ? ' req' : ''}`}>
+					<span className="add-i" aria-hidden><Ic n="GuideFlag" size={16} /></span>
+					<span className="two grow">
+						<b className="ell" title={title(g)}>{title(g)}</b>
+						<small>{g.name ? T.guideT(g.type) : g.included ? T.guideSubIncl : on ? T.guideSubOn : T.guideSubOff}</small>
+						{g.languages.length > 0 && langLine(g)}
+						{extra(g)}
+					</span>
+					{g.included ? <>{price(g)}<span className="gd-lock" aria-hidden><Ic n="Lock1" size={12.5} /></span></> : price(g)}
+					<input type="checkbox" role="switch" className="sr-only" checked={on} disabled={disabled} aria-disabled={g.included || undefined}
+						aria-label={title(g)} onChange={(e) => { if (!g.included) onPick(e.target.checked ? g : null); }} />
+					<span className={`sw${on ? ' on' : ''}`} aria-hidden><span /></span>
+				</label>
+				{on && g.languages.length > 1 && (
+					<div className="gd-body">
+						{tiles(g)}
+						<div className="gd-f">
+							{picked.length > 0 && <span className="gd-ok"><Ic n="TickCircle" size={13.5} v="Bold" />{g.included ? T.guideYours(names) : T.guideAdded(names)}</span>}
+							{!g.included && picked.length > 0 && <b className="num gd-plus">+{money(g.price ?? 0)}</b>}
+						</div>
+					</div>
+				)}
+				{err}
+			</section>
+		);
+	}
+
+	const incl = gs.some((g) => g.included);
+	// More than 4 guides: the first 4 (and the chosen one) until "Show all".
+	const shown = all || gs.length <= 4 ? gs : gs.filter((g, i) => i < 4 || g === chosen);
+	const row = (g: OptionGuide | null) => {
+		const on = g === chosen;
+		const key = g?.id ?? (g ? `g${gs.indexOf(g)}` : 'none');
+		return (
+			<div key={key} className={`gd-opt${on ? ' on' : ''}`}>
+				<label className="gd-oa">
+					<input type="radio" className="sr-only" name="guide-pick" value={key} checked={on} disabled={disabled} onChange={() => onPick(g)} />
+					<span className="gd-ti" aria-hidden>{g ? <Ic n="GuideFlag" size={17} /> : <Ic n="Minus" size={15} v="Linear" />}</span>
+					<span className="gd-tx">
+						<b className="gd-nm ell" title={g ? title(g) : undefined}>{g ? title(g) : T.guideNone}</b>
+						{!g && <small>{T.guideNoneSub}</small>}
+						{g?.name && <small>{T.guideT(g.type)}</small>}
+						{g && g.languages.length > 0 && langLine(g)}
+						{g && extra(g)}
+					</span>
+					{g ? price(g) : <span className="gd-p gd-dash" aria-hidden>—</span>}
+					<span className={`gd-rd gd-ord${on ? ' on' : ''}`} aria-hidden />
+				</label>
+				{on && g && g.languages.length > 1 && <div className="gd-body gd-in">{tiles(g)}</div>}
+			</div>
+		);
+	};
 	return (
 		<section className={`sec-b gd-sec${errors.guide ? ' has-err' : ''}`} id="s-guide" data-field="guide">
-			<h2>{guide.included ? T.guideSecTIncl : T.guideSecT}</h2>
-			<label className={`add gd-row${on ? ' on' : ''}${guide.included ? ' req' : ''}`}>
-				<span className="add-i" aria-hidden><Ic n="GuideFlag" size={16} /></span>
-				<span className="two grow">
-					<b className="ell" title={T.guideT(guide.type)}>{T.guideT(guide.type)}</b>
-					<small>{guide.included ? T.guideSubIncl : on ? T.guideSubOn : T.guideSubOff}</small>
-				</span>
-				{guide.included
-					? <><span className="gd-inc"><Ic n="TickCircle" size={12.5} v="Bold" />{T.guideIncluded}</span><span className="gd-lock" aria-hidden><Ic n="Lock1" size={12.5} /></span></>
-					: <span className="gd-p"><b className="num">{money(guide.price ?? 0)}</b><small>{T.guidePerBooking}</small></span>}
-				<input type="checkbox" role="switch" className="sr-only" checked={on} disabled={disabled} aria-disabled={guide.included || undefined}
-					aria-label={T.guideT(guide.type)} onChange={(e) => { if (!guide.included) onSwitch(e.target.checked); }} />
-				<span className={`sw${on ? ' on' : ''}`} aria-hidden><span /></span>
-			</label>
-			{on && (
-				<div className="gd-body">
-					<div className="gd-h"><b id="gd-h">{T.guideLangsT}</b>{hint}</div>
-					<div className="gd-tiles" role="radiogroup" aria-labelledby="gd-h" onKeyDown={onKey}>
-						{guide.languages.map((l, i) => {
-							const sel = picked[0]?.code === l.code;
-							return (
-								<button type="button" key={l.code} role="radio" aria-checked={sel} tabIndex={i === cur ? 0 : -1} disabled={disabled} className={`gd-t${sel ? ' on' : ''}`} onClick={() => pick(l.code)}>
-									{GUIDE_FLAG[l.code] ? <Flag iso={GUIDE_FLAG[l.code]} /> : <span className="gd-globe" aria-hidden><Ic n="Global" size={12.5} v="Linear" /></span>}
-									<span className="gd-n ell">{l.label}</span>
-									<span className={`gd-rd${sel ? ' on' : ''}`} aria-hidden /> {/* owner, 30 Dec: one language = the form's round radio */}
-								</button>
-							);
-						})}
-					</div>
-					<div className="gd-f">
-						{picked.length > 0 && <span className="gd-ok"><Ic n="TickCircle" size={13.5} v="Bold" />{guide.included ? T.guideYours(names) : T.guideAdded(names)}</span>}
-						{!guide.included && picked.length > 0 && <b className="num gd-plus">+{money(guide.price ?? 0)}</b>}
-					</div>
-				</div>
+			<h2>{incl ? T.guideSecTIncl : T.guideSecT}</h2>
+			<p className="sub">{T.guideSubPick}</p>
+			<div className="gd-list" role="radiogroup" aria-label={incl ? T.guideSecTIncl : T.guideSecT}>
+				{!incl && row(null)}
+				{shown.map(row)}
+			</div>
+			{shown.length < gs.length && (
+				<button type="button" className="gd-all" onClick={() => setAll(true)}>{T.guideShowAll(gs.length)}<Ic n="ArrowDown2" size={13} v="Linear" /></button>
 			)}
-			{errors.guide && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{errors.guide}</span>}
+			{err}
 		</section>
 	);
 }
@@ -1518,6 +1596,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? (optionOf(draft, product) && vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : T.payChooseFirst) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
+					{!inSheet && draft.guideGone && <Notice n={{ t: T.guideGoneT, p: T.guideGoneP }} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
 					{/* Owner, 24 Dec: free cancellation always under the Pay button again, left (as before). */}

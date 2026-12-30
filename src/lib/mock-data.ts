@@ -76,6 +76,29 @@ const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICom
 const GUIDE_LANGS = [{ code: 'en', label: 'English' }, { code: 'fr', label: 'French' }, { code: 'es', label: 'Spanish' }, { code: 'ar', label: 'Arabic' }, { code: 'other', label: 'Berber' }];
 const GUIDE_SALE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_guide') === 'off' ? null
 	: { included: typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_guide') === 'included', price: typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_guide') === 'included' ? null : 25, type: 'local', languages: GUIDE_LANGS };
+// Owner, 30 Dec (design/multiple-guides): ?mock_guides=1 | 3 | 10 | incl (3 guides, two of them included) on the
+// half-day option, as a server with `guides` (ids). The made-up guides of the design: an unnamed local guide, Salma,
+// Youssef with an extra, a 60-letter name, an 80-letter extra, Nadia with 6 languages.
+const GL = (codes: string[], other?: string) => codes.map((c) => ({ code: c, label: c === 'other' ? other ?? 'Other' : ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] }));
+const MG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_guides') : null;
+const MOCK_GUIDES = (() => {
+	if (!MG) return null;
+	const local = { id: 'g-local', name: null, extra: null, type: 'local', included: false, price: 25, languages: GL(['en']) };
+	const salma = { id: 'g-salma', name: 'Salma', extra: null, type: 'certified', included: false, price: 40, languages: GL(['en', 'fr', 'es', 'ar']) };
+	const youssef = { id: 'g-youssef', name: 'Youssef', extra: 'Teaches you how to cook a tagine', type: 'local', included: false, price: 55, languages: GL(['fr', 'ar']) };
+	if (MG === '1') return [youssef];
+	if (MG === 'incl') return [{ ...local, included: true, price: null }, { ...salma, included: true, price: null }, youssef];
+	if (MG === '10') return [local, salma, youssef,
+		{ id: 'g-long', name: 'Abdelkarim Benjelloun, mountain and valley guide since 1998', extra: 'Knows every Berber village of the valley and the families who still live in them', type: 'certified', included: false, price: 60, languages: GL(['fr', 'en']) },
+		{ id: 'g-nadia', name: 'Nadia', extra: null, type: 'certified', included: false, price: 45, languages: GL(['en', 'fr', 'es', 'it', 'ar', 'other'], 'German') },
+		{ id: 'g-omar', name: 'Omar', extra: null, type: 'driver', included: false, price: 30, languages: GL(['ar', 'fr']) },
+		{ id: 'g-leila', name: 'Leila', extra: 'Herbalist: the plants of the Atlas', type: 'local', included: false, price: 35, languages: GL(['fr']) },
+		{ id: 'g-hassan', name: 'Hassan', extra: null, type: 'certified', included: false, price: 50, languages: GL(['en', 'es']) },
+		{ id: 'g-chef', name: null, extra: 'A cooking class in a Berber house', type: 'cookingInstructor', included: false, price: 65, languages: GL(['en', 'fr']) },
+		{ id: 'g-amina', name: 'Amina', extra: null, type: 'local', included: false, price: 28, languages: GL(['ar']) }];
+	return [local, salma, youssef];
+})();
+const GUIDES_OPT = MOCK_GUIDES ? { guides: MOCK_GUIDES, guidesApi: true, guide: MOCK_GUIDES.find((g) => g.included) ?? MOCK_GUIDES[0] } : { guide: GUIDE_SALE };
 // Owner, 25 Dec: plain car drawings (the form draws the panel behind them, as the back office does).
 const IMG_CAR = svgUrl("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#d9efe7'/><stop offset='1' stop-color='#a9d8c6'/></linearGradient></defs><g transform='translate(0 22)'><ellipse cx='120' cy='100' rx='108' ry='6' fill='#000' opacity='.18'/><path d='M14 78c0-12 6-19 18-21l38-6 30-22c6-4 12-6 20-6h46c9 0 16 3 22 9l20 20 16 3c8 2 12 7 12 15v10c0 4-3 7-7 7H21c-4 0-7-3-7-7z' fill='#f4f5f7' stroke='#c7ccd3' stroke-width='2'/><path d='M80 52l26-19c4-3 9-4 14-4h22v23zM150 29h18c6 0 11 2 15 6l17 17h-50z' fill='#2b3440'/><circle cx='62' cy='88' r='16' fill='#23272e'/><circle cx='62' cy='88' r='7' fill='#aab1bb'/><circle cx='186' cy='88' r='16' fill='#23272e'/><circle cx='186' cy='88' r='7' fill='#aab1bb'/><rect x='214' y='62' width='10' height='6' rx='2' fill='#f2c94c'/></g></svg>");
 const IMG_VAN = svgUrl("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#d9efe7'/><stop offset='1' stop-color='#a9d8c6'/></linearGradient></defs><g transform='translate(0 22)'><ellipse cx='120' cy='100' rx='110' ry='6' fill='#000' opacity='.18'/><path d='M12 84V30c0-9 6-15 15-15h132c8 0 14 3 19 9l26 30 16 4c7 2 10 7 10 14v12c0 4-3 7-7 7H19c-4 0-7-3-7-7z' fill='#f4f5f7' stroke='#c7ccd3' stroke-width='2'/><path d='M26 26h34v24H26zM68 26h34v24H68zM110 26h34v24h-34zM152 26h10c5 0 9 2 12 6l17 18h-39z' fill='#2b3440'/><circle cx='58' cy='88' r='15' fill='#23272e'/><circle cx='58' cy='88' r='6.5' fill='#aab1bb'/><circle cx='190' cy='88' r='15' fill='#23272e'/><circle cx='190' cy='88' r='6.5' fill='#aab1bb'/><rect x='216' y='64' width='10' height='6' rx='2' fill='#f2c94c'/></g></svg>");
@@ -126,7 +149,7 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
 				ribbon: 'Best value', ribbonColor: '#7c3aed', ribbonFont: 'montserrat',
-				guide: GUIDE_SALE, // owner, 25 Dec (Local guide): a guide for sale, 5 languages; ?mock_guide=included | off
+				...GUIDES_OPT, // owner, 25 Dec (Local guide): a guide for sale, 5 languages; ?mock_guide=included | off; 30 Dec: ?mock_guides=1|3|10|incl
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.
 			{ id: 'opt_gardens', name: 'Gardens of the valley — entry ticket', description: 'Walk the gardens at your own pace.', durationMinutes: 120,
@@ -185,6 +208,10 @@ export const mockValue = (k: string): string => (isDev ? sp().get(k) ?? '' : '')
 export const mockUi = (): string[] => (isDev ? (sp().get('mock_ui') ?? '').split(',').filter(Boolean) : []);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Owner, 30 Dec (option notice): ?mock_notice=opt_group:2,opt_private:72 = those options' own notice in hours (the
+ *  server sends the effective value; the others use the general 24). */
+const mockNotices = (): Record<string, number> => Object.fromEntries((isDev ? sp().get('mock_notice') ?? '' : '').split(',').map((x) => x.split(':')).filter(([k, v]) => k && /^\d+$/.test(v ?? '')).map(([k, v]) => [k, +v]));
+const withNotices = (p: Product): Product => { const n = mockNotices(); return Object.keys(n).length ? { ...p, options: p.options.map((o) => (o.id in n ? { ...o, minNoticeHours: n[o.id] } : o)) } : p; };
 
 export async function mockGetForm(productId: string | null, brandId: string | null, productName: string | null = null): Promise<LoadResult> {
 	const s = mockScenario();
@@ -194,8 +221,9 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!brandId) return { status: 'inactive' }; // 400 brand_required
 	const brand = BRANDS.find((b) => b.id === brandId);
 	if (!brand || !brand.active) return { status: 'inactive' }; // 404 brand_not_found / 410 brand_inactive
-	const product = (productId ? PRODUCTS[productId.toLowerCase()] : undefined);
-	if (!product) return { status: 'noProduct', brand }; // 404 product_not_found / 410 product_inactive
+	const found = (productId ? PRODUCTS[productId.toLowerCase()] : undefined);
+	if (!found) return { status: 'noProduct', brand };
+	const product = withNotices(found); // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
 	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
@@ -208,8 +236,11 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 export async function mockGetAvailability(productId: string, month: string): Promise<MonthAvailability> {
 	await wait(350);
 	if (mockScenario() === 'dayserr') throw new Error('mock');
-	const product = PRODUCTS[productId];
-	const { minDay, max } = bookingWindow(DEFAULT_SETTINGS.minNoticeHours, DEFAULT_SETTINGS.bookAheadMonths);
+	const product = PRODUCTS[productId] ? withNotices(PRODUCTS[productId]) : undefined;
+	// Like the server: a day opens by the smallest notice of the options; an option is closed on days too soon for its own.
+	const noticeOfMock = (o: { minNoticeHours?: number }) => o.minNoticeHours ?? DEFAULT_SETTINGS.minNoticeHours;
+	const { minDay, max } = bookingWindow(product ? Math.min(...product.options.map(noticeOfMock)) : DEFAULT_SETTINGS.minNoticeHours, DEFAULT_SETTINGS.bookAheadMonths);
+	const optMin = Object.fromEntries((product?.options ?? []).map((o) => [o.id, bookingWindow(noticeOfMock(o), DEFAULT_SETTINGS.bookAheadMonths).minDay]));
 	const first = fromKey(`${month}-01`);
 	const days: Record<string, DayAvailability> = {};
 	for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
@@ -230,7 +261,7 @@ export async function mockGetAvailability(productId: string, month: string): Pro
 		const shut = d.getDate() === 23 && product.options.length > 1 ? product.options[0].id : null;
 		if (shut) delete prices[shut];
 		// Sync with the back office (22 Dec): seats left per option; the first option has only 3 left on Sundays.
-		const options = Object.fromEntries(product.options.map((o, i) => [o.id, o.id === shut ? { status: 'closed' as const, seatsLeft: 0 } : { status: 'open' as const, seatsLeft: i === 0 && d.getDay() === 0 ? 3 : null }]));
+		const options = Object.fromEntries(product.options.map((o, i) => [o.id, o.id === shut || d < optMin[o.id] ? { status: 'closed' as const, seatsLeft: 0 } : { status: 'open' as const, seatsLeft: i === 0 && d.getDay() === 0 ? 3 : null }]));
 		const leads = Object.entries(prices).map(([oid, p]) => (product.options.find((o) => o.id === oid)?.vehicles ? Math.min(...product.options.find((o) => o.id === oid)!.vehicles!.vehicles.map((v) => p[v.id])) : p.adult ?? p.traveler ?? Infinity));
 		days[k] = { status: 'open', priceFrom: Math.min(...leads), prices, options };
 	}
