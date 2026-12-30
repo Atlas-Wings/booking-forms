@@ -317,7 +317,11 @@ export default function BookingApp() {
 		if (!rule) return;
 		const n = seatCount(draft);
 		const picked = rule.vehicles.find((v) => v.id === draft.vehicleId);
-		if (picked && !vehicleRow(picked, n, draft.optionId, day)) setDraft((d) => (d.vehicleId === picked.id ? { ...d, vehicleId: '', vehicleCleared: true } : d));
+		if (picked && !vehicleRow(picked, n, draft.optionId, day)) {
+			setDraft((d) => (d.vehicleId === picked.id ? { ...d, vehicleId: '', vehicleCleared: true } : d));
+			// No "Choose a car" until the client presses Next again (owner: no error message there before Next).
+			setTouched((s) => { if (!s.has('vehicle')) return s; const x = new Set(s); x.delete('vehicle'); return x; });
+		}
 		else if (!picked && !draft.vehicleCleared && n > 0) {
 			const first = rule.vehicles.find((v) => vehicleRow(v, n, draft.optionId, day));
 			if (first) setDraft((d) => (!d.vehicleId && !d.vehicleCleared && d.optionId === draft.optionId ? { ...d, vehicleId: first.id } : d));

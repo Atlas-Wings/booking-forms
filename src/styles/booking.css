@@ -1103,10 +1103,7 @@ html[data-bg=grey] { --page: #f3f4f6; }
 .gd-t .flag { flex: none; width: calc(21 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3 * var(--u)); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); object-fit: cover; }
 .gd-globe { flex: none; width: calc(21 * var(--u)); height: calc(14 * var(--u)); display: grid; place-items: center; border-radius: calc(3 * var(--u)); background: var(--line-2); color: var(--muted); }
 .gd-n { flex: 1; min-width: 0; }
-.gd-cb { flex: none; width: calc(16 * var(--u)); height: calc(16 * var(--u)); display: grid; place-items: center; border: 1.5px solid #c9c9cf; border-radius: calc(4 * var(--u) * var(--rk)); color: var(--brand); }
 .gd-t.on { border: 1.5px solid var(--brand); background: color-mix(in oklab, var(--accent) 6%, white); color: var(--brand-d); font-weight: 600; padding: calc(8.5 * var(--u)); }
-.gd-t.on .gd-cb { border: 0; }
-.gd-t.on .gd-cb svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
 .gd-t:focus-visible { outline: calc(2 * var(--u)) solid var(--brand); outline-offset: calc(2 * var(--u)); }
 .gd-f { display: flex; align-items: center; justify-content: space-between; gap: calc(9 * var(--u)); flex-wrap: wrap; min-height: calc(18 * var(--u)); }
 .gd-ok { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 600; color: var(--brand-d); } .gd-ok svg { color: color-mix(in oklab, var(--accent) 55%, white); }
@@ -1431,3 +1428,9 @@ html[lang="ar"] { --font-ar: 'Cairo Variable'; }
 .hold .hold-end > .hold-info { display: inline-flex; vertical-align: middle; margin-inline-start: calc(3 * var(--u)); position: static; }
 .hold .hold-end > .hold-info .hold-pop { right: 0; left: auto; white-space: normal; }
 html[dir=rtl] .hold .hold-end > .hold-info .hold-pop { right: auto; left: 0; }
+/* Owner, 30 Dec: the guide's one language is a radio: the option cards' round radio (20u, a 6u ring when chosen). */
+.gd-rd { flex: none; box-sizing: border-box; width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #c9c9cf; background: #fff; transition: border-width .15s; }
+.gd-t.on .gd-rd { border: calc(6 * var(--u)) solid var(--brand); }
+/* Owner, 30 Dec: "Help on WhatsApp" in the no-vehicle notice: the icon and the words on one line (as the pickup notice's). */
+.novh .lnk { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); white-space: nowrap; vertical-align: bottom; }
+.novh .lnk svg { flex: none; }

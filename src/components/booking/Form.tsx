@@ -10,7 +10,7 @@ import type { Brand, DayAvailability, FormSettings, PayChoice, PeopleType, Picku
 import { HAS_GOOGLE, resolvePlace, searchPlaces, type Suggestion } from '../../lib/maps';
 import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
-import { calmTitle, cleanLegalHtml, footerPages, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
+import { calmTitle, cleanLegalHtml, footerPages, legalKind, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
 import { createPortal } from 'react-dom';
 import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
@@ -137,7 +137,9 @@ function LegalModal({ page, brandId, onClose }: { page: LegalRef; brandId: strin
 		const unlock = lockScroll();
 		return () => { live = false; document.removeEventListener('keydown', k); unlock(); back?.focus?.({ preventScroll: true }); };
 	}, [page.slug]); // eslint-disable-line react-hooks/exhaustive-deps
-	const title = typeof doc === 'object' ? doc.title : page.title;
+	// Owner, 30 Dec: the same name as the footer (the short name of a known page, else its own title, never in capitals).
+	const kind = legalKind(page);
+	const title = kind ? T.legalNames[kind] : calmTitle(typeof doc === 'object' ? doc.title : page.title);
 	return createPortal(
 		<>
 			<div className="scrim legal-scrim" onClick={onClose} />
@@ -809,7 +811,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 						return (
 							<label key={v.id} className={`vcard${on ? ' on' : ''}`}>
 								<input type="radio" className="sr-only" name="vehicle" value={v.id} checked={on} disabled={dis}
-									aria-describedby={`veh-${v.id}`} onChange={() => { up({ vehicleId: v.id, vehicleCleared: false }); touch('vehicle'); }} />
+									aria-describedby={`veh-${v.id}`} onChange={() => up({ vehicleId: v.id, vehicleCleared: false })} /* owner, 30 Dec: "Choose a car" shows only after Next */ />
 								<span className={`radio${on ? ' on' : ''}`} />
 								{/* Owner, 24 Dec: the class's image as uploaded (its green panel is baked in); a class without one shows a
 								    muted car mark while others have images; no images at all = no box. */}
@@ -1218,7 +1220,7 @@ function GuideSection({ draft, product, errors, disabled, onSwitch, onLangs }: {
 								<button type="button" key={l.code} role="radio" aria-checked={sel} tabIndex={i === cur ? 0 : -1} disabled={disabled} className={`gd-t${sel ? ' on' : ''}`} onClick={() => pick(l.code)}>
 									{GUIDE_FLAG[l.code] ? <Flag iso={GUIDE_FLAG[l.code]} /> : <span className="gd-globe" aria-hidden><Ic n="Global" size={12.5} v="Linear" /></span>}
 									<span className="gd-n ell">{l.label}</span>
-									<span className="gd-cb" aria-hidden>{sel && <Ic n="TickSquare" size={14} v="Bold" />}</span>
+									<span className={`gd-rd${sel ? ' on' : ''}`} aria-hidden /> {/* owner, 30 Dec: one language = the form's round radio */}
 								</button>
 							);
 						})}
