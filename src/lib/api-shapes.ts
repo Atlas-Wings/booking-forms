@@ -298,7 +298,8 @@ function mapSettings(s: ServerForm['formSettings']): FormSettings {
 	const first = HHMM.test(str(d?.firstSlot)) ? str(d?.firstSlot) : D.firstSlot;
 	const last = HHMM.test(str(d?.lastSlot)) && str(d?.lastSlot) >= first ? str(d?.lastSlot) : D.lastSlot;
 	const step = d?.slotStepMinutes === 15 || d?.slotStepMinutes === 30 || d?.slotStepMinutes === 60 ? d.slotStepMinutes : D.timeStepMinutes;
-	const langs = Array.isArray(c?.languages) ? c.languages.map((l) => str(l).toLowerCase()).filter((l) => /^[a-z]{2,3}$/.test(l)) : [];
+	const cl = c?.languages;
+	const langs = Array.isArray(cl) ? cl.map((l) => str(l).toLowerCase()).filter((l) => /^[a-z]{2,3}$/.test(l)) : [];
 	return {
 		minNoticeHours: num(d?.minNoticeHours, D.minNoticeHours, 0, 24 * 30),
 		bookAheadMonths: num(d?.maxMonthsAhead, D.bookAheadMonths, 1, 24),
