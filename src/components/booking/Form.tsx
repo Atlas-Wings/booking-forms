@@ -322,8 +322,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	// on every frame. A ticket ABOVE it closes at once (an animated close above would move it); only the tapped ticket and
 	// those after it animate (a ticket growing down doesn't move its own top). The page is corrected before each paint:
 	// in this layout effect, then by a ResizeObserver for 2 s (the itinerary map, prices, fonts that come later), until
-	// the client scrolls. Where the page can't scroll (its top or its end), the room is kept: the freed space above the
-	// ticket, or the page's old height; both go when that changes nothing on screen (or when the client scrolls).
+	// the client scrolls. Where the page can't scroll up far enough (near its top), the tickets' heights move in one short
+	// animation instead (no spacer, 31 Dec); at its end the page keeps its old height until that changes nothing on screen.
 	const snap = useRef<{ h: Map<string, number>; id: string; top: number; doc: number } | null>(null);
 	const keepers = useRef<{ stop: () => void; flush: () => void } | null>(null);
 	// The tickets as they are at the very start of a click or key press (before anything of the form runs): the place
@@ -368,30 +368,28 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		// The page keeps (at least) its height of the tap: a shorter page would pull it down at its end.
 		const minH = Math.max(s.doc, parseFloat(page.style.minHeight) || 0);
 		page.style.minHeight = `${minH}px`;
-		// The freed space kept above the ticket when the page can't scroll up far enough (near its top).
-		let room = 0;
-		const roomEl = phone ? box : wrap; // phone: the whole row (the tickets' tops stay in line)
-		const setRoom = (n: number) => { room = Math.max(0, n); roomEl.style.marginTop = room > 0.5 ? `${room}px` : ''; };
+		// Owner, 31 Dec (option gap): never a spacer between tickets. Where the page can't scroll up far enough to keep the
+		// ticket still (near its top), nothing is held: every ticket's height moves in one short animation (the ones above
+		// too), so the tapped ticket glides up to its natural place, and the page doesn't scroll by itself.
+		const d0 = wrap.getBoundingClientRect().top - s.top;
+		const glide = !phone && d0 < -0.5 && window.scrollY < -d0 - 0.5;
 		const hold = () => {
+			if (glide) return;
 			const d = wrap.getBoundingClientRect().top - s.top;
-			if (Math.abs(d) <= 0.5) return;
-			const y = window.scrollY;
-			window.scrollBy({ top: d, behavior: 'instant' });
-			const left = d - (window.scrollY - y); // what scrolling could not do
-			if (left < -0.5) setRoom(room - left); // moved up at the page's top: keep the space above it
-			else if (left > 0.5 && room > 0) { const take = Math.min(room, left); setRoom(room - take); } // moved down: give room back first
+			if (Math.abs(d) > 0.5) window.scrollBy({ top: d, behavior: 'instant' });
 		};
 		const all = [...box.querySelectorAll<HTMLElement>('.oc-wrap')];
 		const at = all.indexOf(wrap);
 		if (!calm) all.forEach((w, i) => {
-			if (!phone && i < at) return; // above the tapped ticket: no animation (it would move the ticket)
+			if (!phone && !glide && i < at) return; // above the tapped ticket: no animation (it would move the ticket)
 			const c = w.querySelector<HTMLElement>('.ocard');
 			const from = w.dataset.id ? s.h.get(w.dataset.id) : undefined;
 			if (!c || from === undefined) return;
 			const to = c.getBoundingClientRect().height;
-			if (Math.abs(to - from) < 1) return;
+			if (Math.abs(to - from) < 0.5) return;
+			// (min-height 0 while it moves: the equal-height rule would cut the animation short)
 			c.style.overflow = 'hidden';
-			c.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
+			c.animate([{ height: `${from}px`, minHeight: '0px' }, { height: `${to}px`, minHeight: '0px' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
 		});
 		hold();
 		slideTo(s.id, true);
@@ -407,17 +405,14 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		window.addEventListener('keydown', onKey, true);
 		let stopped = false;
 		let onScroll: (() => void) | null = null;
-		// The kept room and height go when that changes nothing on screen: the space above when the page has scrolled at
-		// least that far (removed and scrolled back in the same frame), the height when the page still reaches this point.
+		// The kept height goes when that changes nothing on screen (the page still reaches this point).
 		const tidy = () => {
-			const y = window.scrollY;
-			if (room > 0.5 && y >= room) { const r = room; setRoom(0); window.scrollTo({ top: y - r, behavior: 'instant' }); }
 			if (page.style.minHeight) {
 				const y2 = window.scrollY, held = page.style.minHeight;
 				page.style.minHeight = '';
 				if (y2 > document.documentElement.scrollHeight - window.innerHeight + 1) { page.style.minHeight = held; window.scrollTo({ top: y2, behavior: 'instant' }); }
 			}
-			return room <= 0.5 && !page.style.minHeight;
+			return !page.style.minHeight;
 		};
 		function stop() {
 			if (stopped) return;
@@ -433,15 +428,14 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		}
 		keepers.current = {
 			stop,
-			// A new tap: stop, and give the kept room back now (scrolled back where the page can, so nothing moves).
+			// A new tap: stop.
 			flush: () => {
 				stop();
 				if (onScroll) { window.removeEventListener('scroll', onScroll); onScroll = null; }
-				if (room > 0.5) { const y = window.scrollY, r = room; setRoom(0); window.scrollTo({ top: Math.max(0, y - r), behavior: 'instant' }); }
 				// the page's kept height stays: the new tap keeps the larger one, and lets it go the same way
 			},
 		};
-		if (calm) stop();
+		if (calm || glide) stop();
 	}, [draft.optionId]); // eslint-disable-line react-hooks/exhaustive-deps
 	useEffect(() => () => keepers.current?.flush(), []);
 	// Owner, 30 Dec: "Free cancellation" stays on one line: the price part is as wide as that line (in this language,
