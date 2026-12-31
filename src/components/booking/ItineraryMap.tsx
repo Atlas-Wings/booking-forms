@@ -1,5 +1,5 @@
 // Owner, 23 Dec: the chosen option's itinerary on step 1 (it replaces "Why book with …"): its stops in order, the
-// stored road route (or straight lines), numbered pins, the stop name on hover / tap. Same map tech and look as the
+// stored road route (no road: pins only, never a straight line, owner 31 Dec), numbered pins, the stop name on hover / tap. Same map tech and look as the
 // pickup map: Google first (lib/maps.ts), OpenStreetMap with Leaflet as the fallback (loaded on demand); a Google
 // failure during the visit rebuilds it on OpenStreetMap in a fresh element.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,13 +25,13 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 		let gone = false;
 		let cleanup = () => {};
 		const look = currentLook(), accent = look.accent, onAccent = ON_ACCENT[look.accentText];
-		const line: [number, number][] = it.route ?? it.stops.map((s) => [s.lat, s.lng]);
+		const line: [number, number][] = it.route ?? []; // a real road, or nothing
 		if (mode) {
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
 				cleanup = watchGoogleErrors(el.current);
 				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
-				new g.maps.Polyline({ map, path: line.map(([lat, lng]) => ({ lat, lng })), strokeColor: accent, strokeOpacity: 0.85, strokeWeight: 4, clickable: false });
+				if (line.length >= 2) new g.maps.Polyline({ map, path: line.map(([lat, lng]) => ({ lat, lng })), strokeColor: accent, strokeOpacity: 0.85, strokeWeight: 4, clickable: false });
 				const info = new g.maps.InfoWindow();
 				const bounds = new g.maps.LatLngBounds();
 				it.stops.forEach((s, i) => {

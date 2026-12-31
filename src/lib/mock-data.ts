@@ -61,11 +61,17 @@ const PICKUP_PLACES: PickupRule = {
 		{ id: 'pl_palm', name: 'Palmeraie, your hotel', lat: 31.6738, lng: -7.9663, price: 8 },
 	],
 };
-// Owner, 23 Dec: two options with different itineraries (the half-day option has none: no map). Straight lines in
-// the mock (the server sends a stored road route as an encoded polyline).
+// Owner, 23 Dec: two options with different itineraries (the half-day option has none: no map). Owner, 31 Dec (real
+// roads): the group option has a winding stand-in road through its stops (like a stored OSRM road); the private option
+// has none (pins only, never a straight line). ?mock_road=off: no road on either.
+const roadVia = (st: { lat: number; lng: number }[]): [number, number][] => st.slice(1).flatMap((b, i) => {
+	const a = st[i];
+	return Array.from({ length: 24 }, (_, k) => { const t = k / 24, w = Math.sin(t * Math.PI * 3) * 0.012; return [a.lat + (b.lat - a.lat) * t + w, a.lng + (b.lng - a.lng) * t - w] as [number, number]; });
+}).concat([[st[st.length - 1].lat, st[st.length - 1].lng]]);
 const IT_GROUP: Itinerary = { route: null, stops: [
 	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Tahanaout market', lat: 31.3536, lng: -7.9516 },
 	{ name: 'Berber house, Aghbalou', lat: 31.3283, lng: -7.7487 }, { name: 'Setti Fatma waterfalls', lat: 31.2257, lng: -7.675 }] };
+if (!(typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_road') === 'off')) IT_GROUP.route = roadVia(IT_GROUP.stops);
 const IT_PRIVATE: Itinerary = { route: null, stops: [
 	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Agafay viewpoint', lat: 31.4529, lng: -8.1676 },
 	{ name: 'Asni village', lat: 31.2465, lng: -7.98 }, { name: 'Imlil', lat: 31.1367, lng: -7.9196 }, { name: 'Lunch by the river, Ourika', lat: 31.3283, lng: -7.7487 }] };

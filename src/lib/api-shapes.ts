@@ -477,13 +477,14 @@ export function decodePolyline(enc: string): [number, number][] {
 /** options[].itinerary {stops[{name, lat, lng, …}], route{geometry}} → the stops that have a place (in order) and the
  *  road line. No stop with a place → null (no map). */
 function mapItinerary(raw: unknown): Itinerary | null {
-	const it = raw as { stops?: { name?: unknown; lat?: unknown; lng?: unknown }[]; route?: { geometry?: unknown } | null } | null;
+	const it = raw as { stops?: { name?: unknown; lat?: unknown; lng?: unknown }[]; route?: { geometry?: unknown; source?: unknown } | null } | null;
 	if (!it || !Array.isArray(it.stops)) return null;
 	const stops = it.stops
 		.filter((x) => x && finite(x.lat) && finite(x.lng) && Math.abs(x.lat as number) <= 90 && Math.abs(x.lng as number) <= 180)
 		.slice(0, 30)
 		.map((x) => ({ name: str(x.name).slice(0, 80), lat: x.lat as number, lng: x.lng as number }));
 	if (!stops.length) return null;
-	const g = typeof it.route?.geometry === 'string' ? decodePolyline(it.route.geometry) : [];
+	// Owner, 31 Dec (real roads): only a real road is drawn; a "straight" route (straight segments) is no road.
+	const g = typeof it.route?.geometry === 'string' && it.route.source !== 'straight' ? decodePolyline(it.route.geometry) : [];
 	return { stops, route: g.length >= 2 ? g : null };
 }
