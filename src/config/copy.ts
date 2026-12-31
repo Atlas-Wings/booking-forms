@@ -152,7 +152,7 @@ export const EN = {
 	noTickets: 'No tickets yet',
 	estTotal: 'Estimated total',
 	estNote: 'We confirm the final price.',
-	send: 'Send booking request',
+	send: 'Send request',
 	sendShort: 'Send request',
 	sending: 'Sending…',
 	sumNote: 'You pay the driver on the day, in cash. Nothing to pay now.',
@@ -226,10 +226,10 @@ export const EN = {
 	// Batch 15: travelers price ranges.
 	travelersRow: 'Travelers',
 	// Batch 16: the spot hold on the last step.
-	holdLead: 'Holding your spot for',
+	holdLead: 'Your spot is held for',
 	holdTail: 'minutes',
 	holdMaking: 'Holding your spot…',
-	holdNewT: 'New hold started',
+	holdNewT: 'New hold:',
 	holdNewS: 'your spot is held for',
 	holdExpiredT: 'Your time ran out',
 	holdMismatchT: 'Your spot is held again',

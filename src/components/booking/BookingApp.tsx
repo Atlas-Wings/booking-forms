@@ -1,7 +1,7 @@
 // Atlas Wings public booking form, v3 layout (design: design/booking-form/v3-headout-style, owner approved 9 Dec 2026).
 // ONE page, at the root, with the steps in the top bar following the scroll.
 // The client clicks a product on the brand's website; the link carries aw_product (+ aw_brand, utm_*).
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, useLayoutEffect } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
 import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, onFormOff, releaseHold, sendRequest, updateLead } from '../../lib/api';
@@ -22,6 +22,7 @@ import { Ic } from './Icon';
 import { BrandLockup, LangButton } from './Header';
 import { useProvider } from '../../lib/provider';
 import { isUiLang, setUiLang, type UiLang } from '../../config/copy';
+import { fitButtons } from '../../lib/fitButtons';
 
 /** Owner, 26 Dec: this visit's interface language (sessionStorage). */
 const LANG_KEY = 'aw_ui_lang';
@@ -162,6 +163,15 @@ export default function BookingApp() {
 	useEffect(() => { const h = document.documentElement; h.lang = lang; h.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
 	const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
+	// Owner, 31 Dec: every main button on one row (lib/fitButtons.ts): after each render, on resize, when the fonts are in.
+	useLayoutEffect(() => { fitButtons(); });
+	useEffect(() => {
+		let raf = 0;
+		const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => fitButtons()); };
+		window.addEventListener('resize', again);
+		document.fonts?.ready.then(again).catch(() => {});
+		return () => { window.removeEventListener('resize', again); cancelAnimationFrame(raf); };
+	}, []);
 	// Owner, 31 Dec: what a new option, date or number of people changed by itself shows no error until the next click
 	// on Next or Send (also after an earlier failed Next): those fields are quiet until then.
 	const [quiet, setQuiet] = useState<Set<FieldKey>>(new Set());
@@ -907,7 +917,7 @@ export default function BookingApp() {
 	} else if (load === 'error') {
 		body = (
 			<StateCard red title={T.errLoadT} text={helpWa ? T.errLoadP : T.errLoadPNoWa}>
-				<button type="button" className="btn-main" onClick={fetchForm}>{T.tryAgain}</button>
+				<button type="button" className="btn-main" onClick={fetchForm}><span className="bt">{T.tryAgain}</span></button>
 			</StateCard>
 		);
 	} else if (load === 'off') {
@@ -1021,7 +1031,7 @@ function Success({ reference, draft, amount, product, brand, day, paid, onRetry 
 				<h1>{paid === 'wait' ? T.waitT : T.payFailT}</h1>
 				<p>{paid === 'wait' ? T.waitP : T.payFailP}</p>
 				<div className="ref"><small>{T.ref}</small><b className="mono">{reference}</b></div>
-				{paid === 'failed' && <button type="button" className="btn-main" onClick={onRetry}><Ic n="ArrowLeft" v="Linear" size={16} />{T.tryAgain}</button>}
+				{paid === 'failed' && <button type="button" className="btn-main" onClick={onRetry}><Ic n="ArrowLeft" v="Linear" size={16} /><span className="bt">{T.tryAgain}</span></button>}
 			</section>
 		);
 	}
