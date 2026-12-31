@@ -1582,7 +1582,7 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
 export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay, guideFlag = true }: {
-	/** Owner, 31 Dec: general.guideFlagOnReceipt (the guide language's flag on the receipt). */
+	/** Owner, 31 Dec: formSettings.guideFlagOnReceipt (the guide language's flag on the receipt). */
 	guideFlag?: boolean;
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;

@@ -211,7 +211,7 @@ export interface FormSettings {
 	languages: string[]; // contact.languages (ISO codes); the first is the fallback
 	allowPasteConfirmEmail: boolean; // contact.allowPasteConfirmEmail
 	helpWhatsapp: string | null; // help.whatsappNumber (digits). null: no WhatsApp buttons
-	/** Owner, 31 Dec: general.guideFlagOnReceipt: the chosen guide language's flag on the receipt (left out = true). */
+	/** Owner, 31 Dec: formSettings.guideFlagOnReceipt: the chosen guide language's flag on the receipt (left out = true). */
 	guideFlagOnReceipt?: boolean;
 	/** Batch 11: online payment (Stripe) on and set up on the server. Left out = "Send request", as before. */
 	/** Batch 14 (design/batch-14/onpage-payment-contract.md): `publishableKey` (pk_…) to pay on the page with Stripe's
