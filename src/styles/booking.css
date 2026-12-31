@@ -1569,3 +1569,9 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .oc-why { display: block; font-size: calc(12 * var(--u)); font-weight: 500; color: var(--bad); line-height: 1.35; }
 /* The phone's ribbon only sits beside the name: the longer reason, on the row below, uses the ticket's full width. */
 @media (max-width: 767px) { .oc-wrap.has-rib .oc-why { margin-inline-end: calc(-1 * var(--ribw, calc(89 * var(--u)))); } }
+/* Owner, 31 Dec (car border): a chosen car or guide row has the chosen ticket's border (--bw 2u, the accent, the card's
+   corner), drawn INSIDE the row (no size change, the 4u gap stays, nothing moves when choosing) and above the picture's
+   panel (the row's padding keeps it clear of the picture). The light colour stays. Keyboard focus: a ring just inside it. */
+.vcard, .gd-opt { position: relative; }
+.vcard.on::after, .gd-opt.on::after { content: ""; position: absolute; inset: 0; z-index: 2; border: calc(2 * var(--u)) solid var(--brand); border-radius: var(--r-card); pointer-events: none; }
+.vcard.on:has(input:focus-visible), .gd-opt.on:has(.gd-oa input:focus-visible) { outline-offset: calc(-5 * var(--u)); }
