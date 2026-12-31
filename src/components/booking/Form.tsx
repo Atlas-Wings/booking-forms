@@ -301,7 +301,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			// (a ticket still moving to its new height is left out)
 			const sm = [...box.querySelectorAll<HTMLElement>('.ocard.v2.sm')].filter((c) => !c.getAnimations?.().length);
 			box.style.removeProperty('--smh');
-			if (phone || !sm.length) return;
+			if (!sm.length) return; // (the phone too: a "too soon" ticket is as tall as its neighbours)
 			box.style.setProperty('--smh', `${Math.ceil(Math.max(...sm.map((c) => c.getBoundingClientRect().height)))}px`);
 		};
 		eq();

@@ -151,7 +151,9 @@ export const tooSoonFor = (o: Pick<ProductOption, 'minNoticeHours'> | null | und
 export function stripStartFor(date: string, minDay: Date): Date {
 	if (!date) return minDay;
 	const d = fromKey(date);
-	const last = new Date(minDay.getFullYear(), minDay.getMonth(), minDay.getDate() + 6);
+	// Owner, 30 Dec: the chosen day is always shown (a phone or a narrow window shows the first 4 days only): within the
+	// first 4 the strip starts on the first bookable day, else the chosen day sits 4th.
+	const last = new Date(minDay.getFullYear(), minDay.getMonth(), minDay.getDate() + 3);
 	if (d <= last) return minDay;
 	const st = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 3);
 	return st < minDay ? minDay : st;

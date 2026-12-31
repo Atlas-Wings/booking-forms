@@ -1547,3 +1547,13 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .site-notes { display: flex; flex-direction: column; gap: calc(6 * var(--u)); margin: 0 0 calc(18 * var(--u)); }
 .site-note { display: flex; align-items: flex-start; gap: calc(8 * var(--u)); margin: 0; padding: calc(10 * var(--u)) calc(12 * var(--u)); border-radius: calc(10 * var(--u) * var(--rk)); background: var(--line-2); color: var(--ink); font-size: calc(13 * var(--u)); line-height: 1.4; }
 .site-note svg { flex: none; color: var(--muted); margin-top: calc(1 * var(--u)); }
+
+/* Owner, 30 Dec: the day prices under the dates stay readable when the strip is narrow (768: they fell to ~6 px). */
+.dchip .ptag, .dchip .dp { font-size: clamp(calc(8.5 * var(--u)), 1.3cqi, calc(9.5 * var(--u))); }
+@media (max-width: 767px) { .dchip .ptag, .dchip .dp { font-size: clamp(calc(8.5 * var(--u)), min(2.3vw, 2.45cqi), calc(9.5 * var(--u))); } }
+/* Owner, 30 Dec: on the phone too, small tickets are all as tall as the tallest (a "too soon" or closed one included);
+   the price part takes the extra height, its text centred. */
+@media (max-width: 767px) {
+	.ocard.v2.sm { min-height: var(--smh, 0px); }
+	.ocard.v2.sm > .tk-in, .ocard.v2.sm.no-list > .tk-in { grid-template-rows: auto 1fr; }
+}

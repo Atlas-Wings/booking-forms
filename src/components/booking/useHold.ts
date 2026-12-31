@@ -81,7 +81,13 @@ export function useHold({ on, brandId, body, minutes, keepFresh = false, resume 
 	// Hold on entering the last step; a new hold when the choices change (the first one is not "new").
 	useEffect(() => {
 		if (!key || !body || converted.current) return;
-		if (!resumed.current && resume && resume.key === key && !token.current) { resumed.current = true; void resumeHold(resume); return; }
+		if (!resumed.current && resume && !token.current) {
+			resumed.current = true;
+			if (resume.key === key) { void resumeHold(resume); return; }
+			// The saved hold is of other choices (the client changed them after a reload): free it before the new one, so
+			// the client never holds two sets of seats.
+			releaseHold(resume.token);
+		}
 		resumed.current = true;
 		if (key === heldKey.current && state.s !== 'off') return;
 		// keepFresh (dev switch mock_ui=newhold, for screenshots): the first hold shows "New hold started" too, and stays.
