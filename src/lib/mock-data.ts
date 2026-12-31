@@ -81,6 +81,7 @@ const GUIDE_SALE = typeof location !== 'undefined' && new URLSearchParams(locati
 // Youssef with an extra, a 60-letter name, an 80-letter extra, Nadia with 6 languages.
 const GL = (codes: string[], other?: string) => codes.map((c) => ({ code: c, label: c === 'other' ? other ?? 'Other' : ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] }));
 const MG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_guides') : null;
+const MRIB = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_rib') : null;
 const MOCK_GUIDES = (() => {
 	if (!MG) return null;
 	const local = { id: 'g-local', name: null, extra: null, type: 'local', included: false, price: 25, languages: GL(['en']) };
@@ -148,7 +149,8 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
-				ribbon: 'Best value', ribbonColor: '#7c3aed', ribbonFont: 'montserrat',
+				// owner, 31 Dec: its own text colour (gold words on the purple); ?mock_rib=green = no ribbon colour (the text colour on the default green)
+				ribbon: 'Best value', ribbonColor: MRIB === 'green' ? null : '#7c3aed', ribbonTextColor: '#fde68a', ribbonFont: 'montserrat',
 				...GUIDES_OPT, // owner, 25 Dec (Local guide): a guide for sale, 5 languages; ?mock_guide=included | off; 30 Dec: ?mock_guides=1|3|10|incl
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.

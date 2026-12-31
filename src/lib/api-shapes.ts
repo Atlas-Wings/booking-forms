@@ -75,7 +75,7 @@ export interface ServerForm {
 				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
 				itinerary?: unknown;
 				/** Owner, 25 Dec: the ribbon text on the option's card (back office switch + text, at most 24); null = none. */
-				ribbon?: string | null; ribbonColor?: string | null; ribbonFont?: string | null }[];
+				ribbon?: string | null; ribbonColor?: string | null; ribbonTextColor?: string | null; ribbonFont?: string | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -186,6 +186,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		ribbon: str(o.ribbon).replace(/\s+/g, ' ').trim().slice(0, 24) || null,
 		// Owner, 30 Dec: the ribbon's colour and font; anything unknown = null (today's look).
 		ribbonColor: typeof o.ribbonColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.ribbonColor) ? o.ribbonColor.toLowerCase() : null,
+		// Owner, 31 Dec: the ribbon's own text colour, read strictly like its colour (null = by contrast, as before).
+		ribbonTextColor: typeof o.ribbonTextColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.ribbonTextColor) ? o.ribbonTextColor.toLowerCase() : null,
 		ribbonFont: typeof o.ribbonFont === 'string' && o.ribbonFont in FONTS ? (o.ribbonFont as FontKey) : null,
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,

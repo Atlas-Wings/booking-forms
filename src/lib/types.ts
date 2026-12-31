@@ -33,6 +33,8 @@ export interface ProductOption {
 	ribbon?: string | null;
 	/** Owner, 30 Dec: the ribbon's own colour "#rrggbb" (null = today's green) and font (one of the 16; null = the form's). */
 	ribbonColor?: string | null;
+	/** Owner, 31 Dec: the ribbon's text colour ("#rrggbb"); null = dark or light words by contrast with the ribbon. */
+	ribbonTextColor?: string | null;
 	ribbonFont?: FontKey | null;
 	/** The itinerary map on step 1; null / left out = no stops with a place, no map. */
 	itinerary?: Itinerary | null;

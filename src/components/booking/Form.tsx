@@ -607,7 +607,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							{/* Owner, 30 Dec: the option's own ribbon colour (words dark or white by contrast) and font; the form's
 							    font stays behind it for the letters it lacks (Arabic). */}
 							{o.ribbon && <span className="oc-rib" title={o.ribbon}
-								style={{ ...(o.ribbonColor ? { '--rib': o.ribbonColor, '--rib-ink': inkOn(o.ribbonColor) } : {}), ...(o.ribbonFont ? { fontFamily: `${FONTS[o.ribbonFont]}, var(--font-ar, var(--font))` } : {}) } as CSSProperties}>{o.ribbon}</span>}
+								style={{ ...(o.ribbonColor ? { '--rib': o.ribbonColor, '--rib-ink': inkOn(o.ribbonColor) } : {}), ...(o.ribbonTextColor ? { '--rib-ink': o.ribbonTextColor } : {}), ...(o.ribbonFont ? { fontFamily: `${FONTS[o.ribbonFont]}, var(--font-ar, var(--font))` } : {}) } as CSSProperties}>{o.ribbon}</span>}
 							</div>
 						);
 					})}
