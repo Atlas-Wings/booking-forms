@@ -156,6 +156,9 @@ export default function BookingApp() {
 	useEffect(() => { const h = document.documentElement; h.lang = lang; h.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
 	const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
+	// Owner, 31 Dec: what a new option, date or number of people changed by itself shows no error until the next click
+	// on Next or Send (also after an earlier failed Next): those fields are quiet until then.
+	const [quiet, setQuiet] = useState<Set<FieldKey>>(new Set());
 	const [attempt, setAttempt] = useState(0); // bumps on each Send with errors, to scroll once
 	// Batch 12: one page per step (1 date & time, 2 tickets & add-ons, 3 details & pay), and the receipt's "Edit".
 	const [stepNo, setStepNo] = useState<StepNo>(1);
@@ -413,7 +416,21 @@ export default function BookingApp() {
 	}, [draft]);
 	const allErrors = useMemo<Errors>(() => ({ ...serverErrors, ...(settings && product ? validate(draft, settings, product, day) : {}) }), [draft, settings, product, day, serverErrors, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 	// Fields are checked when you leave them; all of them after a Send.
-	const errors = useMemo(() => Object.fromEntries(Object.entries(allErrors).filter(([k]) => submitted || touched.has(k as FieldKey))), [allErrors, submitted, touched]);
+	const errors = useMemo(() => Object.fromEntries(Object.entries(allErrors).filter(([k]) => (submitted || touched.has(k as FieldKey)) && !quiet.has(k as FieldKey))), [allErrors, submitted, touched, quiet]);
+	// A new option: everything that belongs to it starts clean (time, tickets, guide, car, pickup…). A new date or number
+	// of people: the time and the option (they may stop working by themselves); the tickets' own limits stay immediate.
+	const sel = useRef<{ o: string; d: string; p: number } | null>(null);
+	useEffect(() => {
+		const now = { o: draft.optionId, d: draft.date, p: draft.people }, was = sel.current;
+		sel.current = now;
+		if (!was || load !== 'ok') return;
+		const f: FieldKey[] = [];
+		if (was.o !== now.o) f.push('option', 'time', 'tickets', 'vehicle', 'pickup', 'dropoff', 'safety', 'guide');
+		if (was.d !== now.d || was.p !== now.p) f.push('option', 'time');
+		if (!f.length) return;
+		setQuiet((q) => { const x = new Set(q); f.forEach((k) => x.add(k)); return x; });
+		setTouched((t) => { const x = new Set(t); f.forEach((k) => x.delete(k)); return x; });
+	}, [draft.optionId, draft.date, draft.people, load]);
 	const alertCount = submitted ? Object.keys(errors).length : 0;
 	const touch = useCallback((k: FieldKey) => setTouched((s) => (s.has(k) ? s : new Set(s).add(k))), []);
 
@@ -449,6 +466,7 @@ export default function BookingApp() {
 		// Owner, 24 Dec: a drop-off still hidden (no "Choose my pickup now" yet) is not marked: it shows without an error.
 		const f = STEP_FIELDS[stepNo].filter((k) => k !== 'dropoff' || !!(product && dropoffRule(draft, product)));
 		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
+		setQuiet(new Set());
 		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }
 		// Owner, 22 Dec: step 2 ("Pickup & extras") is skipped when the option has nothing to choose there.
 		if (stepNo < 3) goStep((stepNo === 1 && skip2 ? 3 : stepNo + 1) as StepNo);
@@ -641,6 +659,7 @@ export default function BookingApp() {
 		if (pay && (!pay.choice || (onPage && !method))) {
 			setPayErr({ choice: !pay.choice, method: onPage && !method });
 			setSubmitted(true);
+			setQuiet(new Set());
 			if (Object.keys(allErrors).length) { const first = FIELD_ORDER.find((k) => allErrors[k]); if (first && stepOfField(first) < 3) { goStep(stepOfField(first)); setAttempt((a) => a + 1); return false; } }
 			window.setTimeout(() => document.getElementById(!pay.choice ? 'pay-choice' : 'pay-method')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30);
 			return false;
@@ -651,6 +670,7 @@ export default function BookingApp() {
 			return false;
 		}
 		setSubmitted(true);
+		setQuiet(new Set());
 		if (Object.keys(allErrors).length) {
 			const first = FIELD_ORDER.find((k) => allErrors[k]);
 			if (first && stepOfField(first) < 3) goStep(stepOfField(first));
