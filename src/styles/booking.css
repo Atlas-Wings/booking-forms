@@ -1557,3 +1557,15 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 	.ocard.v2.sm { min-height: var(--smh, 0px); }
 	.ocard.v2.sm > .tk-in, .ocard.v2.sm.no-list > .tk-in { grid-template-rows: auto 1fr; }
 }
+
+/* Owner, 31 Dec (ticket error message): like "Free cancellation": the icon and a short reason on ONE row, centred in
+   the price part (its width fits the reasons, as it fits "Free cancellation"); never wraps, … only as the last safety.
+   The longer reason, when it says more, is a small line under the name. */
+@media (min-width: 768px) { .ocard.v2 { --tw: max(calc(140 * var(--u)), min(var(--twf, 0px), calc(250 * var(--u)))); } }
+.oc-pr .oc-x { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: calc(5 * var(--u)); max-width: 100%; white-space: nowrap; overflow-wrap: normal; text-align: start; font-size: calc(11.5 * var(--u)); font-weight: 600; color: var(--bad); line-height: 1.25; }
+.oc-pr .oc-x svg { flex: none; }
+.oc-xt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) { .oc-pr .oc-x { flex-direction: row; text-align: start; } }
+.oc-why { display: block; font-size: calc(12 * var(--u)); font-weight: 500; color: var(--bad); line-height: 1.35; }
+/* The phone's ribbon only sits beside the name: the longer reason, on the row below, uses the ticket's full width. */
+@media (max-width: 767px) { .oc-wrap.has-rib .oc-why { margin-inline-end: calc(-1 * var(--ribw, calc(89 * var(--u)))); } }

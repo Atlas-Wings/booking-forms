@@ -16,7 +16,7 @@ import { PickupMap } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets } from './model';
+	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets, optionWhy } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -455,7 +455,9 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 			if (!pr) return;
 			const cs = getComputedStyle(pr);
 			const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-			const w = Math.max(probeRef.current?.offsetWidth ?? 0, ...[...box.querySelectorAll<HTMLElement>('.oc-big')].map((b) => b.offsetWidth));
+			// (owner, 31 Dec: and the short reason of a ticket that can't be booked, on one row: icon + gap + its text)
+			const why = [...box.querySelectorAll<HTMLElement>('.oc-pr .oc-x')].map((x) => (x.querySelector<HTMLElement>('.oc-xt')?.scrollWidth ?? 0) + (x.querySelector('svg')?.getBoundingClientRect().width ?? 0) + (parseFloat(getComputedStyle(x).columnGap) || 0));
+			const w = Math.max(probeRef.current?.offsetWidth ?? 0, ...[...box.querySelectorAll<HTMLElement>('.oc-big')].map((b) => b.offsetWidth), ...why);
 			box.style.setProperty('--twf', `${Math.ceil(w + pad + 2)}px`);
 		};
 		fit();
@@ -464,7 +466,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		if (probeRef.current) ro.observe(probeRef.current);
 		ro.observe(box);
 		return () => ro.disconnect();
-	}, [product.options, draft.people, draft.optionId]);
+	}, [product.options, draft.people, draft.optionId, draft.date, day]);
 	// The position dots: the card nearest the scroller's left edge.
 	const onOptsScroll = () => {
 		const box = optsRef.current;
@@ -499,11 +501,10 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 						const st = optionDay(o.id, day);
 						// Owner, 22 Dec: an option closed that day, or that can't take the group (its people per booking,
 						// seats left, last price range, largest vehicle), is greyed with the reason.
-						const fit = st === 'open' ? optionFit(product, settings, o.id, draft.people, day) : null;
-						// Owner, 30 Dec (option notice): the chosen day is too soon for this option's own notice: greyed with its hours.
-						// (before "closed": the server closes an option on days too soon for it, and the hours are the real reason)
-						const soon = !fit && tooSoonFor(o, draft.date, settings) ? T.tooSoon(noticeOf(o, settings)) : null;
-						const shut = st !== 'open' || !!fit || !!soon;
+						// Owner, 31 Dec (ticket error message): why it can't be booked: a short phrase on one row in the price part,
+						// the longer reason under the name when it says more, the full one for screen readers.
+						const why = optionWhy(product, settings, o.id, draft.people, day, draft.date);
+						const shut = st !== 'open' || !!why;
 						// Its price for the group (a "from" price for age types: the ages come after).
 						const gp = shut ? null : groupPrice(product, o.id, draft.people, day);
 						const unit = leadLabel(product, o.id);
@@ -563,6 +564,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />
 										<span className="oc-txt2">
 											<b className="oc-n" title={big ? undefined : o.name}>{o.name}</b>
+											{why?.long && <small className="oc-why ell" title={why.long} aria-hidden>{why.long}</small>}
 											{big && o.description && <span className="oc-d">{o.description}</span>}
 										</span>
 									</label>
@@ -592,7 +594,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										</ul>
 									)}
 									<div className="oc-pr">
-										{shut ? <span className="oc-x" id={`${rid}-x`}><Ic n="CloseCircle" size={13.5} />{fit ?? soon ?? (st === 'full' ? T.optionFull : T.optionClosed)}</span>
+										{shut ? <><span className="oc-x" title={why?.full ?? T.optionClosed} aria-hidden><Ic n="CloseCircle" size={12.5} /><span className="oc-xt">{why?.short ?? T.whyClosed}</span></span><span className="sr-only" id={`${rid}-x`}>{why?.full ?? T.optionClosed}</span></>
 											: gp && <span className="oc-big" title={lead !== null ? `${money(lead)} ${T.per(unit)}` : undefined}>
 												{gp.from && <small className="oc-from">{T.from}</small>}
 												{was !== null && !gp.from && was * draft.people > gp.price && <s className="num">{money(Math.round(was * draft.people * 100) / 100)}</s>}

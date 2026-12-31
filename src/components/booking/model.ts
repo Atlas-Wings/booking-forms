@@ -221,6 +221,25 @@ export function optionFit(product: Product, s: FormSettings, optionId: string, n
 	if (o?.vehicles && !o.vehicles.vehicles.some((v) => rowOf(v, n))) return T.fitNoVehicle(n);
 	return null;
 }
+/** Owner, 31 Dec (ticket error message): why an option can't be booked, as a SHORT phrase for the price part (one row),
+ *  the longer reason for under its name (only when it says more), and the full one for screen readers. null = it can. */
+export function optionWhy(product: Product, s: FormSettings, optionId: string, n: number, day: DayAvailability | null, date: string): { short: string; long: string | null; full: string } | null {
+	const o = product.options.find((x) => x.id === optionId);
+	if (!o) return null;
+	const st = optionDay(optionId, day);
+	// too soon first (the server also closes an option on the days too soon for it, and the hours are the real reason)
+	if (tooSoonFor(o, date, s)) { const h = noticeOf(o, s); return { short: T.whySoon, long: T.whySoonLong(h), full: T.tooSoon(h) }; }
+	if (st === 'closed') return { short: T.whyClosed, long: null, full: T.optionClosed };
+	if (st === 'full') return { short: T.whyFull, long: null, full: T.optionFull };
+	const min = capOf(product, optionId).minPeople;
+	if (n < min) return { short: T.whyMin(min), long: null, full: T.fitMin(min) };
+	const left = seatsLeftOf(optionId, day);
+	if (left !== null && n > left) return { short: T.whySeats(left), long: null, full: T.seatsLeft(left) };
+	const max = optionMax(product, s, optionId, null);
+	if (n > max) return { short: T.whyMax(max), long: null, full: T.fitMax(max) };
+	if (o.vehicles && !o.vehicles.vehicles.some((v) => rowOf(v, n))) return { short: T.whyNoCar, long: T.fitNoVehicle(n), full: T.fitNoVehicle(n) };
+	return null;
+}
 /** The largest group the product takes (the options open that day, or all of them before a day is chosen). */
 export function maxGroup(product: Product, s: FormSettings, day: DayAvailability | null): number {
 	const open = product.options.filter((o) => optionDay(o.id, day) === 'open');
