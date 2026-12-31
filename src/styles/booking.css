@@ -1587,3 +1587,25 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .ln-g svg { color: var(--muted); }
 /* Owner, 31 Dec (Arabic total): an old (struck) price and the new one each keep their own direction and never mix. */
 s, .num bdi { unicode-bidi: isolate; }
+/* Owner, 31 Dec (calendar tag): the price tag, point included, stays INSIDE its date square, centred under the number
+   with an equal small space left and right, in every state and size. Tighter first (text, padding, point); "…" (the
+   full price in the tooltip and the button's label) only as the last safety. A tag never makes a column wider. */
+.cm-g { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cmd { min-width: 0; }
+.cmd .ptag.sm { transform: none; display: block; max-width: calc(100% - 4 * var(--u)); height: calc(12 * var(--u)); line-height: calc(12 * var(--u)); font-size: calc(8 * var(--u)); letter-spacing: -.01em;
+	padding: 0 calc(2.5 * var(--u)) 0 calc(6.5 * var(--u)); overflow: hidden; text-overflow: ellipsis; clip-path: polygon(calc(4.5 * var(--u)) 0, 100% 0, 100% 100%, calc(4.5 * var(--u)) 100%, 0 50%); }
+.cmd .ptag.sm::before { left: calc(2.75 * var(--u)); width: calc(2 * var(--u)); height: calc(2 * var(--u)); margin-top: calc(-1 * var(--u)); }
+@media (max-width: 360px) { .cmd .ptag.sm { font-size: calc(7.5 * var(--u)); letter-spacing: -.02em; padding: 0 calc(2 * var(--u)) 0 calc(4.75 * var(--u)); clip-path: polygon(calc(3.5 * var(--u)) 0, 100% 0, 100% 100%, calc(3.5 * var(--u)) 100%, 0 50%); max-width: calc(100% - 3 * var(--u)); } .cmd .ptag.sm::before { display: none; } }
+/* The phone: the tag never grows past what its square can hold (also at size 150): text capped to the screen width,
+   padding and point in em so they shrink with it. */
+@media (max-width: 767px) { .cmd .ptag.sm { font-size: min(calc(8 * var(--u)), 2.2vw); height: 1.5em; line-height: 1.5em; padding: 0 .3em 0 .8em; clip-path: polygon(.56em 0, 100% 0, 100% 100%, .56em 100%, 0 50%); max-width: calc(100% - 4px); }
+	.cmd .ptag.sm::before { display: block; left: .34em; width: .25em; height: .25em; margin-top: -.125em; } }
+@media (max-width: 360px) { .cmd .ptag.sm { font-size: min(calc(7.5 * var(--u)), 2.15vw); padding: 0 .26em 0 .62em; clip-path: polygon(.46em 0, 100% 0, 100% 100%, .46em 100%, 0 50%); max-width: calc(100% - 3px); } .cmd .ptag.sm::before { display: none; } }
+/* The "Full" pill (fr "Complet"…) obeys the same rule: inside its square, tighter first, "…" last (the button's label
+   and tooltip say it in full). */
+.cmd.full small.full-p { display: block; box-sizing: border-box; max-width: calc(100% - 4 * var(--u)); padding: 0 calc(3 * var(--u)); font-size: calc(9 * var(--u)); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) { .cmd.full small.full-p { font-size: min(calc(9 * var(--u)), 2.3vw); padding: 0 .3em; max-width: calc(100% - 3px); } }
+.cmd.full small.full-p { padding: 0 calc(2 * var(--u)); font-size: calc(8.5 * var(--u)); letter-spacing: -.02em; max-width: calc(100% - 2 * var(--u)); }
+@media (max-width: 767px) { .cmd.full small.full-p { font-size: min(calc(9 * var(--u)), 2.2vw); padding: 0 .22em; max-width: calc(100% - 2px); } }
+@media (min-width: 768px) { .cmd.full small.full-p { font-size: calc(8 * var(--u)); padding: 0 calc(1.5 * var(--u)); } }
+@media (min-width: 768px) { .cmd.full small.full-p { letter-spacing: -.035em; } }

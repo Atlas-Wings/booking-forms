@@ -16,6 +16,13 @@ export const LOADER_NOW = new Date(2026, 0, 5, 12, 0);
 
 // Owner, 26 Dec: in the form's language (read at each render, so a language switch shows at once).
 const WD = { format: (d: Date) => new Intl.DateTimeFormat(intlLocale(), { weekday: 'short' }).format(d) };
+/** Owner, 31 Dec: the calendar's weekday heads in the form's language, Monday first (fr "Lu Ma Me Je Ve Sa Di").
+ *  Two letters; Portuguese three (two would repeat: "Qu Qu", "Se Se"); Arabic its one-letter forms. */
+const weekHeads = (): string[] => {
+	const loc = intlLocale(), ar = loc.startsWith('ar'), n = loc.startsWith('pt') ? 3 : 2;
+	const f = new Intl.DateTimeFormat(loc, { weekday: ar ? 'narrow' : 'short' });
+	return Array.from({ length: 7 }, (_, i) => { const t = f.format(new Date(2024, 0, 1 + i)).replace(/\.$/, ''); return ar ? t : t.charAt(0).toLocaleUpperCase(loc) + t.slice(1, n); });
+};
 const MO = { format: (d: Date) => new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(d) };
 /** "Jan 5" in English, "5 janv." elsewhere. */
 const monthDay = (d: Date) => (uiLang() === 'en' ? `${MO.format(d)} ${d.getDate()}` : `${d.getDate()} ${MO.format(d)}`);
@@ -54,7 +61,7 @@ export function useDayLookup(settings: FormSettings, months: Record<string, Mont
 /** Batch 12: a day whose price a calendar rule changed: the back office's price tag (pointy left, round right, a
  *  small hole; backoffice calendar.css `.awc-tg`). Lower = green, raised = the accent. */
 export function PriceTag({ price, low, sm }: { price: string; low: boolean; sm?: boolean }) {
-	return <span className={`ptag num${low ? ' low' : ' high'}${sm ? ' sm' : ''}`} title={low ? T.lowerPrice : T.higherPrice}>{price}</span>;
+	return <span className={`ptag num${low ? ' low' : ' high'}${sm ? ' sm' : ''}`} title={`${price} · ${low ? T.lowerPrice : T.higherPrice}`}>{price}</span>; // (the full price in the tooltip: a cut tag still says it)
 }
 
 
@@ -141,7 +148,7 @@ export function CalendarModal({ value, onPick, onClose, look, win, months, onMon
 									{mi === 1 && <button type="button" className="nav r" disabled={!canNext2} onClick={() => move(1)} aria-label={T.nextMonth}><Ic n="ArrowRight2" size={13.5} /></button>}
 								</div>
 								<div className={`cm-g${st === 'loading' ? ' wait' : ''}`}>
-									{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => <span key={w} className="cm-w" aria-hidden>{w}</span>)}
+									{weekHeads().map((w, i) => <span key={i} className="cm-w" aria-hidden>{w}</span>)}
 									{Array.from({ length: lead }, (_, i) => <span key={`l${i}`} />)}
 									{Array.from({ length: len }, (_, i) => {
 										const d = new Date(y, m, i + 1);

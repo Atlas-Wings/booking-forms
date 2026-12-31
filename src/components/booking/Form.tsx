@@ -1294,7 +1294,7 @@ export interface PromoUi {
 	onRemove: () => void;
 	disabled?: boolean;
 }
-const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' }); }; // owner, 31 Dec: in the form's language
 
 /** Batch 17 (f23): the applied promo, one of the receipt's lines: "Promo SUMMER10 −10%  ×   −€7.44". */
 function PromoLine({ promo, off, money, onRemove, disabled }: { promo: Promo; off: number; money: (n: number) => string; onRemove: () => void; disabled?: boolean }) {
