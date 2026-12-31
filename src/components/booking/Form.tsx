@@ -164,16 +164,18 @@ export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: 
 
 const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: { sending: boolean; disabled?: boolean; onSend: () => void; short?: boolean; className?: string; pay?: PayInfo | null }) => (
 	<button type="button" className={`btn-main ${className}`} disabled={sending || disabled} onClick={onSend}>
-		{sending ? <><span className="spin" aria-hidden />{pay ? T.payOpening : T.sending}</>
+		{sending ? <><span className="spin" aria-hidden /><span className="bt">{pay ? T.payOpening : T.sending}</span></>
 			// Owner, 22 Dec: the text follows the pay choice ("Confirm Booking & Pay  Deposit €20"); the phone bar is narrow:
 			// "Pay deposit €20" / "Pay full price €34".
 			// Owner, 30 Dec ("select nothing"): no amount picked yet = "Pay", without an amount.
 			: pay && !pay.choice ? <>{!short && <Ic n="Lock1" size={16} />}<span className="pb-t">{T.payPlain}</span></>
 			: pay ? (() => { const full = pay.now >= pay.full, m = moneyFmt(pay.currency)(pay.now);
-				return short ? <span className="pb-t">{T.payShortBtn(full, m)}</span>
+				// (owner, 31 Dec: one row always; the tiniest form keeps the amount and its price: "Deposit €20")
+				const tiny = <span className="pb-t pb-tiny">{full ? T.payFull : T.payDeposit} <b className="num">{m}</b></span>;
+				return short ? <><span className="pb-t pb-only">{T.payShortBtn(full, m)}</span>{tiny}</>
 					: <><Ic n="Lock1" size={16} /><span className="pb-t pb-long">{T.payConfirm}{' '}<span className="pb-k">{full ? T.payFull : T.payDeposit} <b className="num">{m}</b></span></span>
-						<span className="pb-t pb-short">{T.payShortBtn(full, m)}</span></>; })()
-			: <>{!short && <Ic n="Send2" size={16} />}{short ? T.sendShort : T.send}</>}
+						<span className="pb-t pb-short">{T.payShortBtn(full, m)}</span>{tiny}</>; })()
+			: <>{!short && <Ic n="Send2" size={16} />}<span className="bt">{short ? T.sendShort : T.send}</span></>}
 	</button>
 );
 
@@ -1182,7 +1184,7 @@ export function FormColumn(props: ColumnProps) {
 				{stepNo < 3 && !loading && (
 					<div className="stepnav desk-only">
 						{stepNo > 1 ? <button type="button" className="btn-ghost2" onClick={onBack} disabled={dis}><Ic n="ArrowLeft" v="Linear" size={14.5} />{T.back}</button> : <span />}
-						<button type="button" className="btn-main" onClick={onNext} disabled={dis}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>
+						<button type="button" className="btn-main" onClick={onNext} disabled={dis}><span className="bt">{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}</span><span className="bt bt-alt">{T.next}</span><Ic n="ArrowRight2" size={14.5} /></button>
 					</div>
 				)}
 			</fieldset>
@@ -1648,7 +1650,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay && pay.choice ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : pay ? null /* no amount picked yet: nothing to say here (the message is under the amounts) */ : onlinePay ? (!optionOf(draft, product) ? T.payChooseFirst : vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : null /* owner, 31 Dec: an option is chosen: say what's missing, or nothing */) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && draft.guideGone && <Notice n={{ t: T.guideGoneT, p: T.guideGoneP }} />}
-					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}
+					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}><span className="bt">{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}</span><span className="bt bt-alt">{T.next}</span><Ic n="ArrowRight2" size={14.5} /></button>}
 					{!inSheet && stepNo === 3 && onSend && <SendButton sending={!!sending} disabled={loading || blocked} onSend={onSend} pay={pay} />}
 					{/* Owner, 24 Dec: free cancellation always under the Pay button again, left (as before). */}
 					{!loading && <Perks product={product} draft={draft} day={day} part="free" />}
@@ -1700,7 +1702,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 				<div className="edit-f">
 					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}<bdi>{money(afterPromo(est, tmp.promo))}</bdi></> : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
-					<button type="button" className="btn-main" onClick={save}>{T.save}</button>
+					<button type="button" className="btn-main" onClick={save}><span className="bt">{T.save}</span></button>
 				</div>
 			</div>
 			{cal && (
@@ -1779,7 +1781,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}<bdi>{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</bdi></> : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
-				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>
+				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}><span className="bt">{T.next}</span><Ic n="ArrowRight2" size={14.5} /></button>
 					: <SendButton sending={sending} disabled={loading || blocked} onSend={onSend} short pay={pay} />}
 			</div>
 			{sheet && (

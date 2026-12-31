@@ -1679,3 +1679,35 @@ s, .num bdi { unicode-bidi: isolate; }
    The chip is a block now (one line, "…"), and it takes the pointer so its tooltip shows the full name. */
 .st-chip { display: block; line-height: calc(28 * var(--u)); text-overflow: ellipsis; }
 .mk-layer .st-chip { pointer-events: auto; cursor: default; }
+/* Owner, 31 Dec ("this button should never go beyond 1 row"): every main button is one row at its own height, in the
+   receipt too (it used to wrap there); the label takes the room left by the icons and, as the very last way, ends
+   with "…" (lib/fitButtons.ts first steps the font down and takes a pay button's short words). */
+.btn-main, .sum .btn-main { height: calc(47 * var(--u)); min-height: 0; white-space: nowrap; overflow: hidden; line-height: 1.2; }
+.sum .btn-main { padding: 0 calc(16 * var(--u)); }
+.edit-f .btn-main { height: calc(43 * var(--u)); }
+.btn-main > svg, .btn-main > .spin { flex: none; }
+.btn-main .bt, .btn-main .pb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-main.tight .pb-long { display: none !important; } .btn-main.tight .pb-short { display: inline !important; }
+.btn-main .bt-alt { display: none; } .btn-main.tight .bt:not(.bt-alt) { display: none; } .btn-main.tight .bt-alt { display: inline; }
+.btn-main.tighter { padding-inline: calc(8 * var(--u)); gap: calc(4 * var(--u)); } .btn-main.tighter > svg:first-child { display: none; }
+/* (the labels are inline blocks, so "…" and the fit measure work; the show / hide rules above stay the stronger ones) */
+.btn-main .bt { display: inline-block; max-width: 100%; vertical-align: middle; }
+.btn-main .bt-alt { display: none; } .btn-main.tight .bt:not(.bt-alt) { display: none; } .btn-main.tight .bt-alt { display: inline-block; }
+.sum .btn-main .pb-short, .btn-main.tight .pb-short { display: inline-block !important; max-width: 100%; vertical-align: middle; }
+.sum .btn-main .pb-long, .btn-main.tight .pb-long { display: none !important; }
+.btn-main .pb-long { max-width: 100%; }
+.btn-main .pb-tiny { display: none !important; }
+.btn-main.tiniest .pb-short, .btn-main.tiniest .pb-long { display: none !important; } .btn-main.tiniest .pb-tiny { display: inline-block !important; max-width: 100%; vertical-align: middle; }
+.btn-main .pb-only { display: inline-block; max-width: 100%; vertical-align: middle; } .btn-main.tiniest .pb-only { display: none !important; }
+/* Owner, 31 Dec: the hold's countdown is ONE row in its three states (making, running, restarted), at the same height,
+   so nothing jumps on a restart: no wrapping; the words take the room left by the icon, the clock and the (i) and, only
+   as the last way, end with "…" (lib/fitButtons.ts first steps their font down); the clock and the (i) never shrink. */
+.hold:not(.hold-x) { flex-wrap: nowrap; height: calc(40 * var(--u)); padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+.hold:not(.hold-x) .hold-t { display: flex; align-items: center; gap: calc(5 * var(--u)); min-width: 0; }
+.hold:not(.hold-x) .hold-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold:not(.hold-x) .hold-t b.num, .hold:not(.hold-x) .hold-info { flex: none; }
+/* (the countdown's last step before "…": the timer icon goes and the sides get narrower; the clock and the (i) stay) */
+.hold.tighter .hold-i { display: none; } .hold.tighter { padding-left: calc(6 * var(--u)); padding-right: calc(4 * var(--u)); gap: calc(3 * var(--u)); }
+/* (the countdown is a flex row everywhere, the phone bar too, where an older rule made it a block: icon, words, clock, (i)) */
+.hold:not(.hold-x), .pbar > .hold:not(.hold-x), .sheet .hold:not(.hold-x) { display: flex; align-items: center; justify-content: center; }
+.hold:not(.hold-x) .hold-t { flex: 0 1 auto; }

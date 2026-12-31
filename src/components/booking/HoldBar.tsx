@@ -40,11 +40,13 @@ export function HoldBar({ state, left, minutes, onAgain, className = '', up = fa
 	return (
 		<p className={`hold${fresh ? ' hold-new' : ''}${low ? ' hold-low' : ''} ${className}`} role="status" aria-live={fresh || state.s === 'holding' ? 'polite' : 'off'}>
 			<span className="hold-i" aria-hidden><Ic n="Timer1" v="Bold" size={15} /></span>
-			{/* Owner, 30 Dec: the (i) is glued to the text's last word (one no-wrap piece), so a long text wraps before it. */}
+			{/* Owner, 31 Dec ("never more than one row, even when it restarts"): short words ("Your spot is held for 28:37",
+			    "New hold: 30:00"), one row; only the words step down or end with "…" (lib/fitButtons.ts), the clock and the (i)
+			    never; screen readers still hear the whole sentence (the rest is sr-only). */}
 			<span className="hold-t">
-				{state.s === 'holding' ? <span className="hold-end">{T.holdMaking}<HoldInfo minutes={m} up={up} /></span>
-					: fresh ? <><b>{T.holdNewT}</b> · {T.holdNewS} <span className="hold-end"><b className="num">{mmss(left)}</b><HoldInfo minutes={m} up={up} /></span></>
-					: <>{T.holdLead} <b className="num">{mmss(left)}</b> <span className="hold-end">{T.holdTail}<HoldInfo minutes={m} up={up} /></span></>}
+				{state.s === 'holding' ? <><span className="hold-l">{T.holdMaking}</span><HoldInfo minutes={m} up={up} /></>
+					: fresh ? <><span className="hold-l"><b>{T.holdNewT}</b><span className="sr-only"> {T.holdNewS}</span></span> <b className="num">{mmss(left)}</b><span className="sr-only"> {T.holdTail}</span><HoldInfo minutes={m} up={up} /></>
+					: <><span className="hold-l">{T.holdLead}</span> <b className="num">{mmss(left)}</b><span className="sr-only"> {T.holdTail}</span><HoldInfo minutes={m} up={up} /></>}
 			</span>
 		</p>
 	);
