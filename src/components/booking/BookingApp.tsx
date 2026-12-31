@@ -39,7 +39,7 @@ function startLang(): UiLang { return wishedLangs().find(isUiLang) ?? 'en'; }
  *  on, else the first one of Form settings (same rule as the transfer form). A saved language now off falls back so too. */
 function pickLang(on: UiLang[]): UiLang { return (wishedLangs().find((c) => (on as string[]).includes(c)) as UiLang | undefined) ?? (on.includes('en') ? 'en' : on[0]); }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
-import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, windowNotice, noticeOf, maxGroup, siteTickets, ticketTotal, tooSoonFor, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
+import { minNeeded, afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, windowNotice, noticeOf, maxGroup, siteTickets, ticketTotal, tooSoonFor, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
 
 type Load = 'loading' | 'ok' | 'error' | 'inactive' | 'noProduct' | 'off';
@@ -433,6 +433,10 @@ export default function BookingApp() {
 		const f: FieldKey[] = [];
 		if (was.o !== now.o) f.push('option', 'time', 'tickets', 'vehicle', 'pickup', 'dropoff', 'safety', 'guide');
 		if (was.d !== now.d || was.p !== now.p) f.push('option', 'time');
+		// Owner, 31 Dec (min passengers): no car left only because of the minimums: the calm box in the car section says it;
+		// the receipt stays quiet until Next (no red block before Next).
+		const vr = product ? vehicleRule(draft, product) : null;
+		if (was.p !== now.p && vr && minNeeded(vr, seatCount(draft))) f.push('tickets');
 		if (!f.length) return;
 		setQuiet((q) => { const x = new Set(q); f.forEach((k) => x.add(k)); return x; });
 		setTouched((t) => { const x = new Set(t); f.forEach((k) => x.delete(k)); return x; });
@@ -471,6 +475,8 @@ export default function BookingApp() {
 	const next = () => {
 		// Owner, 24 Dec: a drop-off still hidden (no "Choose my pickup now" yet) is not marked: it shows without an error.
 		const f = STEP_FIELDS[stepNo].filter((k) => k !== 'dropoff' || !!(product && dropoffRule(draft, product)));
+		// The cars are chosen on step 2 and the people can change there (the receipt): its Next checks the people too.
+		if (stepNo === 2 && product && vehicleRule(draft, product)) f.push('tickets');
 		setTouched((s) => { const x = new Set(s); f.forEach((k) => x.add(k)); return x; });
 		setQuiet(new Set());
 		if (f.some((k) => allErrors[k])) { setAttempt((a) => a + 1); return; }

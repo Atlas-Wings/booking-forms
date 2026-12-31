@@ -558,7 +558,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />
 										<span className="oc-txt2">
 											<b className="oc-n" title={big ? undefined : o.name}>{o.name}</b>
-											{why?.long && <small className="oc-why ell" title={why.long} aria-hidden>{why.long}</small>}
+											{(why?.long || (phone && why)) && <small className="oc-why ell" title={why!.long ?? why!.short} aria-hidden>{why!.long ?? why!.short}</small>}
 											{big && o.description && <span className="oc-d">{o.description}</span>}
 										</span>
 									</label>
@@ -1027,8 +1027,8 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 		<section className={`sec-b${err ? ' has-err' : ''}`} id="s-vehicles" data-field="vehicle">
 			<h2>{T.chooseVehicle}</h2>
 			{need !== null && (
-				<div className="seats-left novh minp" role="status">
-					<Ic n="InfoCircle" v="Bold" size={14.5} />
+				<div className="minp" role="status">
+					<Ic n="People" size={17} />
 					<span><b>{T.minPeopleT(need)}</b> {T.minPeopleP}
 						<span className="cnt sm minp-c">
 							<button type="button" className="cb" disabled={dis || n <= 1} aria-label={T.fewer(T.groupRow)} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>

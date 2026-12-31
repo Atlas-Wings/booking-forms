@@ -1666,3 +1666,11 @@ s, .num bdi { unicode-bidi: isolate; }
 .minp-c { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); }
 /* Same calm box as the transfer form: neutral background, the accent icon, ink text (not a warning). */
 .seats-left.minp { background: var(--line-2); color: var(--ink); border-color: transparent; } .seats-left.minp > svg { color: var(--brand); }
+/* Owner, 31 Dec: the "for 8 people or more" box looks like the transfer form's (.zone-out.min-people, F3 9aa645b):
+   calm, a neutral line, a soft brand background, the people icon in the accent, dark text, the counter inside,
+   WhatsApp under it. No orange, no triangle. */
+.minp { display: flex; align-items: flex-start; gap: calc(11 * var(--u)); padding: calc(14.5 * var(--u)) calc(16 * var(--u)); border: 1px solid var(--line); border-radius: var(--r-card); background: color-mix(in oklab, var(--brand-soft) 45%, #fff); color: var(--text); font-size: calc(13 * var(--u)); }
+.minp > svg { flex: none; color: var(--brand); margin-top: calc(2 * var(--u)); }
+.minp > span > b { color: var(--ink); font-size: calc(14.5 * var(--u)); }
+.minp a { color: var(--brand-d); flex-basis: 100%; }
+.minp .cb svg { color: inherit; margin: 0; }
