@@ -1612,3 +1612,22 @@ s, .num bdi { unicode-bidi: isolate; }
 /* Owner, 31 Dec: the legend's "lower price" swatch is the tags' own colour (--good): its shape (with the tag's hole) is
    a mask, its colour the same variable as the tags, so they can never differ. */
 .calm-f .lg.low { background: var(--good); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath fill-rule='evenodd' d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5ZM3.3 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z' fill='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath fill-rule='evenodd' d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5ZM3.3 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z' fill='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* Owner, 31 Dec (big text size): at size 150 on a tablet the receipt took most of the page (480 px of 768) and the
+   left column was 160 px, the cards ran under it. The receipt now takes at most 45 % of the page; at the default
+   size its usual width is smaller, so nothing changes there (same rule as the transfer form, F3 8e1c902). */
+@media (min-width: 768px) { .wrap { grid-template-columns: minmax(0, 1fr) min(calc(342 * var(--u)), 45%); } }
+@media (max-width: 1080px) and (min-width: 768px) { .wrap { grid-template-columns: minmax(0, 1fr) min(calc(288 * var(--u)), 45%); } }
+/* The car cards follow their own width, not the window: when the list is narrower than 26em of its own text (only at
+   big sizes; the narrowest default list is about 28em), a card takes the phone's layout (picture left, name and price
+   in two rows, the radio right). */
+@media (min-width: 768px) {
+	.vehs { container-type: inline-size; }
+	@container (max-width: 26em) {
+		.vcard { display: grid; grid-template-columns: calc(124 * var(--u)) minmax(0, 1fr) auto; grid-template-areas: "img two radio" "img price radio"; align-items: center; column-gap: calc(12.5 * var(--u)); row-gap: calc(4 * var(--u)); padding: calc(12.5 * var(--u)) calc(7 * var(--u)); }
+		.vcard .vc-img { grid-area: img; width: calc(124 * var(--u)); height: calc(83 * var(--u)); }
+		.vcard .two { grid-area: two; align-self: end; } .vcard .vc-p { grid-area: price; align-self: start; text-align: left; align-items: flex-start; }
+		.vcard > .radio { grid-area: radio; margin-top: 0; align-self: center; }
+		.vcard:not(:has(.vc-p)) .two { grid-row: 1 / span 2; align-self: center; }
+		.vcard b { font-size: calc(16 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
+	}
+}
