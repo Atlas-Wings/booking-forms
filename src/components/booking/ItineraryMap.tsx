@@ -24,6 +24,23 @@ function stopPx(el: HTMLElement): { w: number; h: number } {
 	p.remove();
 	return r;
 }
+/** Pilot, 31 Dec (live Google, a 585 × 200 map): the room around the stops follows the map's height, as on the transfer
+ *  form (F3 RouteMap room()): the top holds a pin (34u) and a name chip (28u + 9u), at most a quarter of the height; the
+ *  bottom at least Google's logo line (24 px), at most 12 % (20 % on OpenStreetMap); the sides at most 20 % of the width.
+ *  So the road takes most of a low map instead of half of it. */
+function roomFor(el: HTMLElement, google: boolean): { top: number; bottom: number; left: number; right: number } {
+	const W = el.clientWidth || 600, H = el.clientHeight || 300;
+	const p = document.createElement('i');
+	p.style.cssText = 'position:absolute;visibility:hidden;width:calc(100 * var(--u))';
+	el.appendChild(p);
+	const u = p.offsetWidth / 100 || 1;
+	p.remove();
+	const chip = (28 + 9) * u, pin = 34 * u;
+	const side = Math.round(Math.min(120 * u, W * 0.2));
+	const top = Math.round(Math.min(chip + pin + 8, Math.max(pin + 8, H * 0.25)));
+	const bottom = Math.round(google ? Math.min(chip, Math.max(24, H * 0.12)) : Math.min(chip + 16, Math.max(24, H * 0.2)));
+	return { top, bottom, left: side, right: side };
+}
 const avoidIn = (layer: HTMLElement) => {
 	const b = layer.getBoundingClientRect();
 	return [...(layer.parentElement?.querySelectorAll<HTMLElement>('.leaflet-control-zoom, .leaflet-control-attribution, .gmnoprint, .gm-style-cc') ?? [])].map((e) => { const r = e.getBoundingClientRect(); return { x1: r.left - b.left - 4, y1: r.top - b.top - 4, x2: r.right - b.left + 4, y2: r.bottom - b.top + 4 }; }).filter((r) => r.x2 > r.x1 && r.y2 > r.y1);
@@ -47,7 +64,7 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
 				cleanup = watchGoogleErrors(el.current);
-				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
+				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, isFractionalZoomEnabled: true }); // (pilot, 31 Dec: raster maps zoom in whole steps by default; fitBounds can now use the exact zoom)
 				if (line.length >= 2) new g.maps.Polyline({ map, path: line.map(([lat, lng]) => ({ lat, lng })), strokeColor: accent, strokeOpacity: 0.85, strokeWeight: 4, clickable: false });
 				const info = new g.maps.InfoWindow();
 				const bounds = new g.maps.LatLngBounds();
@@ -75,12 +92,12 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 					bounds.extend(m.getPosition());
 				});
 				line.forEach(([lat, lng]) => bounds.extend({ lat, lng }));
-				if (it.stops.length === 1 && !it.route) { map.setCenter({ lat: it.stops[0].lat, lng: it.stops[0].lng }); map.setZoom(12); } else map.fitBounds(bounds, 40);
+				if (it.stops.length === 1 && !it.route) { map.setCenter({ lat: it.stops[0].lat, lng: it.stops[0].lng }); map.setZoom(12); } else map.fitBounds(bounds, roomFor(el.current, true));
 			}).catch(() => {});
 		} else {
 			loadLeaflet().then((L) => {
 				if (gone || !el.current) return;
-				const map = L.map(el.current, { scrollWheelZoom: false, attributionControl: true });
+				const map = L.map(el.current, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 }); // (quarter zooms: the stops fill the map)
 				L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
 				if (line.length >= 2) L.polyline(line, { color: accent, weight: 4, opacity: 0.85, interactive: false }).addTo(map);
 				// The stops are drawn in the marks layer (lib/stopMarks.ts); each marker is an invisible handle (same size and tip
@@ -102,7 +119,7 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 				map.on('move zoom viewreset resize', redraw);
 				const all = L.latLngBounds([...line, ...it.stops.map((s) => [s.lat, s.lng])]);
 				if (it.stops.length === 1 && !it.route) map.setView([it.stops[0].lat, it.stops[0].lng], 12);
-				else map.fitBounds(all, { padding: [40, 40] }); // (room for the pins above their stops and the names)
+				else { const R = roomFor(el.current, false); map.fitBounds(all, { paddingTopLeft: [R.left, R.top], paddingBottomRight: [R.right, R.bottom], maxZoom: 14 }); }
 				redraw();
 				const ro = new ResizeObserver(() => map.invalidateSize());
 				ro.observe(el.current);
