@@ -158,7 +158,7 @@ function LegalModal({ page, brandId, onClose }: { page: LegalRef; brandId: strin
 }
 
 /** Batch 11: online payment for this booking (null = "Send request", as before). `now` = the amount of `choice`. */
-export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice; now: number; minutes: number; currency: string;
+export type PayInfo = { deposit: number; full: number; fullOk: boolean; choice: PayChoice | null; now: number; minutes: number; currency: string;
 	/** Batch 17: the total before the promo (null: no promo): the full price shows it struck. */
 	before?: number | null };
 
@@ -167,6 +167,8 @@ const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: {
 		{sending ? <><span className="spin" aria-hidden />{pay ? T.payOpening : T.sending}</>
 			// Owner, 22 Dec: the text follows the pay choice ("Confirm Booking & Pay  Deposit €20"); the phone bar is narrow:
 			// "Pay deposit €20" / "Pay full price €34".
+			// Owner, 30 Dec ("select nothing"): no amount picked yet = "Pay", without an amount.
+			: pay && !pay.choice ? <>{!short && <Ic n="Lock1" size={16} />}<span className="pb-t">{T.payPlain}</span></>
 			: pay ? (() => { const full = pay.now >= pay.full, m = moneyFmt(pay.currency)(pay.now);
 				return short ? <span className="pb-t">{T.payShortBtn(full, m)}</span>
 					: <><Ic n="Lock1" size={16} /><span className="pb-t pb-long">{T.payConfirm}{' '}<span className="pb-k">{full ? T.payFull : T.payDeposit} <b className="num">{m}</b></span></span>
@@ -176,7 +178,7 @@ const SendButton = ({ sending, disabled, onSend, short, className = '', pay }: {
 );
 
 /** Batch 11: the "Pay now" block (Deposit / Full choice, or one line), the hold time, and "Payment cancelled". */
-function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean }) {
+function PaySection({ pay, onChoice, cancelled, err }: { pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean; err?: { choice: boolean; method: boolean } }) {
 	const money = moneyFmt(pay.currency);
 	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
 	return (
@@ -193,7 +195,7 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 					<img className="paym-g" src="/pay/gpay.svg" width={34} height={14} alt="Google Pay" /></span>
 			</div>
 			{pay.fullOk ? (
-				<div className="paybox" role="radiogroup" aria-label={T.payT}>
+				<div className="paybox" id="pay-choice" role="radiogroup" aria-label={T.payT}>
 					{(['deposit', 'full'] as const).map((k) => {
 						const on = pay.choice === k, amt = k === 'full' ? pay.full : pay.deposit, r = rest(amt);
 						return (
@@ -211,6 +213,7 @@ function PaySection({ pay, onChoice, cancelled }: { pay: PayInfo; onChoice: (c: 
 					<span className="pr on"><Ic n="Wallet2" size={20} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
 				</div>
 			)}
+			{err?.choice && pay.fullOk && <span className="ferr" role="alert"><Ic n="Danger" size={11.5} />{T.errPayChoice}</span>}
 			<small className="note"><Ic n="Clock" size={12.5} />{T.payHold(pay.minutes)}</small>
 		</section>
 	);
@@ -222,10 +225,12 @@ export interface ColumnProps {
 	errors: Errors; alertCount: number; touch: (k: FieldKey) => void; locked: boolean; loading?: boolean;
 	ui?: { cal?: boolean; cc?: boolean; pastehint?: boolean }; honeypot: string; setHoneypot: (v: string) => void;
 	/** Owner, 22 Dec: the card fields on the page (null = the old way, Stripe's page). */
-	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean; method: PayMethod; onMethod: (m: PayMethod) => void; wallets: Record<WalletKind, Wallet> } | null;
+	card?: { ref: Ref<CardPay>; error: string | null; onError: (m: string | null) => void; stripeKey: string | null; testMode: boolean; method: PayMethod | null; onMethod: (m: PayMethod | null) => void; wallets: Record<WalletKind, Wallet> } | null;
 	sending: boolean; failed: SendNotice; onSend: () => void; helpWa: string | null;
 	/** Batch 11 */
 	pay?: PayInfo | null; onPayChoice?: (c: PayChoice) => void; payCancelled?: boolean;
+	/** Owner, 30 Dec ("select nothing"): Pay pressed without an amount / a way to pay picked. */
+	payErr?: { choice: boolean; method: boolean };
 	/** Batch 12: the page shown (1 date & time, 2 tickets & add-ons, 3 details & pay) and the Next / Back buttons. */
 	stepNo: StepNo; onNext: () => void; onBack: () => void;
 	/** Owner, 22 Dec: step 2 has nothing to choose (no pickup, drop-off or paid add-on): Next goes 1 → 3, Back 3 → 1. */
@@ -1050,7 +1055,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 /** The form: one page per step (batch 12). Step 3 ends like Headout's checkout: details, how to pay, the price
  *  details, trust lines and one big button. */
 export function FormColumn(props: ColumnProps) {
-	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payCancelled, stepNo, onNext, onBack, card, skip2, blocked } = props;
+	const { draft, set, settings, product, brand, day, months, onMonth, look, win, stripStart, errors, alertCount, touch, locked, loading, ui, honeypot, setHoneypot, sending, failed, onSend, helpWa, pay, onPayChoice, payErr, payCancelled, stepNo, onNext, onBack, card, skip2, blocked } = props;
 	const dis = !!(locked || loading);
 	const up = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }));
 	const money = moneyFmt(product.currency);
@@ -1129,8 +1134,8 @@ export function FormColumn(props: ColumnProps) {
 						</section>
 
 						{pay && onPayChoice && (card
-							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} method={card.method} onMethod={card.onMethod} wallets={card.wallets} />
-							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} />)}
+							? <PayOnPage pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} cardError={card.error} onCardError={card.onError} cardRef={card.ref} disabled={dis} stripeKey={card.stripeKey} testMode={card.testMode} method={card.method} onMethod={card.onMethod} wallets={card.wallets} err={payErr} />
+							: <PaySection pay={pay} onChoice={onPayChoice} cancelled={!!payCancelled} err={payErr} />)}
 						{!pay && payCancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 						{/* "Card, online: coming soon" only while the server has no online payment (no Stripe or switched off). */}
 						{!pay && BOOKING_CONFIG.paymentComingSoon && !settings.payment?.available && (
@@ -1481,7 +1486,8 @@ function GuideSection({ draft, product, errors, disabled, onPick, onLangs }: { d
 	// More than 4 guides: the first 4 (and the chosen one) until "Show all".
 	const shown = all || gs.length <= 4 ? gs : gs.filter((g, i) => i < 4 || g === chosen);
 	const row = (g: OptionGuide | null) => {
-		const on = g === chosen;
+		// "No guide" is chosen only when the client picked it ("" ), never because nothing is chosen yet.
+		const on = g ? g === chosen : draft.guideId === '';
 		const key = g?.id ?? (g ? `g${gs.indexOf(g)}` : 'none');
 		return (
 			<div key={key} className={`gd-opt${on ? ' on' : ''}`}>
@@ -1597,7 +1603,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
 					{/* Owner, 24 Dec: the lower day price right under the estimated total. */}
 					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
-					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : onlinePay ? (optionOf(draft, product) && vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : T.payChooseFirst) : T.sumNote}</small>
+					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay && pay.choice ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : pay ? null /* no amount picked yet: nothing to say here (the message is under the amounts) */ : onlinePay ? (optionOf(draft, product) && vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : T.payChooseFirst) : T.sumNote}</small>
 					{!inSheet && failed && stepNo === 3 && <Notice n={failed} />}
 					{!inSheet && draft.guideGone && <Notice n={{ t: T.guideGoneT, p: T.guideGoneP }} />}
 					{!inSheet && stepNo < 3 && onNext && <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.nextTo(T.steps[stepNo === 1 && skip2 ? 2 : stepNo])}<Ic n="ArrowRight2" size={14.5} /></button>}

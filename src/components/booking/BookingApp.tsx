@@ -211,9 +211,11 @@ export default function BookingApp() {
 	}, []);
 	const attemptKey = useRef<{ sig: string; key: string } | null>(null); // the Idempotency-Key of this booking attempt
 	const [done, setDone] = useState<{ reference: string; draft: Draft; amount?: number | null } | null>(null);
-	const [choice, setChoice] = useState<PayChoice>('deposit');
+	// Owner, 30 Dec ("select nothing"): no amount and no way to pay until the client picks them (kept with the trip).
+	const [choice, setChoice] = useState<PayChoice | null>(null);
+	const [payErr, setPayErr] = useState<{ choice: boolean; method: boolean }>({ choice: false, method: false });
 	// Owner, 22 Dec: the way to pay on this page (card fields, or Google Pay with its own button).
-	const [method, setMethod] = useState<PayMethod>('card');
+	const [method, setMethod] = useState<PayMethod | null>(null);
 	const gpayRef = useRef<CardPay>(null);
 	const apayRef = useRef<CardPay>(null);
 	const back = useRef<Back>(null);
@@ -279,6 +281,9 @@ export default function BookingApp() {
 			setSiteCheck(site.date ? { date: site.date, option: opt?.id ?? null } : null);
 		}
 		setDraft(d);
+		// Owner, 30 Dec ("select nothing"): the client's own payment picks come back with their trip (else none).
+		setChoice(saved && !site ? d.payChoice ?? null : null);
+		setMethod(saved && !site && (d.payMethod === 'card' || d.payMethod === 'gpay' || d.payMethod === 'apay') ? d.payMethod : null);
 		// Reload keeps the step: reopen the address's step with the saved trip (checked once its day is known); without a
 		// saved trip (a new tab, a shared link) or with new values from the website, step 1 and a clean address.
 		if (restoreTo.current) {
@@ -382,14 +387,17 @@ export default function BookingApp() {
 			// No "Choose a car" until the client presses Next again (owner: no error message there before Next).
 			setTouched((s) => { if (!s.has('vehicle')) return s; const x = new Set(s); x.delete('vehicle'); return x; });
 		}
-		else if (!picked && !draft.vehicleCleared && n > 0) {
-			const first = rule.vehicles.find((v) => vehicleRow(v, n, draft.optionId, day));
-			if (first) setDraft((d) => (!d.vehicleId && !d.vehicleCleared && d.optionId === draft.optionId ? { ...d, vehicleId: first.id } : d));
-		}
+		// Owner, 30 Dec ("select nothing"): no car is ever chosen by itself, also when only one fits.
 	}, [product, draft, day]);
 	// A saved draft's date is checked too: load its month even if the picker shows another one.
 	useEffect(() => { if (load === 'ok' && monthOfDate && !months[monthOfDate]) loadMonth(monthOfDate); }, [load, monthOfDate, months, loadMonth]);
 
+	// The client's payment picks go with the trip (a reload, Back, a return from Stripe keep them); a pick clears its message.
+	useEffect(() => {
+		if (load !== 'ok') return;
+		setDraft((d) => (d.payChoice === choice && d.payMethod === method ? d : { ...d, payChoice: choice, payMethod: method }));
+		setPayErr((e) => ({ choice: e.choice && !choice, method: e.method && !method }));
+	}, [choice, method, load]);
 	// Keep a draft (sessionStorage) so an error, a failed send or a reload loses nothing.
 	useEffect(() => { if (load === 'ok' && product && !done) saveDraft(product.id, draft); }, [draft, load, product, done]);
 
@@ -482,7 +490,9 @@ export default function BookingApp() {
 	// Owner, 23 Dec: online payment for this product (a deposit / full rule) even before there is a total.
 	const onlinePay = !!settings?.payment?.available && !!product?.payment && product.payment.depositType !== 'none';
 	const pay: PayInfo | null = pn && settings?.payment
-		? (() => { const c: PayChoice = pn.fullOk && choice === 'full' ? 'full' : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.holdMinutes ?? 15, currency: product?.currency ?? 'EUR' }; })()
+		// One amount only (no full payment): it is information, not a choice. `now` = the picked amount (the deposit until
+		// one is picked: the card field and wallets need an amount to start; nothing is sent without the client's pick).
+		? (() => { const c: PayChoice | null = pn.fullOk ? choice : 'deposit'; return { ...pn, choice: c, now: c === 'full' ? pn.full : pn.deposit, minutes: settings.payment.holdMinutes ?? 15, currency: product?.currency ?? 'EUR' }; })()
 		: null;
 
 	// Batch 16: the spot hold, on the last step when the client pays online here (the hold is the time to pay).
@@ -621,7 +631,16 @@ export default function BookingApp() {
 		if (!settings || !product || sending || inFlight.current || payBlocked) return false;
 		// Google Pay chosen: the Pay buttons point to its button (only a tap on it may open Google Pay).
 		const payRef = pay && method === 'gpay' ? gpayRef : pay && method === 'apay' ? apayRef : cardRef;
-		if (pay && method !== 'card' && !fromWallet && !Object.keys(allErrors).length) {
+		// Owner, 30 Dec: never without the client's own amount and way to pay (the server books a request without
+		// "payment" as paid on the day, silently): stop with the message at the right place.
+		if (pay && (!pay.choice || (onPage && !method))) {
+			setPayErr({ choice: !pay.choice, method: onPage && !method });
+			setSubmitted(true);
+			if (Object.keys(allErrors).length) { const first = FIELD_ORDER.find((k) => allErrors[k]); if (first && stepOfField(first) < 3) { goStep(stepOfField(first)); setAttempt((a) => a + 1); return false; } }
+			window.setTimeout(() => document.getElementById(!pay.choice ? 'pay-choice' : 'pay-method')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30);
+			return false;
+		}
+		if (pay && (method === 'gpay' || method === 'apay') && !fromWallet && !Object.keys(allErrors).length) {
 			setCardError(method === 'apay' ? T.payApayUse : T.payGpayUse);
 			document.getElementById('s-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			return false;
@@ -654,15 +673,19 @@ export default function BookingApp() {
 			// The card was refused a moment ago for this same booking: pay the same PaymentIntent again (no new request).
 			const h = held.current;
 			const res = h && h.sig === sig && h.expiresAt > Date.now() + 15_000
-				? { reference: h.reference, payment: { checkoutUrl: '', clientSecret: h.clientSecret, amount: h.amount, currency: product.currency, choice: req.payment ?? 'deposit', expiresAt: '' } }
-				: await sendRequest(req, attemptKey.current.key);
+				? { reference: h.reference, payment: { checkoutUrl: '', clientSecret: h.clientSecret, amount: h.amount, currency: product.currency, choice: req.payment as PayChoice, expiresAt: '' } }
+				: await (async () => {
+					// The last guard, right before the request: online payment on and no payment pick = never sent.
+					if (onlinePay && !req.payment) { setPayErr({ choice: true, method: false }); throw { kind: 'payPick' }; }
+					return sendRequest(req, attemptKey.current!.key);
+				})();
 			held.current = null;
 			hold.done(); // the booking now has the spots (never released on leaving)
 			if (res.payment?.clientSecret && payRef.current) {
 				// Pay here (owner, 22 Dec). The way back (3-D Secure at the bank, or after paying) is this page with
 				// ?paid=REF: the "Booked" page, which waits for the payment status, like the way back from Stripe's page.
 				saveDraft(product.id, draft);
-				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
+				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice })); } catch { /* storage blocked */ }
 				const back = new URL(window.location.href);
 				back.searchParams.set('paid', res.reference);
 				const billing = { name: draft.fullName.trim(), email: draft.email.trim(), phone: toE164(draft.phoneCountry, draft.phone) ?? '', country: draft.phoneCountry };
@@ -686,7 +709,7 @@ export default function BookingApp() {
 				// checkout) back from the server, not a second booking.
 				// Keep the draft (sessionStorage) for the way back, then go to Stripe's payment page.
 				saveDraft(product.id, draft);
-				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice ?? 'deposit' })); } catch { /* storage blocked */ }
+				try { sessionStorage.setItem(PAY_KEY, JSON.stringify({ reference: res.reference, amount: res.payment.amount || pay?.now || null, choice: pay?.choice })); } catch { /* storage blocked */ }
 				// Stays locked while the browser leaves for Stripe (that can take seconds): no second booking.
 				leaving = true;
 				window.location.assign(res.payment.checkoutUrl);
@@ -698,6 +721,8 @@ export default function BookingApp() {
 			setDone({ reference: res.reference, draft });
 			window.scrollTo({ top: 0 });
 		} catch (e) {
+			// The last guard stopped it (no payment pick): its message is under the amounts; nothing was sent.
+			if ((e as { kind?: string })?.kind === 'payPick') { window.setTimeout(() => document.getElementById('pay-choice')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return false; }
 			const err = isSendError(e) ? e : { kind: 'failed' as const };
 			answered = err.kind !== 'failed';
 			if (err.kind === 'validation') {
@@ -909,7 +934,7 @@ export default function BookingApp() {
 							<FormColumn draft={draft} set={setDraft} settings={s} product={p} brand={brand} day={day} months={months} onMonth={loadMonth} look={look} win={win} stripStart={stripStart}
 								errors={errors} alertCount={alertCount} touch={touch} locked={sending} loading={loading} ui={ui} honeypot={honeypot} setHoneypot={setHoneypot}
 								sending={sending} failed={failed} onSend={onSend} helpWa={settings?.helpWhatsapp ?? null}
-								pay={pay} onPayChoice={setChoice} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
+								pay={pay} onPayChoice={setChoice} payErr={payErr} payCancelled={payCancelled} stepNo={stepNo} onNext={next} onBack={backStep} skip2={skip2} blocked={payBlocked}
 								card={onPage ? { ref: cardRef, error: cardError, onError: setCardError, stripeKey: settings?.payment?.publishableKey ?? null, testMode: settings?.payment?.mode === 'test', method, onMethod: (m) => { setMethod(m); setCardError(null); }, wallets } : null} />
 						</div>
 						<div className="side" ref={sideRef}>

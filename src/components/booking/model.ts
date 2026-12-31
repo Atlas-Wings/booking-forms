@@ -38,6 +38,11 @@ export interface Draft {
 	fromSite?: { adults: number; children: number };
 	/** The website's children found no fitting ticket type: the client chooses theirs (told above the form). */
 	kidsLeft?: boolean;
+	/** Owner, 30 Dec (nothing chosen by itself): the client's own payment picks, kept with the trip (null = none yet). */
+	payChoice?: 'deposit' | 'full' | null;
+	payMethod?: string | null;
+	/** The saved draft's shape: 2 = nothing preselected (older drafts may hold preselected choices: not restored). */
+	v?: number;
 	/** Batch 19: the safety items chosen: kind → quantity. */
 	safety?: Record<string, number>;
 	/** Owner, 23 Dec: "Decide later" chosen for the pickup (no point, no price now; sent as {mode: "later"}).
@@ -85,8 +90,17 @@ export const guideOf = (d: Draft, product: Product): OptionGuide | null => {
 	const gs = guidesOf(d, product);
 	if (!gs.length) return null;
 	if (d.guideId) { const g = gs.find((x) => x.id && x.id === d.guideId); if (g) return g; }
-	if (gs.length === 1 && d.guide && d.guideId !== '') return gs[0];
-	return gs.find((g) => g.included) ?? null;
+	if (gs.length === 1) return gs[0].included || (d.guide && d.guideId !== '') ? gs[0] : null; // one guide: as before
+	// Owner, 30 Dec ("select nothing"): with several guides nothing is chosen by itself (not even "No guide" or the
+	// first included one); "" = the client picked "No guide" (only offered when none is included).
+	return null;
+};
+/** Several guides and none picked yet ("No guide" counts as a pick when it is offered). */
+export const guideUnpicked = (d: Draft, product: Product): boolean => {
+	const gs = guidesOf(d, product);
+	if (gs.length < 2) return false;
+	if (d.guideId && gs.some((g) => g.id === d.guideId)) return false;
+	return !(d.guideId === '' && !gs.some((g) => g.included));
 };
 /** Owner, 25 Dec: a client picks at most 2 of the guide's languages. */
 /** Owner, 30 Dec: the client picks one language (was up to 2; the server still accepts 2, an old draft keeps the first). */
@@ -542,7 +556,8 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if ((d.dropoff?.address ?? '').trim().length > 200) e.dropoff = T.errPickupLong;
 	}
 	// Owner, 25 Dec (rule for now): a guide that is on (or included) needs at least one language.
-	if (guideOf(d, product) && !guideLangsOf(d, product).length) e.guide = T.errGuideLang;
+	if (guideUnpicked(d, product)) e.guide = guidesOf(d, product).some((g) => g.included) ? T.errGuidePickIncl : T.errGuidePick;
+	else if (guideOf(d, product) && !guideLangsOf(d, product).length) e.guide = T.errGuideLang;
 	const vr = option?.vehicles ?? null;
 	if (!option) { /* no option yet: its rows are not known; the option error asks for it */ }
 	else if (vr) {
@@ -648,11 +663,12 @@ const draftKey = (productId: string) => `aw_draft_${productId}`;
 export function loadDraft(productId: string): Draft | null {
 	try {
 		const d = JSON.parse(sessionStorage.getItem(draftKey(productId)) ?? 'null');
-		return d ? { ...emptyDraft(), ...d } : null;
+		// Owner, 30 Dec: a draft from before "nothing chosen by itself" may hold a preselected car or payment: not restored.
+		return d && d.v === 2 ? { ...emptyDraft(), ...d } : null;
 	} catch { return null; }
 }
 export function saveDraft(productId: string, d: Draft) {
-	try { sessionStorage.setItem(draftKey(productId), JSON.stringify(d)); } catch { /* storage blocked */ }
+	try { sessionStorage.setItem(draftKey(productId), JSON.stringify({ ...d, v: 2 })); } catch { /* storage blocked */ }
 }
 export function clearDraft(productId: string) {
 	try { sessionStorage.removeItem(draftKey(productId)); } catch { /* ignore */ }
@@ -758,9 +774,8 @@ export function chosenVehicle(d: Draft, product: Product, day: DayAvailability |
 	if (!rule) return null;
 	const n = seatCount(d);
 	const picked = rule.vehicles.find((v) => v.id === d.vehicleId);
-	// Owner, 30 Dec (the client picks): the chosen car while it fits; one that stopped fitting = no car (never another
-	// one by itself). Nothing chosen yet and never cleared: the first car that fits (the first preselect, as before).
+	// Owner, 30 Dec ("select nothing"): only the client's own car, while it fits; nothing is ever chosen by itself,
+	// also when only one car fits; one that stopped fitting = no car.
 	if (picked) return vehicleRow(picked, n, d.optionId, day) ? picked : null;
-	if (d.vehicleCleared) return null;
-	return rule.vehicles.find((v) => vehicleRow(v, n, d.optionId, day)) ?? null;
+	return null;
 }

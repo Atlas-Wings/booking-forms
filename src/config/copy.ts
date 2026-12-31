@@ -95,6 +95,12 @@ export const EN = {
 	siteDateNo: (day: string) => `${day} can't be booked. Choose another day.`,
 	siteMax: (n: number) => `Up to ${n} people per booking: we kept ${n}.`,
 	siteKids: 'Choose the tickets for the children.',
+	// Owner, 30 Dec ("select nothing"; the transfer form's words, F3 bece767).
+	payPlain: 'Pay',
+	errPayChoice: 'Choose how much to pay now.',
+	errPayMethod: 'Choose a way to pay.',
+	errGuidePick: 'Choose a guide, or No guide.',
+	errGuidePickIncl: 'Choose a guide.',
 	errTickets: 'Add at least 1 ticket.',
 	errTicketsMax: 'Too many people for one booking.',
 	errTicketsBad: 'Check the number of tickets.',
