@@ -1028,7 +1028,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 			<h2>{T.chooseVehicle}</h2>
 			{need !== null && (
 				<div className="seats-left novh minp" role="status">
-					<Ic n="Danger" size={14.5} />
+					<Ic n="InfoCircle" v="Bold" size={14.5} />
 					<span><b>{T.minPeopleT(need)}</b> {T.minPeopleP}
 						<span className="cnt sm minp-c">
 							<button type="button" className="cb" disabled={dis || n <= 1} aria-label={T.fewer(T.groupRow)} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>
@@ -1054,7 +1054,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 								{pics && <span className={`vc-img${v.imageUrl ? '' : ' none'}`} aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={22} />}</span>}
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
-									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
+									<small><Ic n="People" size={11.5} />{v.minCapacity ? T.capRange(v.minCapacity, v.maxPeople) : T.upToSeats(v.maxPeople)}</small>
 								</span>
 								<span className="vc-p">
 									<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>

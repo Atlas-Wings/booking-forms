@@ -205,6 +205,7 @@ export const FR: Copy = {
 	minPeopleP: 'Modifiez le nombre de passagers :',
 	errVehicleFew: 'Ce véhicule est prévu pour un groupe plus grand. Choisissez-en un autre.',
 	errTicketsFew: 'Ce trajet demande plus de personnes. Modifiez le nombre de passagers.',
+	capRange: (a, b) => `${a} à ${b}`,
 	fitNoVehicle: (n) => `Aucun véhicule pour ${n} personne${s(n)}`,
 	vehiclePrice: 'Véhicule',
 	travelersRow: 'Voyageurs',

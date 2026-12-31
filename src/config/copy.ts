@@ -220,6 +220,7 @@ export const EN = {
 	minPeopleP: 'Change the number of passengers:',
 	errVehicleFew: 'This car is for a bigger group. Choose another car.',
 	errTicketsFew: 'This trip needs more people. Change the number of passengers.',
+	capRange: (a: number, b: number) => `${a} to ${b}`,
 	fitNoVehicle: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	vehiclePrice: 'Vehicle',
 	// Batch 15: travelers price ranges.

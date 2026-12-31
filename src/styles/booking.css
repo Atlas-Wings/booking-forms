@@ -1664,3 +1664,5 @@ s, .num bdi { unicode-bidi: isolate; }
 .minp > span { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(9 * var(--u)); }
 .minp > span > b { flex-basis: 100%; }
 .minp-c { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); }
+/* Same calm box as the transfer form: neutral background, the accent icon, ink text (not a warning). */
+.seats-left.minp { background: var(--line-2); color: var(--ink); border-color: transparent; } .seats-left.minp > svg { color: var(--brand); }

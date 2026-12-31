@@ -215,6 +215,7 @@ export const AR: Copy = {
 	minPeopleP: 'غيّر عدد الركاب:',
 	errVehicleFew: 'هذه السيارة لمجموعة أكبر. اختر سيارة أخرى.',
 	errTicketsFew: 'تحتاج هذه الرحلة إلى عدد أكبر من الأشخاص. غيّر عدد الركاب.',
+	capRange: (a, b) => `${a} إلى ${b}`,
 	fitNoVehicle: (n) => `لا توجد مركبة لـ ${persons(n)}`,
 	vehiclePrice: 'المركبة',
 	travelersRow: 'المسافرون',
