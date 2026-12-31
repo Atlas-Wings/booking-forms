@@ -321,6 +321,10 @@ export const EN = {
 	pickupOnMap: (km: string) => `Pin on the map (${km} km zone)`,
 	pickupPriceLine: (z: string) => `Pickup (${z})`,
 	pickupZoneKm: (km: string) => `${km} km zone`,
+	// Owner, 31 Dec (map pins): the label of the pin on the pickup / drop-off map.
+	markPickup: 'Pickup',
+	markDropoff: 'Drop-off',
+	markPinned: 'Your pin',
 	errPickup: 'Choose your pickup point',
 	errPickupWhen: 'Choose a pickup option',
 	errPickupBad: 'This pickup point is not valid. Choose it again.',

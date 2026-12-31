@@ -12,7 +12,7 @@ import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { calmTitle, cleanLegalHtml, footerPages, legalKind, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
 import { createPortal } from 'react-dom';
-import { PickupMap } from './PickupMap';
+import { PickupMap, type PinMark } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
@@ -633,6 +633,10 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const rule = kind === 'pickup' ? pickupRule(draft, product) : dropoffRule(draft, product);
 	const value = draft[kind];
 	const tx = zoneText(kind);
+	// Owner, 31 Dec (map pins V1): the pin's label: what it is and its zone, the place, and the pickup time when chosen.
+	const pz = rule ? pickupZone(rule, value) : undefined;
+	const pinMark: PinMark = { end: kind === 'pickup' ? 'pick' : 'drop', icon: 'pin', time: kind === 'pickup' && draft.time ? draft.time : null,
+		caption: `${kind === 'pickup' ? T.markPickup : T.markDropoff}${pz ? ` · ${T.pickupZoneKm(String(pz.ringKm))}` : ''}`, name: value?.address?.trim() || T.markPinned };
 	const money = moneyFmt(product.currency);
 	const [q, setQ] = useState(value?.address ?? '');
 	const [sugs, setSugs] = useState<Suggestion[]>([]);
@@ -721,7 +725,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 											</ul>
 										)}
 									</div>
-									<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
+									<PickupMap rule={rule} label={tx.map} mark={pinMark} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
 										onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 									<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 										{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
@@ -789,7 +793,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 							</ul>
 						)}
 					</div>
-					<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
+					<PickupMap rule={rule} label={tx.map} mark={pinMark} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
 						onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 					<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 						{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
