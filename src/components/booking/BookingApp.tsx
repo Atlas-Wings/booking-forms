@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BOOKING_CONFIG, DEFAULT_BRAND, DEFAULT_SETTINGS } from '../../config/booking';
 import { T } from '../../config/copy';
-import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, onFormOff, sendRequest, updateLead } from '../../lib/api';
+import { cancelPayment, checkPromo, createLead, getAvailability, getForm, getPaymentStatus, isSendError, onFormOff, releaseHold, sendRequest, updateLead } from '../../lib/api';
 import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
 import type { HoldBody, LeadBody, PromoCheck, PromoError } from '../../lib/types';
@@ -260,6 +260,9 @@ export default function BookingApp() {
 		const site = arrival.current.site;
 		arrival.current = { ...arrival.current, site: null }; // read once (a reload keeps what the client changes later)
 		if (site) {
+			// A new trip from the website: the old trip's saved hold (if any) is freed now.
+			const old = saved ? readHold(c.product.id) : null;
+			if (old) { releaseHold(old.token); try { sessionStorage.removeItem(holdKeyOf(c.product.id)); } catch { /* ignore */ } }
 			const notes: string[] = [];
 			const base = emptyDraft(c.settings, c.product);
 			d = { ...base, ...(saved ? { fullName: saved.fullName, phoneCountry: saved.phoneCountry, phone: saved.phone, email: saved.email, email2: saved.email2, language: fitted.language } : {}) };
@@ -284,10 +287,12 @@ export default function BookingApp() {
 		// Owner, 30 Dec ("select nothing"): the client's own payment picks come back with their trip (else none).
 		setChoice(saved && !site ? d.payChoice ?? null : null);
 		setMethod(saved && !site && (d.payMethod === 'card' || d.payMethod === 'gpay' || d.payMethod === 'apay') ? d.payMethod : null);
+		// The saved trip's hold (any step): resumed on step 3 with the same choices, else freed before a new one.
+		setHoldResume(saved && !site ? readHold(c.product.id) : null);
 		// Reload keeps the step: reopen the address's step with the saved trip (checked once its day is known); without a
 		// saved trip (a new tab, a shared link) or with new values from the website, step 1 and a clean address.
 		if (restoreTo.current) {
-			if (saved && !site) { setStepNo(restoreTo.current); setUrlStep(restoreTo.current, false); setHoldResume(readHold(c.product.id)); }
+			if (saved && !site) { setStepNo(restoreTo.current); setUrlStep(restoreTo.current, false); }
 			else { restoreTo.current = null; setUrlStep(1, false); }
 		}
 		startedAt.current = new Date();
