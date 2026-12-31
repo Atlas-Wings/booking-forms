@@ -64,7 +64,7 @@ export function ItineraryMap({ it, title }: { it: Itinerary; title: string }) {
 			loadGoogle().then((g) => {
 				if (gone || !el.current) return;
 				cleanup = watchGoogleErrors(el.current);
-				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
+				const map = new g.maps.Map(el.current, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, isFractionalZoomEnabled: true }); // (pilot, 31 Dec: raster maps zoom in whole steps by default; fitBounds can now use the exact zoom)
 				if (line.length >= 2) new g.maps.Polyline({ map, path: line.map(([lat, lng]) => ({ lat, lng })), strokeColor: accent, strokeOpacity: 0.85, strokeWeight: 4, clickable: false });
 				const info = new g.maps.InfoWindow();
 				const bounds = new g.maps.LatLngBounds();
