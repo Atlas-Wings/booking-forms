@@ -39,12 +39,14 @@ export interface Wallet {
 	pay: () => Promise<boolean>;
 }
 
-export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled, stripeKey, testMode, method, onMethod, wallets }: {
+export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, cardRef, disabled, stripeKey, testMode, method, onMethod, wallets, err = { choice: false, method: false } }: {
 	pay: PayInfo; onChoice: (c: PayChoice) => void; cancelled: boolean; cardError: string | null; onCardError: (m: string | null) => void;
 	cardRef: Ref<CardPay>; disabled: boolean;
 	/** The server's publishable key (null in the dev mock: lookalike fields). */
 	stripeKey: string | null; testMode: boolean;
-	method: PayMethod; onMethod: (m: PayMethod) => void; wallets: Record<WalletKind, Wallet>;
+	method: PayMethod | null; onMethod: (m: PayMethod | null) => void; wallets: Record<WalletKind, Wallet>;
+	/** Owner, 30 Dec ("select nothing"): Pay pressed without an amount / a way to pay picked. */
+	err?: { choice: boolean; method: boolean };
 }) {
 	const money = moneyFmt(pay.currency);
 	const rest = (amt: number) => Math.round((pay.full - amt) * 100) / 100;
@@ -53,7 +55,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 			{cancelled && <p className="pay-back" role="status"><Ic n="InfoCircle" size={18} /><span><b>{T.payBackT}</b> {T.payBackP}</span></p>}
 			<h2>{T.payHowT}</h2>
 			{pay.fullOk ? (
-				<div className="ptg" role="radiogroup" aria-label={T.payT}>
+				<div className="ptg" id="pay-choice" role="radiogroup" aria-label={T.payT} aria-describedby={err.choice ? 'pay-choice-err' : undefined}>
 					{(['deposit', 'full'] as const).map((k) => {
 						const on = pay.choice === k, amt = k === 'full' ? pay.full : pay.deposit, r = rest(amt);
 						return (
@@ -68,13 +70,14 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 					})}
 				</div>
 			) : (
-				<div className="paybox one">
+				<div className="paybox one" id="pay-choice">
 					<span className="pr on"><Ic n="Wallet2" size={20} /><span className="two"><b>{T.payOne(money(pay.deposit), rest(pay.deposit) > 0 ? money(rest(pay.deposit)) : null)}</b><small>{T.payOneS}</small></span></span>
 				</div>
 			)}
 
+			{err.choice && pay.fullOk && <span className="ferr" id="pay-choice-err" role="alert"><Ic n="Danger" size={11.5} />{T.errPayChoice}</span>}
 			<div className="pw-h"><h3>{T.payWith}{testMode && <span className="test-b" title={T.payTestModeS}>{T.payTestMode}</span>}</h3><span className="pw-l"><Ic n="Lock1" size={13.5} />{T.payCheckout}</span></div>
-			<div className="pm" role="radiogroup" aria-label={T.payWith}>
+			<div className="pm" id="pay-method" role="radiogroup" aria-label={T.payWith} aria-describedby={err.method ? 'pay-method-err' : undefined}>
 				<div className={`pm-r${method === 'card' ? ' on' : ''}`}>
 					<label className="pm-t">
 						<input type="radio" name="paymethod" className="sr-only" checked={method === 'card'} disabled={disabled} onChange={() => onMethod('card')} />
@@ -91,7 +94,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 				</div>
 				{/* Apple Pay and Google Pay: a row each (owner, 22 Dec). */}
 				{(['apay', 'gpay'] as const).map((k) => (
-					<WalletRow key={k} kind={k} on={method === k} onPick={() => onMethod(k)} onGone={() => method === k && onMethod('card')} wallet={wallets[k]}
+					<WalletRow key={k} kind={k} on={method === k} onPick={() => onMethod(k)} onGone={() => method === k && onMethod(null)} /* a wallet gone: nothing chosen (never the card by itself) */ wallet={wallets[k]}
 						stripeKey={stripeKey} amount={minor(pay.now, pay.currency)} currency={pay.currency} disabled={disabled} error={method === k ? cardError : null} />
 				))}
 				<div className="pm-r dis" aria-disabled="true">
@@ -105,6 +108,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 					</span>
 				</div>
 			</div>
+			{err.method && <span className="ferr" id="pay-method-err" role="alert"><Ic n="Danger" size={11.5} />{T.errPayMethod}</span>}
 			<small className="note"><Ic n="Clock" size={12.5} />{T.payHold(pay.minutes)}</small>
 		</section>
 	);
