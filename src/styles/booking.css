@@ -1575,3 +1575,13 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .vcard, .gd-opt { position: relative; }
 .vcard.on::after, .gd-opt.on::after { content: ""; position: absolute; inset: 0; z-index: 2; border: calc(2 * var(--u)) solid var(--brand); border-radius: var(--r-card); pointer-events: none; }
 .vcard.on:has(input:focus-visible), .gd-opt.on:has(.gd-oa input:focus-visible) { outline-offset: calc(-5 * var(--u)); }
+/* Owner, 31 Dec (receipt): a line on one row: the name is cut with … first; its small part (× €10 / person, the guide's
+   language flags) and the amount stay whole. A language without a flag: the globe and its name. */
+.ln > .ln-t { display: flex; align-items: baseline; gap: calc(4 * var(--u)); min-width: 0; }
+.ln-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-e { flex: none; white-space: nowrap; }
+.ln > .num { flex: none; white-space: nowrap; }
+.ln-fl { flex: none; display: inline-flex; align-items: center; gap: calc(4 * var(--u)); align-self: center; }
+.ln-f { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); white-space: nowrap; }
+.ln-fl .flag { width: calc(16 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2 * var(--u)); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); }
+.ln-g svg { color: var(--muted); }

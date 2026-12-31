@@ -392,6 +392,8 @@ export const EN = {
 	addOnsTitle: 'Enhance your experience', // the section title only (owner, 17 Dec); other labels keep "add-ons"
 	addOnsS: 'Make your trip even better. Each add-on is added to the total.',
 	addOnPerPerson: (price: string) => `${price} per person`,
+	// Owner, 31 Dec: the receipt's per-person extras: "Lunch × €10 / person".
+	perPersonTag: '/ person',
 	addOnPerGroup: (price: string) => `${price} for your group`,
 	addOnByType: 'Per person, price by age',
 	addOnRequired: 'Required',

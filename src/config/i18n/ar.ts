@@ -376,6 +376,7 @@ export const AR: Copy = {
 	addOnsTitle: 'عزّز تجربتك',
 	addOnsS: 'اجعل رحلتك أفضل. كل إضافة تُضاف إلى المجموع.',
 	addOnPerPerson: (price) => `${price} للشخص`,
+	perPersonTag: '/ للشخص',
 	addOnPerGroup: (price) => `${price} لمجموعتك`,
 	addOnByType: 'للشخص، السعر حسب العمر',
 	addOnRequired: 'إلزامي',

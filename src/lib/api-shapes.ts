@@ -40,6 +40,7 @@ export interface ServerForm {
 		tickets?: { maxPerBooking?: number; infantsCountTowardMax?: boolean };
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
+		general?: { guideFlagOnReceipt?: boolean } | null;
 		payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
 		/** Batch 16c: {accent "#RRGGBB", size 50..150 (steps of 5), font}. */
 		appearance?: { accent?: string; size?: number; font?: string } | null;
@@ -336,6 +337,8 @@ function mapSettings(s: ServerForm['formSettings']): FormSettings {
 		languages: langs.length ? langs : D.languages,
 		allowPasteConfirmEmail: typeof c?.allowPasteConfirmEmail === 'boolean' ? c.allowPasteConfirmEmail : D.allowPasteConfirmEmail,
 		helpWhatsapp: str(s?.help?.whatsappNumber).replace(/\D/g, '') || null,
+		// Owner, 31 Dec: only a real false turns the flag off.
+		guideFlagOnReceipt: s?.general?.guideFlagOnReceipt !== false,
 		look: parseLook(s?.appearance),
 	};
 }

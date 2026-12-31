@@ -227,7 +227,8 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!found) return { status: 'noProduct', brand };
 	const product = withNotices(found); // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
-	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
+	// ?mock_flag=off: no guide flag on the receipt (owner, 31 Dec)
+	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), ...(isDev && sp().get('mock_flag') === 'off' ? { guideFlagOnReceipt: false } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
 	const payment: PaymentRule | null = pay === 'none' ? null : product.id === 'prd_ourika' ? { depositType: 'percent', depositValue: 30, allowFullPayment: true } : { depositType: 'fixed', depositValue: 10, allowFullPayment: false };
 	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl, payment }, settings } };

@@ -366,6 +366,7 @@ export const FR: Copy = {
 	addOnsTitle: 'Enrichissez votre expérience',
 	addOnsS: 'Rendez votre voyage encore meilleur. Chaque option est ajoutée au total.',
 	addOnPerPerson: (price) => `${price} par personne`,
+	perPersonTag: '/ pers.',
 	addOnPerGroup: (price) => `${price} pour votre groupe`,
 	addOnByType: "Par personne, prix selon l'âge",
 	addOnRequired: 'Obligatoire',

@@ -944,14 +944,14 @@ export default function BookingApp() {
 						</div>
 						<div className="side" ref={sideRef}>
 							{holdLine(false, 'desk-only')}
-							<Summary product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
+							<Summary product={p} brand={brand} draft={draft} day={day} guideFlag={settings?.guideFlagOnReceipt !== false} loading={loading} sending={sending} failed={failed} onSend={onSend} pay={pay} blocked={payBlocked}
 								stepNo={stepNo} onNext={next} onEdit={setEditing} skip2={skip2}
 								promo={promoUi} onlinePay={onlinePay}
 								tickets={stepNo < 3 && s ? { up: (x) => setDraft((d) => ({ ...d, ...x })), touch, errors, settings: s, dis: !!(sending || loading) } : null} />
 							{!loading && stepNo === 1 && p && <ItineraryCard product={p} draft={draft} phone={false} />}
 						</div>
 					</main>
-					<PhoneBar product={p} brand={brand} draft={draft} day={day} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} promo={promoUi} onlinePay={onlinePay} />
+					<PhoneBar product={p} brand={brand} draft={draft} day={day} guideFlag={settings?.guideFlagOnReceipt !== false} loading={loading} sending={sending} onSend={onSend} pay={pay} blocked={payBlocked} stepNo={stepNo} onNext={next} onEdit={setEditing} hold={holdLine} promo={promoUi} onlinePay={onlinePay} />
 					{editing && product && settings && (
 						<EditSheet kind={editing} draft={draft} product={product} settings={settings} months={months} onMonth={loadMonth} look={look} win={win} dayFor={dayFor}
 							onClose={() => setEditing(null)}

@@ -898,7 +898,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 		up({ tickets: next, people: Math.max(1, ticketTotal(next)) });
 		touch('tickets');
 	};
-	const lines = priceLines(product, draft, day);
+	const lines = priceLines(product, draft, day, settings.guideFlagOnReceipt !== false);
 	const codes = new Set(types.map((p) => p.code));
 	const ticketLine = lines.find((l) => codes.has(l.k));
 	// The car line only once the car is chosen (step 2 on).
@@ -936,7 +936,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 					<span className="num tls">{r.sum ?? '—'}</span>
 				</div>
 			))}
-			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><LineText l={l} /><span className="num">{l.sum ?? '—'}</span></div>)}
 			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
 			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
 			{extra}
@@ -1173,8 +1173,24 @@ export function FormColumn(props: ColumnProps) {
 	);
 }
 
+type Line = { k: string; label: string; each: string | null; sum: string | null; langs?: { code: string; label: string }[] };
+/** A receipt line's label and its small part ("× €10 / person", or the guide's language flags), on one row: the name is
+ *  cut with … first (all of it in the tooltip). A language without a flag keeps the globe and its name. */
+function LineText({ l }: { l: Line }) {
+	const name = (x: { code: string; label: string }) => (x.code === 'other' ? x.label : T.guideLangName(x.code));
+	return (
+		<span className="ln-t">
+			<bdi className="ln-n" title={l.label}>{l.label}</bdi>
+			{l.langs ? <small className="ln-fl">{l.langs.map((x) => (GUIDE_FLAG[x.code]
+				? <span key={x.code} className="ln-f" title={name(x)}><Flag iso={GUIDE_FLAG[x.code]} /><span className="sr-only">{name(x)}</span></span>
+				: <span key={x.code} className="ln-f ln-g" title={name(x)}><Ic n="Global" size={11} v="Linear" /><bdi>{name(x)}</bdi></span>))}</small>
+				: l.each && <small className="ln-e"><bdi>{l.each}</bdi></small>}
+		</span>
+	);
+}
+
 /** The price lines (people, then the paid add-ons): the receipt and the price details of step 3. */
-function priceLines(product: Product, draft: Draft, day: DayAvailability | null) {
+function priceLines(product: Product, draft: Draft, day: DayAvailability | null, flags = true) {
 	// An option closed or sold out that day: no price lines (step 1 says why).
 	if (day?.status === 'open' && optionDay(draft.optionId, day) !== 'open') return [];
 	const money = moneyFmt(product.currency);
@@ -1184,7 +1200,7 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	if (!optionOf(draft, product) && product.options.length > 1) return [];
 	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, "Travelers (Van)").
 	const ranged = !rule && !!optionOf(draft, product)?.priceRanges?.length;
-	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
+	const lines: Line[] = rule
 		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
 			k: l.key, label: l.label, each: l.perVehicle ? T.peopleN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
 		: typesOf(product, draft.optionId).filter((p) => draft.tickets[p.code]).map((p) => {
@@ -1205,8 +1221,11 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		// Batch 19: the safety items, before the guide and the add-ons: "Child seat × 2  €10".
 		for (const x of chosenSafety(draft, product)) lines.push({ k: `s-${x.item.kind}`, label: x.item.name, each: `× ${x.n}`, sum: x.amount > 0 ? money(x.amount) : T.free });
 		// Owner, 25 Dec: "Local guide EN · FR  €25" (or "· Included").
-		if (g) lines.push({ k: 'guide', label: T.guideLine(g.name || T.guideT(g.type)), each: guideLangsOf(draft, product).map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
-		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
+		// Owner, 31 Dec: the chosen language's flag (the guide tiles' SVG flags), unless the settings turn it off.
+		const gl = guideLangsOf(draft, product);
+		if (g) lines.push({ k: 'guide', label: T.guideLine(g.name || T.guideT(g.type)), each: flags && gl.length ? null : gl.map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, langs: flags && gl.length ? gl : undefined, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
+		// Owner, 31 Dec: a per-person extra says so ("Lunch × €10 / person"); per booking / group: no tag.
+		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)} ${T.perPersonTag}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
 }
@@ -1562,7 +1581,9 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay, guideFlag = true }: {
+	/** Owner, 31 Dec: general.guideFlagOnReceipt (the guide language's flag on the receipt). */
+	guideFlag?: boolean;
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;
 	/** Owner, 23 Dec: steps 1–2 (desktop): the people are chosen here (the Tickets block with − N +). */
@@ -1575,7 +1596,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
 	const base = loading ? null : estimateTotal(draft, product, null);
-	const lines = loading ? [] : priceLines(product, draft, day);
+	const lines = loading ? [] : priceLines(product, draft, day, guideFlag);
 	const edit = stepNo === 3 && onEdit && !loading;
 	// Batch 17: the applied promo: what it takes off the total, and its line among the receipt's lines.
 	const off = est !== null && draft.promo ? promoOff(est, draft.promo) : 0;
@@ -1591,7 +1612,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} cars={stepNo >= 2} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
-							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><LineText l={l} /><span className="num">{l.sum ?? '—'}</span></div>)}
 							{promoLine}
 						</div>
 					)}
@@ -1705,7 +1726,8 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo, onlinePay }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo, onlinePay, guideFlag = true }: {
+	guideFlag?: boolean;
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 	/** Batch 16: the spot hold line (up = its popover opens upward). */
@@ -1742,7 +1764,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
 						{hold?.(false)}
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet guideFlag={guideFlag} pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
 					</div>
 				</>
 			)}
