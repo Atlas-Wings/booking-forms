@@ -9,7 +9,7 @@ import { toE164 } from '../../lib/phone';
 import { onPagePay } from '../../lib/stripe';
 import type { HoldBody, LeadBody, PromoCheck, PromoError } from '../../lib/types';
 import { HoldBar } from './HoldBar';
-import { useHold } from './useHold';
+import { useHold, type HoldResume } from './useHold';
 import { applyLook, DEFAULT_LOOK, devLook } from '../../lib/appearance';
 import { minor, type CardPay, type PayMethod, type Wallet } from './PayOnPage';
 import { captureArrival, type Arrival } from '../../lib/arrival';
@@ -71,9 +71,25 @@ const PAY_KEY = 'aw_booking_pay';
 /** Owner, 25 Dec: set when a booking is finished. A page the browser brings back from its back/forward cache with
  *  the old booking still filled in sees it and loads again, empty (the saved draft is gone by then). */
 const DONE_KEY = 'aw_booking_done';
+/** Owner, 30 Dec (reload keeps the step): the step in the address, as the transfer form (?step=2 / ?step=3; step 1 has
+ *  none). push = a new history entry (Next / Back); else the address is only corrected (a reload, a check). */
+const urlStep = (): StepNo => { try { const n = new URLSearchParams(location.search).get('step'); return n === '2' ? 2 : n === '3' ? 3 : 1; } catch { return 1; } };
+function setUrlStep(n: StepNo, push: boolean) {
+	try {
+		const u = new URL(location.href);
+		if (n > 1) u.searchParams.set('step', String(n)); else u.searchParams.delete('step');
+		const st = { ...(history.state ?? {}), awStep: n };
+		if (push) history.pushState(st, '', u.pathname + u.search + u.hash); else history.replaceState(st, '', u.pathname + u.search + u.hash);
+	} catch { /* ignore */ }
+}
+/** The last step's hold, saved with the trip in this tab (token + its choices; never card data). */
+const holdKeyOf = (productId: string) => `aw_booking_hold:${productId}`;
+const readHold = (productId: string): HoldResume | null => { try { const h = JSON.parse(sessionStorage.getItem(holdKeyOf(productId)) ?? 'null'); return h && typeof h.token === 'string' && typeof h.key === 'string' ? h : null; } catch { return null; } };
 /** A booking is finished: nothing of it stays saved, so Back or a reload (even a hard one) starts an empty form. */
 function finishBooking(productId: string) {
 	clearDraft(productId);
+	try { sessionStorage.removeItem(holdKeyOf(productId)); } catch { /* storage blocked */ }
+	setUrlStep(1, false);
 	try { sessionStorage.removeItem(PAY_KEY); sessionStorage.setItem(DONE_KEY, '1'); } catch { /* storage blocked */ }
 }
 // A payment link from the back office (or a "paid" return in another browser) has no draft here: it lands on
@@ -210,6 +226,11 @@ export default function BookingApp() {
 	// check against that day's availability.
 	const [siteNotes, setSiteNotes] = useState<string[]>([]);
 	const [siteCheck, setSiteCheck] = useState<{ date: string; option: string | null } | null>(null);
+	// Owner, 30 Dec (reload keeps the step): the step of the address to reopen once the trip's day is known, the saved
+	// hold to resume, and whether that hold is saved with the trip (then leaving the page doesn't free it).
+	const restoreTo = useRef<StepNo | null>(null);
+	const [holdResume, setHoldResume] = useState<HoldResume | null>(null);
+	const holdSaved = useRef(false);
 	const [year, setYear] = useState(BUILD_YEAR); // the real year after hydration
 	useEffect(() => setYear(new Date().getFullYear()), []);
 
@@ -258,6 +279,12 @@ export default function BookingApp() {
 			setSiteCheck(site.date ? { date: site.date, option: opt?.id ?? null } : null);
 		}
 		setDraft(d);
+		// Reload keeps the step: reopen the address's step with the saved trip (checked once its day is known); without a
+		// saved trip (a new tab, a shared link) or with new values from the website, step 1 and a clean address.
+		if (restoreTo.current) {
+			if (saved && !site) { setStepNo(restoreTo.current); setUrlStep(restoreTo.current, false); setHoldResume(readHold(c.product.id)); }
+			else { restoreTo.current = null; setUrlStep(1, false); }
+		}
 		startedAt.current = new Date();
 		setLoad('ok');
 	}, []);
@@ -382,17 +409,22 @@ export default function BookingApp() {
 	const goStep = useCallback((n: StepNo, push = true) => {
 		setStepNo(n);
 		setEditing(null);
-		if (push) { try { history.pushState({ ...(history.state ?? {}), awStep: n }, ''); pushed.current += 1; } catch { /* ignore */ } }
+		setUrlStep(n, push);
+		if (push) pushed.current += 1;
 		window.scrollTo({ top: 0 });
 	}, []);
 	useEffect(() => {
 		// Back from Stripe with "Payment cancelled": straight to step 3 (the draft is kept).
 		const n0: StepNo = back.current?.kind === 'cancelled' ? 3 : 1;
 		setStepNo(n0);
-		try { history.replaceState({ ...(history.state ?? {}), awStep: n0 }, ''); } catch { /* ignore */ }
+		// A reload on step 2 or 3 (?step=): reopened once the saved trip is loaded (fetchForm). Stripe's returns win.
+		const u = back.current ? 1 : urlStep();
+		if (u > 1 && n0 === 1) restoreTo.current = u; else setUrlStep(n0, false);
 		const pop = (e: PopStateEvent) => {
 			pushed.current = Math.max(0, pushed.current - 1);
-			setStepNo(([1, 2, 3].includes(e.state?.awStep) ? e.state.awStep : 1) as StepNo);
+			const n = ([1, 2, 3].includes(e.state?.awStep) ? e.state.awStep : urlStep()) as StepNo;
+			if (n > 1) restoreTo.current = n; // checked like a reload (a step that no longer works goes back)
+			setStepNo(n);
 			setEditing(null);
 			window.scrollTo({ top: 0 });
 		};
@@ -415,6 +447,23 @@ export default function BookingApp() {
 	// Only once an option is picked (step 2 depends on it).
 	const skip2 = !!product && !!draft.optionId && !hasExtras(draft, product);
 	const progress = stepProgress(stepNo, allErrors, !!(product && pickupRule(draft, product)), !!(product && dropoffRule(draft, product)));
+	// Reload keeps the step: once the saved trip's day is known (availability and prices asked again), a step that no
+	// longer works goes back to the step where the problem is, and says it there (day full, too soon, option, car or
+	// guide gone, price changed).
+	useEffect(() => {
+		const to = restoreTo.current;
+		if (!to || load !== 'ok' || !product || !settings) return;
+		if (draft.date && typeof months[draft.date.slice(0, 7)] !== 'object') return;
+		restoreTo.current = null;
+		const show = (f: FieldKey[]) => setTouched((s0) => { const x = new Set(s0); f.forEach((k) => x.add(k)); return x; });
+		const bad1 = STEP_FIELDS[1].filter((k) => allErrors[k]);
+		if (bad1.length) { show(bad1); goStep(1, false); return; }
+		if (to === 3 && !skip2) {
+			const bad2 = STEP_FIELDS[2].filter((k) => allErrors[k] && (k !== 'dropoff' || !!dropoffRule(draft, product)));
+			if (bad2.length) { show(bad2); goStep(2, false); return; }
+		}
+		if (to === 2 && skip2) goStep(3, false); // step 2 has nothing to choose any more
+	}, [load, months, allErrors, stepNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	// After Send with errors: scroll to the first wrong field and focus it.
 	useEffect(() => {
@@ -442,7 +491,13 @@ export default function BookingApp() {
 		? { productId: product.id, optionId: draft.optionId, date: draft.date, ...(noTimeAsked(optionOf(draft, product)) ? {} : { time: draft.time }), tickets: requestTickets(draft, product) }
 		: null;
 	const holdOn = stepNo === 3 && !!pay && !done && !!holdBody && ![...STEP_FIELDS[1], ...STEP_FIELDS[2]].some((k) => allErrors[k]);
-	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold') });
+	const hold = useHold({ on: holdOn, brandId: brand.id, body: holdBody, minutes: settings?.payment?.holdMinutes ?? 15, keepFresh: mockUi().includes('newhold'), resume: holdResume, keepOnLeave: () => holdSaved.current });
+	// Reload keeps the step: the hold is saved with the trip (this tab), so a reload goes on with it (no new hold).
+	useEffect(() => {
+		if (!product || done) return;
+		// (an ended hold stays saved: a reload then shows "Your time ran out" as before, and makes no new hold)
+		if (hold.token && hold.key) { try { sessionStorage.setItem(holdKeyOf(product.id), JSON.stringify({ token: hold.token, key: hold.key })); holdSaved.current = true; } catch { holdSaved.current = false; } }
+	}, [hold.token, hold.key, product, done]);
 	holdTokenRef.current = hold.token;
 	holdLive.current = hold.state.s === 'active';
 	// The hold line (owner, 24 Dec): a tinted box above the receipt (desktop and the "View details" sheet), above the Pay bar (phone).
