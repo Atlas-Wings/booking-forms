@@ -1675,3 +1675,7 @@ s, .num bdi { unicode-bidi: isolate; }
 .minp a { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); color: var(--brand-d); } .minp a svg { flex: none; }
 .minp > span > a { flex-basis: auto; width: 100%; }
 .minp .cb svg { color: inherit; margin: 0; }
+/* Pilot, 31 Dec (live Google): a long stop name ended hard at the chip's edge ("Coope"): a flex box never shows "…".
+   The chip is a block now (one line, "…"), and it takes the pointer so its tooltip shows the full name. */
+.st-chip { display: block; line-height: calc(28 * var(--u)); text-overflow: ellipsis; }
+.mk-layer .st-chip { pointer-events: auto; cursor: default; }

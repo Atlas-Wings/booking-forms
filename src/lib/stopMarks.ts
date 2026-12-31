@@ -47,6 +47,7 @@ export function drawStops(layer: HTMLElement, scene: StopScene): void {
 		c.className = `st-chip${i === scene.active ? ' on' : ''}`;
 		c.dataset.i = String(i);
 		c.textContent = scene.stops[i].name;
+		c.title = scene.stops[i].name; // a long name ends with … (CSS); the full name on hover
 		c.style.visibility = 'hidden';
 		layer.appendChild(c);
 		const w = c.offsetWidth, h = c.offsetHeight;

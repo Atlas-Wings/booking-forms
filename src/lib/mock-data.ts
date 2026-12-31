@@ -73,7 +73,7 @@ const IT_GROUP: Itinerary = { route: null, stops: [
 	{ name: 'Berber house, Aghbalou', lat: 31.3283, lng: -7.7487 }, { name: 'Setti Fatma waterfalls', lat: 31.2257, lng: -7.675 }] };
 if (!(typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_road') === 'off')) IT_GROUP.route = roadVia(IT_GROUP.stops);
 const IT_PRIVATE: Itinerary = { route: null, stops: [
-	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Agafay viewpoint', lat: 31.4529, lng: -8.1676 },
+	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: "Women's Argan Oil Cooperative, Agafay", lat: 31.4529, lng: -8.1676 },
 	{ name: 'Asni village', lat: 31.2465, lng: -7.98 }, { name: 'Imlil', lat: 31.1367, lng: -7.9196 }, { name: 'Lunch by the river, Ourika', lat: 31.3283, lng: -7.7487 }] };
 /** Owner, 24 Dec: stand-in vehicle class images, drawn like the real ones (the cut-out on the green rounded panel
  *  that the back office bakes into every upload). The minibus has none, to show a class without an image. */
