@@ -25,7 +25,7 @@ const weekHeads = (): string[] => {
 };
 const MO = { format: (d: Date) => new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(d) };
 /** "Jan 5" in English, "5 janv." elsewhere. */
-const monthDay = (d: Date) => (uiLang() === 'en' ? `${MO.format(d)} ${d.getDate()}` : `${d.getDate()} ${MO.format(d)}`);
+const monthDay = (d: Date) => (uiLang() === 'en' ? `${MO.format(d)} ${d.getDate()}` : `${d.getDate()}${uiLang() === 'de' ? '.' : ''} ${MO.format(d)}`); // (German: "5. Jan")
 const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 

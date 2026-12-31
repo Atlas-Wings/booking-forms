@@ -12,7 +12,7 @@ const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocal
 /** "Sat 12 Dec 2026" */
 export const longDate = (k: string) => {
 	const d = fromKey(k);
-	return `${fmt({ weekday: 'short' }).format(d)} ${d.getDate()} ${fmt({ month: 'short' }).format(d)} ${d.getFullYear()}`;
+	return `${fmt({ weekday: 'short' }).format(d)} ${d.getDate()}${intlLocale().startsWith('de') ? '.' : ''} ${fmt({ month: 'short' }).format(d)} ${d.getFullYear()}`; // (German: "Di 5. Jan 2027")
 };
 /** "Sat 12 Dec" */
 export const shortDate = (k: string) => longDate(k).replace(/ \d{4}$/, '');

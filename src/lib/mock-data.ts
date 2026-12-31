@@ -87,6 +87,8 @@ const GUIDE_SALE = typeof location !== 'undefined' && new URLSearchParams(locati
 // Youssef with an extra, a 60-letter name, an 80-letter extra, Nadia with 6 languages.
 const GL = (codes: string[], other?: string) => codes.map((c) => ({ code: c, label: c === 'other' ? other ?? 'Other' : ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] }));
 const MG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_guides') : null;
+// Owner, 31 Dec: ?mock_langs=en,de,it,pt,nl = the languages switched on in Form settings (in that order).
+const MLANGS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_langs') ? new URLSearchParams(location.search).get('mock_langs')!.split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2}$/.test(x)) : null;
 const MRIB = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_rib') : null;
 const MOCK_GUIDES = (() => {
 	if (!MG) return null;
@@ -208,7 +210,7 @@ export function mockFormOff(onLoad: boolean, holdToken: string | null = null): F
 	if (m === 'hold' && (onLoad || !offHoldMade || mockHoldLive(holdToken))) return null;
 	if (m !== '1' && m !== 'later' && m !== 'hold') return null;
 	if (m === 'later' && (onLoad || !offLoaded)) { if (onLoad) offLoaded = true; return null; }
-	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
+	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: MLANGS ?? ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
 }
 /** Dev-only switches. Always empty in a production build. */
 export const mockScenario = (): string => (isDev ? sp().get('mock') ?? '' : '');
@@ -234,7 +236,7 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	const product = withNotices(found); // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
 	// ?mock_flag=off: no guide flag on the receipt (owner, 31 Dec)
-	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), ...(isDev && sp().get('mock_flag') === 'off' ? { guideFlagOnReceipt: false } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
+	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(MLANGS ? { languages: MLANGS } : {}), ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), ...(isDev && sp().get('mock_flag') === 'off' ? { guideFlagOnReceipt: false } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
 	const payment: PaymentRule | null = pay === 'none' ? null : product.id === 'prd_ourika' ? { depositType: 'percent', depositValue: 30, allowFullPayment: true } : { depositType: 'fixed', depositValue: 10, allowFullPayment: false };
 	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl, payment }, settings } };

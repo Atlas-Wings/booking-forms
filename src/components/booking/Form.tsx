@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
-import { intlLocale, T } from '../../config/copy';
+import { intlLocale, T, uiLang } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { OptionGuide, Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
 import { MIN_SEARCH, newSearch, resolvePlace, SEARCH_PAUSE, searchPlaces, useMapsMode, type Suggestion } from '../../lib/maps';
@@ -1249,7 +1249,7 @@ function pickupText(product: Product, draft: Draft): string {
 function dropoffText(draft: Draft, rule: PickupRule): string {
 	const z = pickupZone(rule, draft.dropoff);
 	if (!z) return T.dropoffLine(T.dropoffNone);
-	return T.dropoffLine(draft.dropoff?.address?.trim() || T.pickupOnMap(String(z.ringKm)).toLowerCase());
+	return T.dropoffLine(draft.dropoff?.address?.trim() || lower1(T.pickupOnMap(String(z.ringKm))));
 }
 
 /** When lines: option, time · length, people, pickup, drop-off. */
@@ -1298,6 +1298,9 @@ export interface PromoUi {
 	onRemove: () => void;
 	disabled?: boolean;
 }
+/** Owner, 31 Dec (languages): a text that continues a sentence starts in lower case, but German nouns keep their
+ *  capital letter (lower-casing the whole text broke "Stunden"). */
+const lower1 = (t: string) => (uiLang() === 'de' ? t : t.charAt(0).toLocaleLowerCase(intlLocale()) + t.slice(1));
 const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' }); }; // owner, 31 Dec: in the form's language
 
 /** Batch 17 (f23): the applied promo, one of the receipt's lines: "Promo SUMMER10 −10%  ×   −€7.44". */
@@ -1348,7 +1351,7 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	const h = product.freeCancellationHours;
 	if (!h) return null;
 	const until = freeUntil(draft, product);
-	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
+	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : lower1(T.trustCancelS(h))}</span></span>;
 }
 
 /** Batch 19: the safety items' icons (fixed per kind): a car child seat with its harness, a booster cushion. */

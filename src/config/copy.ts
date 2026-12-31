@@ -3,6 +3,10 @@
 import { AR } from './i18n/ar';
 import { ES } from './i18n/es';
 import { FR } from './i18n/fr';
+import { DE } from './i18n/de';
+import { IT } from './i18n/it';
+import { NL } from './i18n/nl';
+import { PT } from './i18n/pt';
 
 export const EN = {
 	secure: 'Secure booking',
@@ -553,9 +557,19 @@ export const EN = {
 export type Copy = typeof EN;
 
 /** The interface languages we have text for (the globe lists the ones also switched on in Form settings). */
-export type UiLang = 'en' | 'fr' | 'es' | 'ar';
-export const UI_LANGS: UiLang[] = ['en', 'fr', 'es', 'ar'];
-const PACKS: Record<UiLang, Copy> = { en: EN, fr: FR, es: ES, ar: AR };
+// Owner, 31 Dec: every language of Form settings works: German, Italian, (European) Portuguese and Dutch too.
+export type UiLang = 'en' | 'fr' | 'es' | 'ar' | 'de' | 'it' | 'pt' | 'nl';
+export const UI_LANGS: UiLang[] = ['en', 'fr', 'es', 'ar', 'de', 'it', 'pt', 'nl'];
+const PACKS: Record<UiLang, Copy> = { en: EN, fr: FR, es: ES, ar: AR, de: DE, it: IT, pt: PT, nl: NL };
+// A missing or wrongly shaped key fails the build (the page is rendered at build time, so this runs then) and every
+// dev load: never English shown silently.
+if (import.meta.env.SSR || import.meta.env.DEV) {
+	for (const [l, p] of Object.entries(PACKS)) {
+		const e = EN as unknown as Record<string, unknown>, q = p as unknown as Record<string, unknown>;
+		const bad = Object.keys(e).filter((k) => typeof q[k] !== typeof e[k] || (typeof e[k] === 'string' && e[k] !== '' && !q[k]));
+		if (bad.length) throw new Error(`Booking form text (${l}): missing or wrong keys: ${bad.join(', ')}`);
+	}
+}
 let current: Copy = EN;
 let currentLang: UiLang = 'en';
 /** The form's text in the current language (a missing key falls back to English). */
@@ -568,7 +582,7 @@ export function setUiLang(l: UiLang) { current = PACKS[l] ?? EN; currentLang = P
 export const uiLang = (): UiLang => currentLang;
 export const isRtl = (): boolean => currentLang === 'ar';
 /** The locale for dates, numbers and money (Arabic keeps Western digits, as Moroccan sites and prices do). */
-export const intlLocale = (): string => ({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES', ar: 'ar-MA-u-nu-latn' })[currentLang];
+export const intlLocale = (): string => ({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES', ar: 'ar-MA-u-nu-latn', de: 'de-DE', it: 'it-IT', pt: 'pt-PT', nl: 'nl-NL' })[currentLang];
 
 /** The flag shown next to each contact language (Arabic: Morocco). */
 export const LANGUAGE_FLAGS: Record<string, string> = {
