@@ -20,10 +20,17 @@ export type HoldState =
 const FRESH_MS = 3200;
 const isHoldError = (e: unknown): e is HoldError => typeof e === 'object' && e !== null && 'kind' in e;
 
-export function useHold({ on, brandId, body, minutes, keepFresh = false }: { on: boolean; brandId: string; body: HoldBody | null; minutes: number; keepFresh?: boolean }) {
+/** Owner, 30 Dec (reload keeps the step): the hold saved with the trip (this tab). The same choices on the last step
+ *  resume it with the server's end time: no new hold, no extra seats; an ended one shows "time ran out" as before. */
+export interface HoldResume { token: string; key: string }
+
+export function useHold({ on, brandId, body, minutes, keepFresh = false, resume = null, keepOnLeave }: { on: boolean; brandId: string; body: HoldBody | null; minutes: number; keepFresh?: boolean;
+	resume?: HoldResume | null; /** the trip is saved with this hold: a reload must not free it (the server ends it on time) */ keepOnLeave?: () => boolean }) {
 	const [state, setState] = useState<HoldState>({ s: 'off' });
 	const [now, setNow] = useState(() => Date.now());
 	const token = useRef<string | null>(null);
+	const keepOnLeaveRef = useRef(keepOnLeave);
+	keepOnLeaveRef.current = keepOnLeave;
 	const heldKey = useRef<string | null>(null);
 	const converted = useRef(false);
 	const run = useRef(0);
@@ -50,9 +57,32 @@ export function useHold({ on, brandId, body, minutes, keepFresh = false }: { on:
 		}
 	}, [brandId, minutes]);
 
+	// A saved hold of the same choices (a reload on the last step): go on with it, by the server's end time.
+	const resumed = useRef(false);
+	const resumeHold = useCallback(async (r: HoldResume) => {
+		const id = ++run.current;
+		setState({ s: 'holding' });
+		heldKey.current = r.key;
+		try {
+			const h = await getHold(r.token);
+			if (id !== run.current) return;
+			const end = Date.parse(h.expiresAt) - (Date.parse(h.serverNow) - Date.now());
+			if (h.status === 'ACTIVE' && end > Date.now() + 1000) {
+				token.current = r.token;
+				setState({ s: 'active', token: r.token, endsAt: end, minutes, fresh: false });
+				setNow(Date.now());
+				return;
+			}
+		} catch { if (id !== run.current) return; }
+		token.current = null;
+		setState({ s: 'expired', minutes });
+	}, [minutes]);
+
 	// Hold on entering the last step; a new hold when the choices change (the first one is not "new").
 	useEffect(() => {
 		if (!key || !body || converted.current) return;
+		if (!resumed.current && resume && resume.key === key && !token.current) { resumed.current = true; void resumeHold(resume); return; }
+		resumed.current = true;
 		if (key === heldKey.current && state.s !== 'off') return;
 		// keepFresh (dev switch mock_ui=newhold, for screenshots): the first hold shows "New hold started" too, and stays.
 		void hold(body, key, heldKey.current !== null || keepFresh);
@@ -93,7 +123,7 @@ export function useHold({ on, brandId, body, minutes, keepFresh = false }: { on:
 
 	// Leaving the page frees the hold (not one that became a booking).
 	useEffect(() => {
-		const leave = () => { if (token.current && !converted.current) releaseHold(token.current); };
+		const leave = () => { if (token.current && !converted.current && !keepOnLeaveRef.current?.()) releaseHold(token.current); };
 		window.addEventListener('pagehide', leave);
 		return () => window.removeEventListener('pagehide', leave);
 	}, []);
@@ -106,7 +136,7 @@ export function useHold({ on, brandId, body, minutes, keepFresh = false }: { on:
 	const done = useCallback(() => { converted.current = true; }, []);
 
 	const left = state.s === 'active' ? Math.max(0, Math.ceil((state.endsAt - now) / 1000)) : 0;
-	return { state, left, token: state.s === 'active' ? state.token : null, again, done, expire };
+	return { state, left, token: state.s === 'active' ? state.token : null, key: state.s === 'active' ? heldKey.current : null, again, done, expire };
 }
 
 /** "15:00" */

@@ -342,7 +342,10 @@ export async function mockCancelPayment(_reference: string, _token: string): Pro
 
 // ---- Batch 16: spot holds (the server keeps them; here in memory). Dev switches:
 //   ?mock_hold=short (2:10 left), =ending (3 s left: "Your time ran out"), =notenough (2 left), =full, =toomany.
-const mockHolds = new Map<string, { expiresAt: number; released: boolean }>();
+// Owner, 30 Dec (reload keeps the step): kept in this tab's storage, as the server keeps them across a reload; the
+// number of holds made is counted too (mock_hold_count), to check that a reload makes no new hold.
+const mockHolds = new Map<string, { expiresAt: number; released: boolean }>((() => { try { return Object.entries(JSON.parse(sessionStorage.getItem('mock_holds') ?? '{}')); } catch { return []; } })());
+const keepHolds = () => { try { sessionStorage.setItem('mock_holds', JSON.stringify(Object.fromEntries(mockHolds))); } catch { /* ignore */ } };
 export async function mockCreateHold(body: HoldBody): Promise<Hold> {
 	await wait(450);
 	const m = mockValue('mock_hold');
@@ -354,6 +357,8 @@ export async function mockCreateHold(body: HoldBody): Promise<Hold> {
 	const left = m === 'short' && !body.replaceToken ? 130_000 : m === 'ending' && !body.replaceToken ? 3_000 : mins * 60_000;
 	const token = `hold_${Math.random().toString(36).slice(2, 12)}`;
 	mockHolds.set(token, { expiresAt: Date.now() + left, released: false });
+	keepHolds();
+	try { sessionStorage.setItem('mock_hold_count', String(Number(sessionStorage.getItem('mock_hold_count') ?? '0') + 1)); } catch { /* ignore */ }
 	if (mockValue('mock_off') === 'hold') offHoldMade = true;
 	return { token, expiresAt: new Date(Date.now() + left).toISOString(), serverNow: new Date().toISOString(), holdMinutes: mins, seatsLeft: 6 };
 }
@@ -365,7 +370,7 @@ export async function mockGetHold(token: string): Promise<{ status: string; expi
 }
 export function mockReleaseHold(token: string): void {
 	const h = mockHolds.get(token);
-	if (h) h.released = true;
+	if (h) { h.released = true; keepHolds(); }
 }
 
 /** Batch 17 (dev mock): the design's codes. SUMMER10 = −10 %, TENOFF = −€10; WINTER5 unknown, XMAS25 expired, DESERT15
