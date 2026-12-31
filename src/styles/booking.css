@@ -1660,3 +1660,7 @@ s, .num bdi { unicode-bidi: isolate; }
 		.tbx .tln .tl { grid-area: label; } .tbx .tln .tls { grid-area: sum; } .tbx .tln .cnt.sm { grid-area: count; justify-self: start; }
 	}
 }
+/* Owner, 31 Dec (min passengers): "This trip is for 8 people or more." with the number of people right there. */
+.minp > span { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(9 * var(--u)); }
+.minp > span > b { flex-basis: 100%; }
+.minp-c { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); }

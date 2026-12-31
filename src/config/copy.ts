@@ -215,6 +215,11 @@ export const EN = {
 	rowFor: (from: number, to: number) => (from === to ? `for ${from} ${from === 1 ? 'person' : 'people'}` : `for ${from}–${to} people`),
 	noVehicleT: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	noVehicleP: 'Choose fewer or more people, or another option.',
+	// Owner, 31 Dec (min passengers): the transfer form's words.
+	minPeopleT: (n: number) => `This trip is for ${n} people or more.`,
+	minPeopleP: 'Change the number of passengers:',
+	errVehicleFew: 'This car is for a bigger group. Choose another car.',
+	errTicketsFew: 'This trip needs more people. Change the number of passengers.',
 	fitNoVehicle: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	vehiclePrice: 'Vehicle',
 	// Batch 15: travelers price ranges.

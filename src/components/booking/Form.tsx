@@ -16,7 +16,7 @@ import { PickupMap, type PinMark } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets, optionWhy } from './model';
+	capOf, minNeeded, seatsOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets, optionWhy } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -1016,12 +1016,30 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 	// comes back when the group changes). None fits: one line says so, with the WhatsApp help.
 	const offered = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day)! })).filter((x) => x.r);
 	const pics = offered.some(({ v }) => v.imageUrl);
-	const wa = waLink(helpWa, `${T.noVehicleT(n)}: ${product.name}`);
+	// Owner, 31 Dec (min passengers): no car only because of their minimums: "This trip is for 8 people or more.",
+	// with the number of people right here (and WhatsApp when there is a number). Never an empty list.
+	const need = offered.length ? null : minNeeded(rule, n);
+	const wa = waLink(helpWa, `${need ? T.minPeopleT(need) : T.noVehicleT(n)}: ${product.name}`);
+	const most = Math.max(1, ...rule.vehicles.map((v) => seatsOf(rule, v)));
+	const setN = (v: number) => { const k = Math.min(most, Math.max(1, v)); up({ tickets: { ...draft.tickets, [TRAVELER]: k }, people: k }); };
 	const err = errors.vehicle;
 	return (
 		<section className={`sec-b${err ? ' has-err' : ''}`} id="s-vehicles" data-field="vehicle">
 			<h2>{T.chooseVehicle}</h2>
-			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}{wa && <> <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a></>}</span></p>}
+			{need !== null && (
+				<div className="seats-left novh minp" role="status">
+					<Ic n="Danger" size={14.5} />
+					<span><b>{T.minPeopleT(need)}</b> {T.minPeopleP}
+						<span className="cnt sm minp-c">
+							<button type="button" className="cb" disabled={dis || n <= 1} aria-label={T.fewer(T.groupRow)} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>
+							<b className="num" aria-live="polite">{n}</b>
+							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.more(T.groupRow)} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={12.5} /></button>
+						</span>
+						{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a>}
+					</span>
+				</div>
+			)}
+			{!offered.length && need === null && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}{wa && <> <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a></>}</span></p>}
 			{offered.length > 0 && (
 				<div className={`vehs${errors.tickets || err ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle} aria-describedby={err ? 'veh-err' : undefined}>
 					{offered.map(({ v, r }) => {
@@ -1040,7 +1058,7 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 								</span>
 								<span className="vc-p">
 									<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>
-									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r.from, r.to)}</small>
+									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(Math.max(r.from, v.minCapacity ?? 1), r.to)}</small>
 								</span>
 							</label>
 						);

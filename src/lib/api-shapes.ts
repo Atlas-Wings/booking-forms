@@ -93,7 +93,7 @@ export interface ServerForm {
 type ServerPeople = { mode?: string;
 	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
-	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
+	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; minCapacity?: number | null; price?: number | null;
 		/** Owner, 24 Dec: the class's cover image, a same-site path (/api/public/vehicle-classes/{classId}/images/{imageId}) or null. */
 		imageUrl?: string | null;
 		priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
@@ -237,7 +237,7 @@ export function mapVehicles(p: ServerPeople | null | undefined, apiBase = ''): V
 			if (price === null || !(price > 0)) continue;
 			ranges = [{ from: 1, to: cap, price, oldPrice: null }];
 		}
-		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, imageUrl: imageUrl(v.imageUrl, apiBase), price: Math.min(...ranges.map((r) => r.price)), ranges });
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, minCapacity: whole(v.minCapacity) && v.minCapacity >= 1 && v.minCapacity <= cap ? v.minCapacity : null, imageUrl: imageUrl(v.imageUrl, apiBase), price: Math.min(...ranges.map((r) => r.price)), ranges });
 	}
 	if (!vehicles.length) return null;
 	vehicles.sort((a, b) => a.price - b.price);
@@ -399,9 +399,9 @@ type Msg = string;
 const REASONS: Record<string, { field: string | ((code: string) => string); text: Record<string, Msg> }> = {
 	date: { field: 'date', text: { required: T.errDate, invalid: T.errDate, too_soon: T.errDateSoon, too_far: T.errDateFar, closed: T.errDayClosed, full: T.errDayFull } },
 	time: { field: 'time', text: { required: T.errTime, invalid: T.errTime, not_offered: T.errTimeList } },
-	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle } },
+	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle, too_few_people: T.errTicketsFew } },
 	// Batch 18: the chosen vehicle (shown under the people and the vehicles, like tickets).
-	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
+	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall, too_few_people: T.errVehicleFew } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	note: { field: 'note', text: { too_long: T.errNoteLong } },
 	// Batch 19: the safety items (step 2).

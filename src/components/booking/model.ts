@@ -237,6 +237,8 @@ export function optionWhy(product: Product, s: FormSettings, optionId: string, n
 	if (left !== null && n > left) return { short: T.whySeats(left), long: null, full: T.seatsLeft(left) };
 	const max = optionMax(product, s, optionId, null);
 	if (n > max) return { short: T.whyMax(max), long: null, full: T.fitMax(max) };
+	const mn = o.vehicles ? minNeeded(o.vehicles, n) : null;
+	if (mn) return { short: T.whyMin(mn), long: null, full: T.minPeopleT(mn) };
 	if (o.vehicles && !o.vehicles.vehicles.some((v) => rowOf(v, n))) return { short: T.whyNoCar, long: T.fitNoVehicle(n), full: T.fitNoVehicle(n) };
 	return null;
 }
@@ -587,7 +589,7 @@ export function validate(d: Draft, s: FormSettings, product: Product, day: DayAv
 		else if (n < cap.minPeople) e.tickets = T.errPeopleMin(cap.minPeople);
 		else if (n > maxSeats(product, s, d.optionId)) e.tickets = T.errTicketsMax;
 		else if (left !== null && n > left) e.tickets = T.errSeats;
-		else if (!vr.vehicles.some((v) => fits(vr, v, n))) e.tickets = T.errNoVehicle;
+		else if (!vr.vehicles.some((v) => fits(vr, v, n))) { const mn = minNeeded(vr, n); e.tickets = mn ? T.minPeopleT(mn) : T.errNoVehicle; } // owner, 31 Dec: under the minimums, say how many
 		// Owner, 24 Dec: the picked car is too small (or too big) for the group now: pick another (step 2).
 		// Owner, 30 Dec (the client picks): no car chosen (cleared, or none yet): "Choose a car".
 		else if (!chosenVehicle(d, product, day)) e.vehicle = T.errVehicle;
@@ -747,7 +749,14 @@ export const seatCount = (d: Draft) => Math.max(0, Math.floor(Number(d.tickets[T
 /** Batch 18: the most people a vehicle takes (its last row; rows end inside its capacity). */
 export const seatsOf = (_rule: VehicleRule, v: VehicleCard) => v.ranges[v.ranges.length - 1]?.to ?? v.maxPeople;
 /** Batch 18: the vehicle's row for N people (null = not offered for N). */
-export const rowOf = (v: VehicleCard, n: number) => v.ranges.find((r) => n >= r.from && n <= r.to) ?? null;
+export const rowOf = (v: VehicleCard, n: number) => (v.minCapacity && n < v.minCapacity ? null : v.ranges.find((r) => n >= r.from && n <= r.to) ?? null); // owner, 31 Dec: under its minimum the car is not offered
+/** Owner, 31 Dec (min passengers): no car takes N only because of minimums: the smallest minimum of the cars that would
+ *  hold N ("This trip is for 8 people or more."); null = no car is missing because of a minimum. */
+export const minNeeded = (rule: VehicleRule, n: number): number | null => {
+	if (rule.vehicles.some((v) => rowOf(v, n))) return null;
+	const m = rule.vehicles.filter((v) => v.minCapacity && n < v.minCapacity && n <= seatsOf(rule, v)).map((v) => v.minCapacity!);
+	return m.length ? Math.min(...m) : null;
+};
 export const fits = (_rule: VehicleRule, v: VehicleCard, n: number) => n >= 1 && !!rowOf(v, n);
 /** The price unit shown on option cards and the calendar: "Vehicle", else the lead people type ("Adult"). */
 export const leadLabel = (product: Product, optionId: string) => {

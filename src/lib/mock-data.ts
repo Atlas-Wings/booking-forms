@@ -89,6 +89,7 @@ const GL = (codes: string[], other?: string) => codes.map((c) => ({ code: c, lab
 const MG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_guides') : null;
 // Owner, 31 Dec: ?mock_langs=en,de,it,pt,nl = the languages switched on in Form settings (in that order).
 const MLANGS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_langs') ? new URLSearchParams(location.search).get('mock_langs')!.split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2}$/.test(x)) : null;
+const MMIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_min') === 'off';
 const MRIB = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_rib') : null;
 const MOCK_GUIDES = (() => {
 	if (!MG) return null;
@@ -137,9 +138,14 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_whole', name: 'Private vehicle', description: 'The whole vehicle for your group, one price.',
 				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
 				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [
+					// owner, 31 Dec (min passengers): the spec's example, a minibus for 8 to 14 people (?mock_min=off: no minimum)
 					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40, imageUrl: IMG_CAR },
-					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80, imageUrl: IMG_VAN },
-					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
+					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 7, price: 80, imageUrl: IMG_VAN },
+					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 14, minCapacity: MMIN ? null : 8, price: 140 }] }) },
+			// Owner, 31 Dec (min passengers): only a minibus for 8 to 14: under 8 people, "This trip is for 8 people or more."
+			{ id: 'opt_bus', name: 'Group minibus', description: 'One minibus for your group of 8 to 14.',
+				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
+				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 14, minCapacity: MMIN ? null : 8, price: 160 }] }) },
 		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: (o.vehicles ? Object.fromEntries(o.vehicles.vehicles.map((v) => [v.id, v.price])) : o.prices) as Record<string, number> })) as ProductOption[],
 		peopleTypes: [{ code: 'traveler', label: 'Traveler', minAge: null, maxAge: null, minCount: 1, maxCount: 16, countsInSeats: true }], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
