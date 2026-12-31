@@ -82,7 +82,7 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled, canRem
 				<b className="num" aria-live="polite">{value}</b>
 				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 			</span>
-			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}{price}</>}</span>
+			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}<bdi>{price}</bdi></>}</span>
 		</div>
 	);
 }
@@ -1617,7 +1617,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 						</div>
 					)}
 					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
-					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
+					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s><bdi>{money(afterPromo(est, draft.promo))}</bdi></> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
 					{/* Owner, 24 Dec: the lower day price right under the estimated total. */}
 					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay && pay.choice ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : pay ? null /* no amount picked yet: nothing to say here (the message is under the amounts) */ : onlinePay ? (!optionOf(draft, product) ? T.payChooseFirst : vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : null /* owner, 31 Dec: an option is chosen: say what's missing, or nothing */) : T.sumNote}</small>
@@ -1673,7 +1673,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
 				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><GroupSize {...fp} /><PeopleRows {...fp} /><ExtraFields {...fp} /></>}</div>
 				<div className="edit-f">
-					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}{money(afterPromo(est, tmp.promo))}</> : '—'}</b></span>
+					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}<bdi>{money(afterPromo(est, tmp.promo))}</bdi></> : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
 					<button type="button" className="btn-main" onClick={save}>{T.save}</button>
 				</div>
@@ -1751,7 +1751,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 				{hold?.(true)}
 				<span className="two">
 					{/* Batch 17: after the promo, the old total struck above the new one (f23). */}
-					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</> : '—'}</b>
+					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}<bdi>{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</bdi></> : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
 				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>

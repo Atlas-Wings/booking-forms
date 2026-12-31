@@ -1585,3 +1585,5 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .ln-f { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); white-space: nowrap; }
 .ln-fl .flag { width: calc(16 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2 * var(--u)); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); }
 .ln-g svg { color: var(--muted); }
+/* Owner, 31 Dec (Arabic total): an old (struck) price and the new one each keep their own direction and never mix. */
+s, .num bdi { unicode-bidi: isolate; }
