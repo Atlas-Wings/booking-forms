@@ -35,9 +35,9 @@ function wishedLangs(): string[] {
 	return out;
 }
 function startLang(): UiLang { return wishedLangs().find(isUiLang) ?? 'en'; }
-/** Owner, 31 Dec: only a language switched on in Form settings: the first wished one that is on, else the first one of
- *  Form settings (their order; the first is the fallback). A saved language that is now off falls back the same way. */
-function pickLang(on: UiLang[]): UiLang { return (wishedLangs().find((c) => (on as string[]).includes(c)) as UiLang | undefined) ?? on[0]; }
+/** Owner, 31 Dec: only a language switched on in Form settings: the first wished one that is on, else English if it is
+ *  on, else the first one of Form settings (same rule as the transfer form). A saved language now off falls back so too. */
+function pickLang(on: UiLang[]): UiLang { return (wishedLangs().find((c) => (on as string[]).includes(c)) as UiLang | undefined) ?? (on.includes('en') ? 'en' : on[0]); }
 import { LOADER_NOW, useDayLookup, type MonthState } from './Pickers';
 import { afterPromo, buildRequest, chosenAddOns, chosenSafety, chosenVehicle, clearDraft, vehicleRule, vehicleRow, seatCount, dayLead, dropoffRule, pickupRule, emptyDraft, estimateTotal, fitDraft, guideDropped, windowNotice, noticeOf, maxGroup, siteTickets, ticketTotal, tooSoonFor, FIELD_ORDER, freeUntil, hasExtras, noTimeAsked, loadDraft, optionDay, optionOf, payNow, requestTickets, sampleDraft, saveDraft, startTickets, STEP_FIELDS, ticketsFor, TRAVELER, stepOfField, stepProgress, stripStartFor, validate, type Draft, type Errors, type FieldKey, type StepNo } from './model';
 import { Sk, StateCard, WaButton, waLink } from './ui';
