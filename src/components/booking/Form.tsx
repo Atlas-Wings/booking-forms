@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent, type ReactNode, type Ref } from 'react';
 import { PayOnPage, type CardPay, type PayMethod, type Wallet, type WalletKind } from './PayOnPage';
 import { BOOKING_CONFIG } from '../../config/booking';
-import { intlLocale, T } from '../../config/copy';
+import { intlLocale, T, uiLang } from '../../config/copy';
 import { fromKey, longDate } from '../../lib/dates';
 import type { OptionGuide, Brand, DayAvailability, FormSettings, PayChoice, PeopleType, PickupRule, Product, Promo, PromoError, SeatRange, SafetyItem, VehicleCard } from '../../lib/types';
 import { MIN_SEARCH, newSearch, resolvePlace, SEARCH_PAUSE, searchPlaces, useMapsMode, type Suggestion } from '../../lib/maps';
@@ -12,11 +12,11 @@ import { Ic, type IconName } from './Icon';
 import { lockScroll } from '../../lib/scroll-lock';
 import { calmTitle, cleanLegalHtml, footerPages, legalKind, getLegalList, getLegalPage, pickLegal, type LegalRef } from '../../lib/legal';
 import { createPortal } from 'react-dom';
-import { PickupMap } from './PickupMap';
+import { PickupMap, type PinMark } from './PickupMap';
 import { ItineraryCard } from './ItineraryMap';
 import { FONTS, inkOn } from '../../lib/appearance';
 import { timeLabel, addOnAmount, addOnsOf, chosenAddOns, dropoffRule, pickupRule, pickupZone, countedTickets, estimateTotal, STEP_FIELDS, stripStartFor, validate, type StepNo, freeUntil, guideOf, guideLangsOf, guidesOf, isOpenHours, leadLabel, leadType, maxSeats, optionDay, seatsLeftOf, optionOf, peopleWord, ticketTotal, unitPrice, dayLead, type Draft, type Errors, type FieldKey,
-	capOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets, optionWhy } from './model';
+	capOf, minNeeded, seatsOf, vehicleRow, chosenVehicle, groupPrice, maxGroup, optionFit, optionMax, rangeOf, seatCount, ticketsFor, typesOf, startTickets, TRAVELER, vehicleLines, vehicleRule, vehicleTotal, afterPromo, promoOff, chosenSafety, safetyOf, pickupWhen, noticeOf, tooSoonFor, siteTickets, optionWhy } from './model';
 import { CalendarModal, CountrySelect, DateStrip, PriceTag, TimeChips, type DayLookup, type MonthState } from './Pickers';
 import { Field, Flag, TextInput, useIsPhone, waLink } from './ui';
 
@@ -82,7 +82,7 @@ function TicketRow({ type, value, price, old, canAdd, onChange, disabled, canRem
 				<b className="num" aria-live="polite">{value}</b>
 				<button type="button" className="cb plus" disabled={disabled || !canAdd} aria-label={T.more(label)} onClick={() => onChange(value + 1)}><Ic n="Add" v="Linear" size={14.5} /></button>
 			</span>
-			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}{price}</>}</span>
+			<span className="tkp num">{price === null ? <span className="muted">{T.priceLater}</span> : <>{old && <s>{old}</s>}<bdi>{price}</bdi></>}</span>
 		</div>
 	);
 }
@@ -322,8 +322,8 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 	// on every frame. A ticket ABOVE it closes at once (an animated close above would move it); only the tapped ticket and
 	// those after it animate (a ticket growing down doesn't move its own top). The page is corrected before each paint:
 	// in this layout effect, then by a ResizeObserver for 2 s (the itinerary map, prices, fonts that come later), until
-	// the client scrolls. Where the page can't scroll (its top or its end), the room is kept: the freed space above the
-	// ticket, or the page's old height; both go when that changes nothing on screen (or when the client scrolls).
+	// the client scrolls. Where the page can't scroll up far enough (near its top), the tickets' heights move in one short
+	// animation instead (no spacer, 31 Dec); at its end the page keeps its old height until that changes nothing on screen.
 	const snap = useRef<{ h: Map<string, number>; id: string; top: number; doc: number } | null>(null);
 	const keepers = useRef<{ stop: () => void; flush: () => void } | null>(null);
 	// The tickets as they are at the very start of a click or key press (before anything of the form runs): the place
@@ -368,30 +368,28 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		// The page keeps (at least) its height of the tap: a shorter page would pull it down at its end.
 		const minH = Math.max(s.doc, parseFloat(page.style.minHeight) || 0);
 		page.style.minHeight = `${minH}px`;
-		// The freed space kept above the ticket when the page can't scroll up far enough (near its top).
-		let room = 0;
-		const roomEl = phone ? box : wrap; // phone: the whole row (the tickets' tops stay in line)
-		const setRoom = (n: number) => { room = Math.max(0, n); roomEl.style.marginTop = room > 0.5 ? `${room}px` : ''; };
+		// Owner, 31 Dec (option gap): never a spacer between tickets. Where the page can't scroll up far enough to keep the
+		// ticket still (near its top), nothing is held: every ticket's height moves in one short animation (the ones above
+		// too), so the tapped ticket glides up to its natural place, and the page doesn't scroll by itself.
+		const d0 = wrap.getBoundingClientRect().top - s.top;
+		const glide = !phone && d0 < -0.5 && window.scrollY < -d0 - 0.5;
 		const hold = () => {
+			if (glide) return;
 			const d = wrap.getBoundingClientRect().top - s.top;
-			if (Math.abs(d) <= 0.5) return;
-			const y = window.scrollY;
-			window.scrollBy({ top: d, behavior: 'instant' });
-			const left = d - (window.scrollY - y); // what scrolling could not do
-			if (left < -0.5) setRoom(room - left); // moved up at the page's top: keep the space above it
-			else if (left > 0.5 && room > 0) { const take = Math.min(room, left); setRoom(room - take); } // moved down: give room back first
+			if (Math.abs(d) > 0.5) window.scrollBy({ top: d, behavior: 'instant' });
 		};
 		const all = [...box.querySelectorAll<HTMLElement>('.oc-wrap')];
 		const at = all.indexOf(wrap);
 		if (!calm) all.forEach((w, i) => {
-			if (!phone && i < at) return; // above the tapped ticket: no animation (it would move the ticket)
+			if (!phone && !glide && i < at) return; // above the tapped ticket: no animation (it would move the ticket)
 			const c = w.querySelector<HTMLElement>('.ocard');
 			const from = w.dataset.id ? s.h.get(w.dataset.id) : undefined;
 			if (!c || from === undefined) return;
 			const to = c.getBoundingClientRect().height;
-			if (Math.abs(to - from) < 1) return;
+			if (Math.abs(to - from) < 0.5) return;
+			// (min-height 0 while it moves: the equal-height rule would cut the animation short)
 			c.style.overflow = 'hidden';
-			c.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
+			c.animate([{ height: `${from}px`, minHeight: '0px' }, { height: `${to}px`, minHeight: '0px' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => { c.style.overflow = ''; };
 		});
 		hold();
 		slideTo(s.id, true);
@@ -407,17 +405,14 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		window.addEventListener('keydown', onKey, true);
 		let stopped = false;
 		let onScroll: (() => void) | null = null;
-		// The kept room and height go when that changes nothing on screen: the space above when the page has scrolled at
-		// least that far (removed and scrolled back in the same frame), the height when the page still reaches this point.
+		// The kept height goes when that changes nothing on screen (the page still reaches this point).
 		const tidy = () => {
-			const y = window.scrollY;
-			if (room > 0.5 && y >= room) { const r = room; setRoom(0); window.scrollTo({ top: y - r, behavior: 'instant' }); }
 			if (page.style.minHeight) {
 				const y2 = window.scrollY, held = page.style.minHeight;
 				page.style.minHeight = '';
 				if (y2 > document.documentElement.scrollHeight - window.innerHeight + 1) { page.style.minHeight = held; window.scrollTo({ top: y2, behavior: 'instant' }); }
 			}
-			return room <= 0.5 && !page.style.minHeight;
+			return !page.style.minHeight;
 		};
 		function stop() {
 			if (stopped) return;
@@ -433,15 +428,14 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 		}
 		keepers.current = {
 			stop,
-			// A new tap: stop, and give the kept room back now (scrolled back where the page can, so nothing moves).
+			// A new tap: stop.
 			flush: () => {
 				stop();
 				if (onScroll) { window.removeEventListener('scroll', onScroll); onScroll = null; }
-				if (room > 0.5) { const y = window.scrollY, r = room; setRoom(0); window.scrollTo({ top: Math.max(0, y - r), behavior: 'instant' }); }
 				// the page's kept height stays: the new tap keeps the larger one, and lets it go the same way
 			},
 		};
-		if (calm) stop();
+		if (calm || glide) stop();
 	}, [draft.optionId]); // eslint-disable-line react-hooks/exhaustive-deps
 	useEffect(() => () => keepers.current?.flush(), []);
 	// Owner, 30 Dec: "Free cancellation" stays on one line: the price part is as wide as that line (in this language,
@@ -564,7 +558,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 										<span className={`oc-rd${on ? ' on' : ''}`} aria-hidden />
 										<span className="oc-txt2">
 											<b className="oc-n" title={big ? undefined : o.name}>{o.name}</b>
-											{why?.long && <small className="oc-why ell" title={why.long} aria-hidden>{why.long}</small>}
+											{(why?.long || (phone && why)) && <small className="oc-why ell" title={why!.long ?? why!.short} aria-hidden>{why!.long ?? why!.short}</small>}
 											{big && o.description && <span className="oc-d">{o.description}</span>}
 										</span>
 									</label>
@@ -607,7 +601,7 @@ export function WhenFields({ draft, up, touch, errors, product, settings, day, m
 							{/* Owner, 30 Dec: the option's own ribbon colour (words dark or white by contrast) and font; the form's
 							    font stays behind it for the letters it lacks (Arabic). */}
 							{o.ribbon && <span className="oc-rib" title={o.ribbon}
-								style={{ ...(o.ribbonColor ? { '--rib': o.ribbonColor, '--rib-ink': inkOn(o.ribbonColor) } : {}), ...(o.ribbonFont ? { fontFamily: `${FONTS[o.ribbonFont]}, var(--font-ar, var(--font))` } : {}) } as CSSProperties}>{o.ribbon}</span>}
+								style={{ ...(o.ribbonColor ? { '--rib': o.ribbonColor, '--rib-ink': inkOn(o.ribbonColor) } : {}), ...(o.ribbonTextColor ? { '--rib-ink': o.ribbonTextColor } : {}), ...(o.ribbonFont ? { fontFamily: `${FONTS[o.ribbonFont]}, var(--font-ar, var(--font))` } : {}) } as CSSProperties}>{o.ribbon}</span>}
 							</div>
 						);
 					})}
@@ -639,6 +633,10 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 	const rule = kind === 'pickup' ? pickupRule(draft, product) : dropoffRule(draft, product);
 	const value = draft[kind];
 	const tx = zoneText(kind);
+	// Owner, 31 Dec (map pins V1): the pin's label: what it is and its zone, the place, and the pickup time when chosen.
+	const pz = rule ? pickupZone(rule, value) : undefined;
+	const pinMark: PinMark = { end: kind === 'pickup' ? 'pick' : 'drop', icon: 'pin', time: kind === 'pickup' && draft.time ? draft.time : null,
+		caption: `${kind === 'pickup' ? T.markPickup : T.markDropoff}${pz ? ` · ${T.pickupZoneKm(String(pz.ringKm))}` : ''}`, name: value?.address?.trim() || T.markPinned };
 	const money = moneyFmt(product.currency);
 	const [q, setQ] = useState(value?.address ?? '');
 	const [sugs, setSugs] = useState<Suggestion[]>([]);
@@ -727,7 +725,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 											</ul>
 										)}
 									</div>
-									<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
+									<PickupMap rule={rule} label={tx.map} mark={pinMark} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
 										onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 									<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 										{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
@@ -795,7 +793,7 @@ export function ZoneBlock({ kind, draft, up, touch, errors, product, settings, d
 							</ul>
 						)}
 					</div>
-					<PickupMap rule={rule} label={tx.map} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
+					<PickupMap rule={rule} label={tx.map} mark={pinMark} point={value?.lat !== undefined && value?.lng !== undefined ? { lat: value.lat, lng: value.lng } : null}
 						onPick={(lat, lng) => set({ ...(value ?? {}), lat, lng, google: undefined })} /* a pin the client placed is theirs */ />
 					<div className={`pk-zone${z === null ? ' out' : z ? ' in' : ''}`} role="status" aria-live="polite">
 						{z === undefined && <><Ic n="Location" size={14.5} />{T.pickupNone}</>}
@@ -904,7 +902,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 		up({ tickets: next, people: Math.max(1, ticketTotal(next)) });
 		touch('tickets');
 	};
-	const lines = priceLines(product, draft, day);
+	const lines = priceLines(product, draft, day, settings.guideFlagOnReceipt !== false);
 	const codes = new Set(types.map((p) => p.code));
 	const ticketLine = lines.find((l) => codes.has(l.k));
 	// The car line only once the car is chosen (step 2 on).
@@ -942,7 +940,7 @@ export function TicketsBox({ draft, up, touch, errors, product, settings, day, d
 					<span className="num tls">{r.sum ?? '—'}</span>
 				</div>
 			))}
-			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+			{rest.map((l) => <div key={l.k} className="ln" data-k={l.k}><LineText l={l} /><span className="num">{l.sum ?? '—'}</span></div>)}
 			{ranges && <RangeHint ranges={ranges} n={n} optionId={draft.optionId} day={day} money={money} />}
 			{option && <SeatsLeft left={seatsLeftOf(option.id, day)} />}
 			{extra}
@@ -1018,12 +1016,30 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 	// comes back when the group changes). None fits: one line says so, with the WhatsApp help.
 	const offered = rule.vehicles.map((v) => ({ v, r: vehicleRow(v, n, draft.optionId, day)! })).filter((x) => x.r);
 	const pics = offered.some(({ v }) => v.imageUrl);
-	const wa = waLink(helpWa, `${T.noVehicleT(n)}: ${product.name}`);
+	// Owner, 31 Dec (min passengers): no car only because of their minimums: "This trip is for 8 people or more.",
+	// with the number of people right here (and WhatsApp when there is a number). Never an empty list.
+	const need = offered.length ? null : minNeeded(rule, n);
+	const wa = waLink(helpWa, `${need ? T.minPeopleT(need) : T.noVehicleT(n)}: ${product.name}`);
+	const most = Math.max(1, ...rule.vehicles.map((v) => seatsOf(rule, v)));
+	const setN = (v: number) => { const k = Math.min(most, Math.max(1, v)); up({ tickets: { ...draft.tickets, [TRAVELER]: k }, people: k }); };
 	const err = errors.vehicle;
 	return (
 		<section className={`sec-b${err ? ' has-err' : ''}`} id="s-vehicles" data-field="vehicle">
 			<h2>{T.chooseVehicle}</h2>
-			{!offered.length && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}{wa && <> <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a></>}</span></p>}
+			{need !== null && (
+				<div className="minp" role="status">
+					<Ic n="People" size={17} />
+					<span><b>{T.minPeopleT(need)}</b> {T.minPeopleP}
+						<span className="cnt sm minp-c">
+							<button type="button" className="cb" disabled={dis || n <= 1} aria-label={T.fewer(T.groupRow)} onClick={() => setN(n - 1)}><Ic n="Minus" v="Linear" size={12.5} /></button>
+							<b className="num" aria-live="polite">{n}</b>
+							<button type="button" className="cb plus" disabled={dis || n >= most} aria-label={T.more(T.groupRow)} onClick={() => setN(n + 1)}><Ic n="Add" v="Linear" size={12.5} /></button>
+						</span>
+						{wa && <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a>}
+					</span>
+				</div>
+			)}
+			{!offered.length && need === null && <p className="seats-left novh" role="status"><Ic n="Danger" size={14.5} /><span><b>{T.noVehicleT(n)}</b> {T.noVehicleP}{wa && <> <a className="lnk" href={wa} target="_blank" rel="noopener noreferrer"><Ic n="Whatsapp" size={13.5} />{T.helpWa}</a></>}</span></p>}
 			{offered.length > 0 && (
 				<div className={`vehs${errors.tickets || err ? ' err' : ''}`} role="radiogroup" aria-label={T.chooseVehicle} aria-describedby={err ? 'veh-err' : undefined}>
 					{offered.map(({ v, r }) => {
@@ -1038,11 +1054,11 @@ function VehicleCards({ draft, up, touch, errors, product, day, dis, helpWa }: P
 								{pics && <span className={`vc-img${v.imageUrl ? '' : ' none'}`} aria-hidden>{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <Ic n="Car" size={22} />}</span>}
 								<span className="two grow">
 									<b className="ell" title={v.name}>{v.name}</b>
-									<small><Ic n="People" size={11.5} />{T.upToSeats(v.maxPeople)}</small>
+									<small><Ic n="People" size={11.5} />{v.minCapacity ? T.capRange(v.minCapacity, v.maxPeople) : T.upToSeats(v.maxPeople)}</small>
 								</span>
 								<span className="vc-p">
 									<span className="num">{r.old !== null && <s>{money(r.old)}</s>}<b>{money(r.price)}</b></span>
-									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(r.from, r.to)}</small>
+									<small id={`veh-${v.id}`} className="vc-t num">{T.rowFor(Math.max(r.from, v.minCapacity ?? 1), r.to)}</small>
 								</span>
 							</label>
 						);
@@ -1179,8 +1195,24 @@ export function FormColumn(props: ColumnProps) {
 	);
 }
 
+type Line = { k: string; label: string; each: string | null; sum: string | null; langs?: { code: string; label: string }[] };
+/** A receipt line's label and its small part ("× €10 / person", or the guide's language flags), on one row: the name is
+ *  cut with … first (all of it in the tooltip). A language without a flag keeps the globe and its name. */
+function LineText({ l }: { l: Line }) {
+	const name = (x: { code: string; label: string }) => (x.code === 'other' ? x.label : T.guideLangName(x.code));
+	return (
+		<span className="ln-t">
+			<bdi className="ln-n" title={l.label}>{l.label}</bdi>
+			{l.langs ? <small className="ln-fl">{l.langs.map((x) => (GUIDE_FLAG[x.code]
+				? <span key={x.code} className="ln-f" title={name(x)}><Flag iso={GUIDE_FLAG[x.code]} /><span className="sr-only">{name(x)}</span></span>
+				: <span key={x.code} className="ln-f ln-g" title={name(x)}><Ic n="Global" size={11} v="Linear" /><bdi>{name(x)}</bdi></span>))}</small>
+				: l.each && <small className="ln-e"><bdi>{l.each}</bdi></small>}
+		</span>
+	);
+}
+
 /** The price lines (people, then the paid add-ons): the receipt and the price details of step 3. */
-function priceLines(product: Product, draft: Draft, day: DayAvailability | null) {
+function priceLines(product: Product, draft: Draft, day: DayAvailability | null, flags = true) {
 	// An option closed or sold out that day: no price lines (step 1 says why).
 	if (day?.status === 'open' && optionDay(draft.optionId, day) !== 'open') return [];
 	const money = moneyFmt(product.currency);
@@ -1190,7 +1222,7 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 	if (!optionOf(draft, product) && product.options.length > 1) return [];
 	// A vehicle option: the server's lines ("Seats (Van)" 6 × €12, "Travelers (Van)").
 	const ranged = !rule && !!optionOf(draft, product)?.priceRanges?.length;
-	const lines: { k: string; label: string; each: string | null; sum: string | null }[] = rule
+	const lines: Line[] = rule
 		? (v ? vehicleLines(rule, v, seatCount(draft), draft.optionId, day) ?? [] : []).map((l) => ({
 			k: l.key, label: l.label, each: l.perVehicle ? T.peopleN(l.count) : `${l.count} × ${money(l.unit)}`, sum: money(l.amount) }))
 		: typesOf(product, draft.optionId).filter((p) => draft.tickets[p.code]).map((p) => {
@@ -1211,8 +1243,11 @@ function priceLines(product: Product, draft: Draft, day: DayAvailability | null)
 		// Batch 19: the safety items, before the guide and the add-ons: "Child seat × 2  €10".
 		for (const x of chosenSafety(draft, product)) lines.push({ k: `s-${x.item.kind}`, label: x.item.name, each: `× ${x.n}`, sum: x.amount > 0 ? money(x.amount) : T.free });
 		// Owner, 25 Dec: "Local guide EN · FR  €25" (or "· Included").
-		if (g) lines.push({ k: 'guide', label: T.guideLine(g.name || T.guideT(g.type)), each: guideLangsOf(draft, product).map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
-		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)}` : null, sum: money(addOnAmount(a, draft)) });
+		// Owner, 31 Dec: the chosen language's flag (the guide tiles' SVG flags), unless the settings turn it off.
+		const gl = guideLangsOf(draft, product);
+		if (g) lines.push({ k: 'guide', label: T.guideLine(g.name || T.guideT(g.type)), each: flags && gl.length ? null : gl.map((l) => (l.code === 'other' ? l.label : l.code.toUpperCase())).join(' · ') || null, langs: flags && gl.length ? gl : undefined, sum: g.included ? T.guideIncluded : money(g.price ?? 0) });
+		// Owner, 31 Dec: a per-person extra says so ("Lunch × €10 / person"); per booking / group: no tag.
+		for (const a of chosenAddOns(draft, product)) lines.push({ k: `a-${a.id}`, label: a.name, each: a.pricing === 'perPerson' && !a.peoplePrices && a.price !== null ? `× ${money(a.price)} ${T.perPersonTag}` : null, sum: money(addOnAmount(a, draft)) });
 	}
 	return lines;
 }
@@ -1232,7 +1267,7 @@ function pickupText(product: Product, draft: Draft): string {
 function dropoffText(draft: Draft, rule: PickupRule): string {
 	const z = pickupZone(rule, draft.dropoff);
 	if (!z) return T.dropoffLine(T.dropoffNone);
-	return T.dropoffLine(draft.dropoff?.address?.trim() || T.pickupOnMap(String(z.ringKm)).toLowerCase());
+	return T.dropoffLine(draft.dropoff?.address?.trim() || lower1(T.pickupOnMap(String(z.ringKm))));
 }
 
 /** When lines: option, time · length, people, pickup, drop-off. */
@@ -1281,7 +1316,10 @@ export interface PromoUi {
 	onRemove: () => void;
 	disabled?: boolean;
 }
-const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+/** Owner, 31 Dec (languages): a text that continues a sentence starts in lower case, but German nouns keep their
+ *  capital letter (lower-casing the whole text broke "Stunden"). */
+const lower1 = (t: string) => (uiLang() === 'de' ? t : t.charAt(0).toLocaleLowerCase(intlLocale()) + t.slice(1));
+const promoDate = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' }); }; // owner, 31 Dec: in the form's language
 
 /** Batch 17 (f23): the applied promo, one of the receipt's lines: "Promo SUMMER10 −10%  ×   −€7.44". */
 function PromoLine({ promo, off, money, onRemove, disabled }: { promo: Promo; off: number; money: (n: number) => string; onRemove: () => void; disabled?: boolean }) {
@@ -1331,7 +1369,7 @@ function FreeLine({ product, draft, short }: { product: Product; draft: Draft; s
 	const h = product.freeCancellationHours;
 	if (!h) return null;
 	const until = freeUntil(draft, product);
-	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : T.trustCancelS(h).toLowerCase()}</span></span>;
+	return <span className="free"><Ic n="ShieldTick" v="Bold" size={14.5} />{T.freeCancelShort} <span>{until ? T.until(short ? until.replace(/,.*$/, '') : until) : lower1(T.trustCancelS(h))}</span></span>;
 }
 
 /** Batch 19: the safety items' icons (fixed per kind): a car child seat with its harness, a booster cushion. */
@@ -1568,7 +1606,9 @@ function AddOns({ draft, product, disabled, onToggle }: { draft: Draft; product:
  *  The header shows the product's main image (product.imageUrl), else a tint, with the name on it.
  *  Batch 12: steps 1-2 end with "Next"; on step 3, "Edit" next to the step-1 part and the step-2 part opens those
  *  fields in a sheet (no going back), and a lower day price shows the old total struck through. */
-export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay }: {
+export function Summary({ product, brand, draft, day, loading, sending, failed, onSend, inSheet, pay, stepNo = 3, onNext, onEdit, skip2, blocked, tickets, promo, onlinePay, guideFlag = true }: {
+	/** Owner, 31 Dec: formSettings.guideFlagOnReceipt (the guide language's flag on the receipt). */
+	guideFlag?: boolean;
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending?: boolean; failed?: SendNotice; onSend?: () => void; inSheet?: boolean; pay?: PayInfo | null;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void; skip2?: boolean; blocked?: boolean;
 	/** Owner, 23 Dec: steps 1–2 (desktop): the people are chosen here (the Tickets block with − N +). */
@@ -1581,7 +1621,7 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 	const money = moneyFmt(product.currency);
 	const est = loading ? null : estimateTotal(draft, product, day);
 	const base = loading ? null : estimateTotal(draft, product, null);
-	const lines = loading ? [] : priceLines(product, draft, day);
+	const lines = loading ? [] : priceLines(product, draft, day, guideFlag);
 	const edit = stepNo === 3 && onEdit && !loading;
 	// Batch 17: the applied promo: what it takes off the total, and its line among the receipt's lines.
 	const off = est !== null && draft.promo ? promoOff(est, draft.promo) : 0;
@@ -1597,12 +1637,12 @@ export function Summary({ product, brand, draft, day, loading, sending, failed, 
 					{tickets && !inSheet && stepNo < 3 && !loading ? <TicketsBox draft={draft} product={product} day={day} {...tickets} extra={promoLine} cars={stepNo >= 2} /> : lines.length > 0 && (
 						<div className="lines">
 							{edit && <div className="lines-h"><b>{T.secTickets}</b><button type="button" className="sum-edit" onClick={() => onEdit('tickets')} aria-label={T.editTickets}><Ic n="Edit2" size={12.5} />{T.edit}</button></div>}
-							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><span><bdi>{l.label}</bdi> {l.each && <small><bdi>{l.each}</bdi></small>}</span><span className="num">{l.sum ?? '—'}</span></div>)}
+							{lines.map((l) => <div key={l.k} className="ln" data-k={l.k}><LineText l={l} /><span className="num">{l.sum ?? '—'}</span></div>)}
 							{promoLine}
 						</div>
 					)}
 					{promo && !promo.promo && !loading && <PromoField ui={promo} money={money} total={est} />}
-					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s>{money(afterPromo(est, draft.promo))}</> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
+					<div className="tot"><span>{T.estTotal}</span><b className="num">{off > 0 && est !== null ? <><s>{money(base !== null && base > est ? base : est)}</s><bdi>{money(afterPromo(est, draft.promo))}</bdi></> : <>{est !== null && base !== null && base > est && <s>{money(base)}</s>}{est !== null ? money(est) : '—'}</>}</b></div>
 					{/* Owner, 24 Dec: the lower day price right under the estimated total. */}
 					{!loading && <Perks product={product} draft={draft} day={day} part="low" />}
 					<small className="tot-n">{loading ? '\u2800\u2800\u2800\u2800\u2800 '.repeat(9).trim() : pay && pay.choice ? T.paySum(money(pay.now), pay.full - pay.now > 0 ? money(Math.round((pay.full - pay.now) * 100) / 100) : null) : pay ? null /* no amount picked yet: nothing to say here (the message is under the amounts) */ : onlinePay ? (!optionOf(draft, product) ? T.payChooseFirst : vehicleRule(draft, product) && !chosenVehicle(draft, product, day) ? T.payChooseCar : null /* owner, 31 Dec: an option is chosen: say what's missing, or nothing */) : T.sumNote}</small>
@@ -1658,7 +1698,7 @@ export function EditSheet({ kind, draft, onSave, onClose, product, settings, mon
 				<div className="sheet-h"><h3>{kind === 'when' ? T.editWhen : T.editTickets}</h3><button type="button" className="x" onClick={onClose} aria-label={T.close}><Ic n="CloseCircle" size={20} /></button></div>
 				<div className="edit-b">{kind === 'when' ? <WhenFields {...fp} /> : <><GroupSize {...fp} /><PeopleRows {...fp} /><ExtraFields {...fp} /></>}</div>
 				<div className="edit-f">
-					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}{money(afterPromo(est, tmp.promo))}</> : '—'}</b></span>
+					<span className="two"><small>{T.estTotal}</small><b className="num">{est !== null ? <>{tmp.promo && promoOff(est, tmp.promo) > 0 && <s>{money(est)}</s>}<bdi>{money(afterPromo(est, tmp.promo))}</bdi></> : '—'}</b></span>
 					<button type="button" className="btn-ghost2" onClick={onClose}>{T.cancel}</button>
 					<button type="button" className="btn-main" onClick={save}>{T.save}</button>
 				</div>
@@ -1711,7 +1751,8 @@ export function PhoneHero({ product, draft, loading }: { product: Product; draft
 }
 
 /** Phone: the sticky bottom bar (total, "View details", Send) and the details sheet. */
-export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo, onlinePay }: {
+export function PhoneBar({ product, brand, draft, day, loading, sending, onSend, pay, blocked, stepNo = 3, onNext, onEdit, hold, promo, onlinePay, guideFlag = true }: {
+	guideFlag?: boolean;
 	product: Product; brand: Brand; draft: Draft; day: DayAvailability | null; loading?: boolean; sending: boolean; onSend: () => void; pay?: PayInfo | null; blocked?: boolean;
 	stepNo?: StepNo; onNext?: () => void; onEdit?: (k: EditKind) => void;
 	/** Batch 16: the spot hold line (up = its popover opens upward). */
@@ -1735,7 +1776,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 				{hold?.(true)}
 				<span className="two">
 					{/* Batch 17: after the promo, the old total struck above the new one (f23). */}
-					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</> : '—'}</b>
+					<b className="num">{est !== null ? <>{draft.promo && promoOff(est, draft.promo) > 0 && <s>{moneyFmt(product.currency)(est)}</s>}<bdi>{moneyFmt(product.currency)(afterPromo(est, draft.promo))}</bdi></> : '—'}</b>
 					<button type="button" className="vd" onClick={() => setSheet(true)} disabled={loading} aria-haspopup="dialog">{T.viewDetails}<Ic n="ArrowUp2" size={11.5} /></button>
 				</span>
 				{stepNo < 3 && onNext ? <button type="button" className="btn-main" disabled={loading} onClick={onNext}>{T.next}<Ic n="ArrowRight2" size={14.5} /></button>
@@ -1748,7 +1789,7 @@ export function PhoneBar({ product, brand, draft, day, loading, sending, onSend,
 						<span className="grab" aria-hidden />
 						<div className="sheet-h"><h3>{T.yourBooking}</h3><button type="button" className="x" onClick={() => setSheet(false)} aria-label={T.close} autoFocus><Ic n="CloseCircle" size={20} /></button></div>
 						{hold?.(false)}
-						<Summary product={product} brand={brand} draft={draft} day={day} inSheet pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
+						<Summary product={product} brand={brand} draft={draft} day={day} inSheet guideFlag={guideFlag} pay={pay} stepNo={stepNo} onEdit={onEdit ? (k) => { setSheet(false); onEdit(k); } : undefined} promo={promo} onlinePay={onlinePay} />
 					</div>
 				</>
 			)}

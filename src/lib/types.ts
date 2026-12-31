@@ -22,7 +22,7 @@ export interface CategoryRef {
 export interface SafetyItem { kind: 'booster' | 'child_seat'; name: string; price: number; maxQuantity: number }
 
 /** Owner, 23 Dec: an option's itinerary (server options[].itinerary): the stops in order and the stored road route
- *  (decoded polyline; null = straight lines between the stops). */
+ *  (decoded polyline; null = no real road: pins only, never a straight line). */
 export interface Itinerary { stops: { name: string; lat: number; lng: number }[]; route: [number, number][] | null }
 
 export interface ProductOption {
@@ -33,6 +33,8 @@ export interface ProductOption {
 	ribbon?: string | null;
 	/** Owner, 30 Dec: the ribbon's own colour "#rrggbb" (null = today's green) and font (one of the 16; null = the form's). */
 	ribbonColor?: string | null;
+	/** Owner, 31 Dec: the ribbon's text colour ("#rrggbb"); null = dark or light words by contrast with the ribbon. */
+	ribbonTextColor?: string | null;
 	ribbonFont?: FontKey | null;
 	/** The itinerary map on step 1; null / left out = no stops with a place, no map. */
 	itinerary?: Itinerary | null;
@@ -101,6 +103,8 @@ export interface VehicleCard {
 	id: string; // vehicleClassId
 	name: string;
 	maxPeople: number; // the vehicle class capacity
+	/** Owner, 31 Dec: the fewest people the car takes (vehicle class "Min passengers"); null = no rule. Under it: hidden. */
+	minCapacity?: number | null;
 	/** Owner, 24 Dec: the vehicle class's cover image (Transfer settings › Vehicle classes); null = none. */
 	imageUrl?: string | null;
 	price: number; // the cheapest row (the whole vehicle)
@@ -209,6 +213,8 @@ export interface FormSettings {
 	languages: string[]; // contact.languages (ISO codes); the first is the fallback
 	allowPasteConfirmEmail: boolean; // contact.allowPasteConfirmEmail
 	helpWhatsapp: string | null; // help.whatsappNumber (digits). null: no WhatsApp buttons
+	/** Owner, 31 Dec: formSettings.guideFlagOnReceipt: the chosen guide language's flag on the receipt (left out = true). */
+	guideFlagOnReceipt?: boolean;
 	/** Batch 11: online payment (Stripe) on and set up on the server. Left out = "Send request", as before. */
 	/** Batch 14 (design/batch-14/onpage-payment-contract.md): `publishableKey` (pk_…) to pay on the page with Stripe's
 	 *  Payment Element, and Stripe's `mode`. No key: the old way (Stripe's own page). */

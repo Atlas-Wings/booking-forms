@@ -61,11 +61,17 @@ const PICKUP_PLACES: PickupRule = {
 		{ id: 'pl_palm', name: 'Palmeraie, your hotel', lat: 31.6738, lng: -7.9663, price: 8 },
 	],
 };
-// Owner, 23 Dec: two options with different itineraries (the half-day option has none: no map). Straight lines in
-// the mock (the server sends a stored road route as an encoded polyline).
+// Owner, 23 Dec: two options with different itineraries (the half-day option has none: no map). Owner, 31 Dec (real
+// roads): the group option has a winding stand-in road through its stops (like a stored OSRM road); the private option
+// has none (pins only, never a straight line). ?mock_road=off: no road on either.
+const roadVia = (st: { lat: number; lng: number }[]): [number, number][] => st.slice(1).flatMap((b, i) => {
+	const a = st[i];
+	return Array.from({ length: 24 }, (_, k) => { const t = k / 24, w = Math.sin(t * Math.PI * 3) * 0.012; return [a.lat + (b.lat - a.lat) * t + w, a.lng + (b.lng - a.lng) * t - w] as [number, number]; });
+}).concat([[st[st.length - 1].lat, st[st.length - 1].lng]]);
 const IT_GROUP: Itinerary = { route: null, stops: [
 	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Tahanaout market', lat: 31.3536, lng: -7.9516 },
 	{ name: 'Berber house, Aghbalou', lat: 31.3283, lng: -7.7487 }, { name: 'Setti Fatma waterfalls', lat: 31.2257, lng: -7.675 }] };
+if (!(typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_road') === 'off')) IT_GROUP.route = roadVia(IT_GROUP.stops);
 const IT_PRIVATE: Itinerary = { route: null, stops: [
 	{ name: 'Marrakech (pickup)', lat: 31.6295, lng: -7.9811 }, { name: 'Agafay viewpoint', lat: 31.4529, lng: -8.1676 },
 	{ name: 'Asni village', lat: 31.2465, lng: -7.98 }, { name: 'Imlil', lat: 31.1367, lng: -7.9196 }, { name: 'Lunch by the river, Ourika', lat: 31.3283, lng: -7.7487 }] };
@@ -81,6 +87,10 @@ const GUIDE_SALE = typeof location !== 'undefined' && new URLSearchParams(locati
 // Youssef with an extra, a 60-letter name, an 80-letter extra, Nadia with 6 languages.
 const GL = (codes: string[], other?: string) => codes.map((c) => ({ code: c, label: c === 'other' ? other ?? 'Other' : ({ en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', ar: 'Arabic' } as Record<string, string>)[c] }));
 const MG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_guides') : null;
+// Owner, 31 Dec: ?mock_langs=en,de,it,pt,nl = the languages switched on in Form settings (in that order).
+const MLANGS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_langs') ? new URLSearchParams(location.search).get('mock_langs')!.split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2}$/.test(x)) : null;
+const MMIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock_min') === 'off';
+const MRIB = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mock_rib') : null;
 const MOCK_GUIDES = (() => {
 	if (!MG) return null;
 	const local = { id: 'g-local', name: null, extra: null, type: 'local', included: false, price: 25, languages: GL(['en']) };
@@ -128,9 +138,14 @@ const PRODUCTS: Record<string, Product> = {
 			{ id: 'opt_whole', name: 'Private vehicle', description: 'The whole vehicle for your group, one price.',
 				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00', '18:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
 				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [
+					// owner, 31 Dec (min passengers): the spec's example, a minibus for 8 to 14 people (?mock_min=off: no minimum)
 					{ vehicleClassId: 'vc_car', name: 'Car', maxPeople: 4, price: 40, imageUrl: IMG_CAR },
-					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 8, price: 80, imageUrl: IMG_VAN },
-					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 16, price: 140 }] }) },
+					{ vehicleClassId: 'vc_van', name: 'Van', maxPeople: 7, price: 80, imageUrl: IMG_VAN },
+					{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 14, minCapacity: MMIN ? null : 8, price: 140 }] }) },
+			// Owner, 31 Dec (min passengers): only a minibus for 8 to 14: under 8 people, "This trip is for 8 people or more."
+			{ id: 'opt_bus', name: 'Group minibus', description: 'One minibus for your group of 8 to 14.',
+				durationMinutes: 35, startTimes: ['08:00', '10:00', '14:00'], prices: {}, included: ['Meet and greet at arrivals', 'Private driver'], notIncluded: ['Tips'],
+				vehicles: mapVehicles({ mode: 'byVehicle', vehicles: [{ vehicleClassId: 'vc_bus', name: 'Minibus', maxPeople: 14, minCapacity: MMIN ? null : 8, price: 160 }] }) },
 		].map((o) => ({ ...o, dropoff: DROPOFF_RINGS, prices: (o.vehicles ? Object.fromEntries(o.vehicles.vehicles.map((v) => [v.id, v.price])) : o.prices) as Record<string, number> })) as ProductOption[],
 		peopleTypes: [{ code: 'traveler', label: 'Traveler', minAge: null, maxAge: null, minCount: 1, maxCount: 16, countsInSeats: true }], capacity: { minPeople: 1, maxPeople: 16 }, freeCancellationHours: 24, pickup: { available: true, note: null }, imageUrl: null, addOns: [],
 	},
@@ -148,7 +163,8 @@ const PRODUCTS: Record<string, Product> = {
 				included: ['Private vehicle and driver', 'Private guide', 'Lunch in a Berber house'], notIncluded: ['Drinks at lunch'] },
 			{ id: 'opt_half', pickup: PICKUP_RINGS, name: 'Half-day tour, no lunch', description: 'Back in Marrakech by 14:00. Shared minivan.', durationMinutes: 300,
 				startTimes: ['08:00', '09:30'], prices: { adult: 15, child: 9, infant: 0 },
-				ribbon: 'Best value', ribbonColor: '#7c3aed', ribbonFont: 'montserrat',
+				// owner, 31 Dec: its own text colour (gold words on the purple); ?mock_rib=green = no ribbon colour (the text colour on the default green)
+				ribbon: 'Best value', ribbonColor: MRIB === 'green' ? null : '#7c3aed', ribbonTextColor: '#fde68a', ribbonFont: 'montserrat',
 				...GUIDES_OPT, // owner, 25 Dec (Local guide): a guide for sale, 5 languages; ?mock_guide=included | off; 30 Dec: ?mock_guides=1|3|10|incl
 				included: ['Hotel or riad pickup and drop-off', 'English or French speaking guide'], notIncluded: ['Lunch', 'Tips'] },
 			// Sync with the back office (22 Dec): open hours (no start times): come any time in the windows.
@@ -200,7 +216,7 @@ export function mockFormOff(onLoad: boolean, holdToken: string | null = null): F
 	if (m === 'hold' && (onLoad || !offHoldMade || mockHoldLive(holdToken))) return null;
 	if (m !== '1' && m !== 'later' && m !== 'hold') return null;
 	if (m === 'later' && (onLoad || !offLoaded)) { if (onLoad) offLoaded = true; return null; }
-	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
+	return { brand: BRANDS.find((b) => b.id === (sp().get('aw_brand') ?? 'brd_ATLAS')) ?? DEFAULT_BRAND, look: DEFAULT_LOOK, languages: MLANGS ?? ['en', 'fr', 'es', 'ar'], helpWhatsapp: sp().get('mock_wa') === '0' ? null : '212600000000' };
 }
 /** Dev-only switches. Always empty in a production build. */
 export const mockScenario = (): string => (isDev ? sp().get('mock') ?? '' : '');
@@ -225,7 +241,8 @@ export async function mockGetForm(productId: string | null, brandId: string | nu
 	if (!found) return { status: 'noProduct', brand };
 	const product = withNotices(found); // 404 product_not_found / 410 product_inactive
 	const pay = mockPay();
-	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
+	// ?mock_flag=off: no guide flag on the receipt (owner, 31 Dec)
+	const settings: FormSettings = { ...DEFAULT_SETTINGS, ...(MLANGS ? { languages: MLANGS } : {}), ...(isDev && sp().get('mock_wa') === '1' ? { helpWhatsapp: '212600000000' } : {}), ...(isDev && sp().get('mock_flag') === 'off' ? { guideFlagOnReceipt: false } : {}), payment: pay === 'off' ? null : { available: true, timeToPayMinutes: 30, holdMinutes: 15, publishableKey: null, mode: 'test' } };
 	const imageUrl = isDev && sp().get('mock_img') === '0' ? null : product.imageUrl;
 	const payment: PaymentRule | null = pay === 'none' ? null : product.id === 'prd_ourika' ? { depositType: 'percent', depositValue: 30, allowFullPayment: true } : { depositType: 'fixed', depositValue: 10, allowFullPayment: false };
 	return { status: 'ok', config: { brand, product: { ...product, name: product.name || productName || product.id, imageUrl, payment }, settings } };

@@ -3,8 +3,8 @@
 // The parent (BookingApp) drives the flow through `CardPay`: check the card fields before the booking is sent (no
 // booking for a half-typed card), then confirm the PaymentIntent the server answers with, here on the page.
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import type { Stripe, StripeElements, StripeExpressCheckoutElement, StripePaymentElement } from '@stripe/stripe-js';
-import { T } from '../../config/copy';
+import type { Stripe, StripeElementLocale, StripeElements, StripeExpressCheckoutElement, StripePaymentElement } from '@stripe/stripe-js';
+import { T, uiLang } from '../../config/copy';
 import { getStripe } from '../../lib/stripe';
 import { stripeLook } from '../../lib/appearance';
 import type { PayChoice } from '../../lib/types';
@@ -64,7 +64,7 @@ export function PayOnPage({ pay, onChoice, cancelled, cardError, onCardError, ca
 								<span className={`radio${on ? ' on' : ''}`} />
 								<span className="two grow"><b>{k === 'full' ? T.payFull : T.payDeposit}</b><small>{r > 0 ? T.payRest(money(r)) : T.payNoRest}</small></span>
 								{/* Batch 17 (f29): the full price after a promo, the old one struck above it. */}
-								<b className="num ptg-a">{k === 'full' && pay.before ? <s>{money(pay.before)}</s> : null}{money(amt)}</b>
+								<b className="num ptg-a">{k === 'full' && pay.before ? <s>{money(pay.before)}</s> : null}<bdi>{money(amt)}</bdi></b>
 							</label>
 						);
 					})}
@@ -127,7 +127,7 @@ function StripeCard({ stripeKey, cardRef, amount, currency, disabled, onEdit }: 
 			if (!live) return;
 			if (!s || !box.current) { setState('fail'); return; }
 			stripe.current = s;
-			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook() });
+			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook(), locale: uiLang() as StripeElementLocale });
 			// Owner, 22 Dec: only the card number, expiry and security code (plus Apple Pay / Google Pay when the device has
 			// them). No Link ("Secure, fast checkout with Link", "Save my information": email, mobile, name): the form
 			// already has those. Name, email, phone and the country (from the phone field) are sent at confirm.
@@ -269,7 +269,7 @@ function StripeWallet({ kind, stripeKey, wallet, amount, currency, onAvail }: { 
 			if (!live) return;
 			if (!s || !box.current) { onAvail(false); return; }
 			stripe.current = s;
-			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook() });
+			const e = s.elements({ mode: 'payment', amount, currency: currency.toLowerCase(), allowedPaymentMethodTypes: ['card'], appearance: stripeLook(), locale: uiLang() as StripeElementLocale });
 			const apple = kind === 'apay';
 			const ece = e.create('expressCheckout', {
 				paymentMethods: { googlePay: apple ? 'never' : 'always', applePay: apple ? 'always' : 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },

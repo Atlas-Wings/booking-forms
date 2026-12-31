@@ -3,6 +3,10 @@
 import { AR } from './i18n/ar';
 import { ES } from './i18n/es';
 import { FR } from './i18n/fr';
+import { DE } from './i18n/de';
+import { IT } from './i18n/it';
+import { NL } from './i18n/nl';
+import { PT } from './i18n/pt';
 
 export const EN = {
 	secure: 'Secure booking',
@@ -211,6 +215,12 @@ export const EN = {
 	rowFor: (from: number, to: number) => (from === to ? `for ${from} ${from === 1 ? 'person' : 'people'}` : `for ${from}–${to} people`),
 	noVehicleT: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	noVehicleP: 'Choose fewer or more people, or another option.',
+	// Owner, 31 Dec (min passengers): the transfer form's words.
+	minPeopleT: (n: number) => `This trip is for ${n} people or more.`,
+	minPeopleP: 'Change the number of passengers:',
+	errVehicleFew: 'This car is for a bigger group. Choose another car.',
+	errTicketsFew: 'This trip needs more people. Change the number of passengers.',
+	capRange: (a: number, b: number) => `${a} to ${b}`,
 	fitNoVehicle: (n: number) => `No vehicle for ${n} ${n === 1 ? 'person' : 'people'}`,
 	vehiclePrice: 'Vehicle',
 	// Batch 15: travelers price ranges.
@@ -321,6 +331,10 @@ export const EN = {
 	pickupOnMap: (km: string) => `Pin on the map (${km} km zone)`,
 	pickupPriceLine: (z: string) => `Pickup (${z})`,
 	pickupZoneKm: (km: string) => `${km} km zone`,
+	// Owner, 31 Dec (map pins): the label of the pin on the pickup / drop-off map.
+	markPickup: 'Pickup',
+	markDropoff: 'Drop-off',
+	markPinned: 'Your pin',
 	errPickup: 'Choose your pickup point',
 	errPickupWhen: 'Choose a pickup option',
 	errPickupBad: 'This pickup point is not valid. Choose it again.',
@@ -392,6 +406,8 @@ export const EN = {
 	addOnsTitle: 'Enhance your experience', // the section title only (owner, 17 Dec); other labels keep "add-ons"
 	addOnsS: 'Make your trip even better. Each add-on is added to the total.',
 	addOnPerPerson: (price: string) => `${price} per person`,
+	// Owner, 31 Dec: the receipt's per-person extras: "Lunch × €10 / person".
+	perPersonTag: '/ person',
 	addOnPerGroup: (price: string) => `${price} for your group`,
 	addOnByType: 'Per person, price by age',
 	addOnRequired: 'Required',
@@ -547,9 +563,19 @@ export const EN = {
 export type Copy = typeof EN;
 
 /** The interface languages we have text for (the globe lists the ones also switched on in Form settings). */
-export type UiLang = 'en' | 'fr' | 'es' | 'ar';
-export const UI_LANGS: UiLang[] = ['en', 'fr', 'es', 'ar'];
-const PACKS: Record<UiLang, Copy> = { en: EN, fr: FR, es: ES, ar: AR };
+// Owner, 31 Dec: every language of Form settings works: German, Italian, (European) Portuguese and Dutch too.
+export type UiLang = 'en' | 'fr' | 'es' | 'ar' | 'de' | 'it' | 'pt' | 'nl';
+export const UI_LANGS: UiLang[] = ['en', 'fr', 'es', 'ar', 'de', 'it', 'pt', 'nl'];
+const PACKS: Record<UiLang, Copy> = { en: EN, fr: FR, es: ES, ar: AR, de: DE, it: IT, pt: PT, nl: NL };
+// A missing or wrongly shaped key fails the build (the page is rendered at build time, so this runs then) and every
+// dev load: never English shown silently.
+if (import.meta.env.SSR || import.meta.env.DEV) {
+	for (const [l, p] of Object.entries(PACKS)) {
+		const e = EN as unknown as Record<string, unknown>, q = p as unknown as Record<string, unknown>;
+		const bad = Object.keys(e).filter((k) => typeof q[k] !== typeof e[k] || (typeof e[k] === 'string' && e[k] !== '' && !q[k]));
+		if (bad.length) throw new Error(`Booking form text (${l}): missing or wrong keys: ${bad.join(', ')}`);
+	}
+}
 let current: Copy = EN;
 let currentLang: UiLang = 'en';
 /** The form's text in the current language (a missing key falls back to English). */
@@ -562,7 +588,7 @@ export function setUiLang(l: UiLang) { current = PACKS[l] ?? EN; currentLang = P
 export const uiLang = (): UiLang => currentLang;
 export const isRtl = (): boolean => currentLang === 'ar';
 /** The locale for dates, numbers and money (Arabic keeps Western digits, as Moroccan sites and prices do). */
-export const intlLocale = (): string => ({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES', ar: 'ar-MA-u-nu-latn' })[currentLang];
+export const intlLocale = (): string => ({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES', ar: 'ar-MA-u-nu-latn', de: 'de-DE', it: 'it-IT', pt: 'pt-PT', nl: 'nl-NL' })[currentLang];
 
 /** The flag shown next to each contact language (Arabic: Morocco). */
 export const LANGUAGE_FLAGS: Record<string, string> = {

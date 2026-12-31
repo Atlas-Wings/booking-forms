@@ -1569,3 +1569,109 @@ html:has(.bf.is-full) { scrollbar-gutter: auto; } .bf.is-full > main.one > :is(.
 .oc-why { display: block; font-size: calc(12 * var(--u)); font-weight: 500; color: var(--bad); line-height: 1.35; }
 /* The phone's ribbon only sits beside the name: the longer reason, on the row below, uses the ticket's full width. */
 @media (max-width: 767px) { .oc-wrap.has-rib .oc-why { margin-inline-end: calc(-1 * var(--ribw, calc(89 * var(--u)))); } }
+/* Owner, 31 Dec (car border): a chosen car or guide row has the chosen ticket's border (--bw 2u, the accent, the card's
+   corner), drawn INSIDE the row (no size change, the 4u gap stays, nothing moves when choosing) and above the picture's
+   panel (the row's padding keeps it clear of the picture). The light colour stays. Keyboard focus: a ring just inside it. */
+.vcard, .gd-opt { position: relative; }
+.vcard.on::after, .gd-opt.on::after { content: ""; position: absolute; inset: 0; z-index: 2; border: calc(2 * var(--u)) solid var(--brand); border-radius: var(--r-card); pointer-events: none; }
+.vcard.on:has(input:focus-visible), .gd-opt.on:has(.gd-oa input:focus-visible) { outline-offset: calc(-5 * var(--u)); }
+/* Owner, 31 Dec (receipt): a line on one row: the name is cut with … first; its small part (× €10 / person, the guide's
+   language flags) and the amount stay whole. A language without a flag: the globe and its name. */
+.ln > .ln-t { display: flex; align-items: baseline; gap: calc(4 * var(--u)); min-width: 0; }
+.ln-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-e { flex: none; white-space: nowrap; }
+.ln > .num { flex: none; white-space: nowrap; }
+.ln-fl { flex: none; display: inline-flex; align-items: center; gap: calc(4 * var(--u)); align-self: center; }
+.ln-f { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); white-space: nowrap; }
+.ln-fl .flag { width: calc(16 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2 * var(--u)); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); }
+.ln-g svg { color: var(--muted); }
+/* Owner, 31 Dec (Arabic total): an old (struck) price and the new one each keep their own direction and never mix. */
+s, .num bdi { unicode-bidi: isolate; }
+/* Owner, 31 Dec (calendar tag): the price tag, point included, stays INSIDE its date square, centred under the number
+   with an equal small space left and right, in every state and size. Tighter first (text, padding, point); "…" (the
+   full price in the tooltip and the button's label) only as the last safety. A tag never makes a column wider. */
+.cm-g { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cmd { min-width: 0; }
+.cmd .ptag.sm { transform: none; display: block; max-width: calc(100% - 4 * var(--u)); height: calc(12 * var(--u)); line-height: calc(12 * var(--u)); font-size: calc(8 * var(--u)); letter-spacing: -.01em;
+	padding: 0 calc(2.5 * var(--u)) 0 calc(6.5 * var(--u)); overflow: hidden; text-overflow: ellipsis; clip-path: polygon(calc(4.5 * var(--u)) 0, 100% 0, 100% 100%, calc(4.5 * var(--u)) 100%, 0 50%); }
+.cmd .ptag.sm::before { left: calc(2.75 * var(--u)); width: calc(2 * var(--u)); height: calc(2 * var(--u)); margin-top: calc(-1 * var(--u)); }
+@media (max-width: 360px) { .cmd .ptag.sm { font-size: calc(7.5 * var(--u)); letter-spacing: -.02em; padding: 0 calc(2 * var(--u)) 0 calc(4.75 * var(--u)); clip-path: polygon(calc(3.5 * var(--u)) 0, 100% 0, 100% 100%, calc(3.5 * var(--u)) 100%, 0 50%); max-width: calc(100% - 3 * var(--u)); } .cmd .ptag.sm::before { display: none; } }
+/* The phone: the tag never grows past what its square can hold (also at size 150): text capped to the screen width,
+   padding and point in em so they shrink with it. */
+@media (max-width: 767px) { .cmd .ptag.sm { font-size: min(calc(8 * var(--u)), 2.2vw); height: 1.5em; line-height: 1.5em; padding: 0 .3em 0 .8em; clip-path: polygon(.56em 0, 100% 0, 100% 100%, .56em 100%, 0 50%); max-width: calc(100% - 4px); }
+	.cmd .ptag.sm::before { display: block; left: .34em; width: .25em; height: .25em; margin-top: -.125em; } }
+@media (max-width: 360px) { .cmd .ptag.sm { font-size: min(calc(7.5 * var(--u)), 2.15vw); padding: 0 .26em 0 .62em; clip-path: polygon(.46em 0, 100% 0, 100% 100%, .46em 100%, 0 50%); max-width: calc(100% - 3px); } .cmd .ptag.sm::before { display: none; } }
+/* The "Full" pill (fr "Complet"…) obeys the same rule: inside its square, tighter first, "…" last (the button's label
+   and tooltip say it in full). */
+.cmd.full small.full-p { display: block; box-sizing: border-box; max-width: calc(100% - 4 * var(--u)); padding: 0 calc(3 * var(--u)); font-size: calc(9 * var(--u)); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) { .cmd.full small.full-p { font-size: min(calc(9 * var(--u)), 2.3vw); padding: 0 .3em; max-width: calc(100% - 3px); } }
+.cmd.full small.full-p { padding: 0 calc(2 * var(--u)); font-size: calc(8.5 * var(--u)); letter-spacing: -.02em; max-width: calc(100% - 2 * var(--u)); }
+@media (max-width: 767px) { .cmd.full small.full-p { font-size: min(calc(9 * var(--u)), 2.2vw); padding: 0 .22em; max-width: calc(100% - 2px); } }
+@media (min-width: 768px) { .cmd.full small.full-p { font-size: calc(8 * var(--u)); padding: 0 calc(1.5 * var(--u)); } }
+@media (min-width: 768px) { .cmd.full small.full-p { letter-spacing: -.035em; } }
+/* Owner, 31 Dec: the legend's "lower price" swatch is the tags' own colour (--good): its shape (with the tag's hole) is
+   a mask, its colour the same variable as the tags, so they can never differ. */
+.calm-f .lg.low { background: var(--good); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath fill-rule='evenodd' d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5ZM3.3 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z' fill='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11'%3E%3Cpath fill-rule='evenodd' d='M4.6 .5H13.8A1.7 1.7 0 0 1 15.5 2.2V8.8A1.7 1.7 0 0 1 13.8 10.5H4.6L.6 5.5ZM3.3 5.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z' fill='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* Owner, 31 Dec (big text size): at size 150 on a tablet the receipt took most of the page (480 px of 768) and the
+   left column was 160 px, the cards ran under it. The receipt now takes at most 45 % of the page; at the default
+   size its usual width is smaller, so nothing changes there (same rule as the transfer form, F3 8e1c902). */
+@media (min-width: 768px) { .wrap { grid-template-columns: minmax(0, 1fr) min(calc(342 * var(--u)), 45%); } }
+@media (max-width: 1080px) and (min-width: 768px) { .wrap { grid-template-columns: minmax(0, 1fr) min(calc(288 * var(--u)), 45%); } }
+/* The car cards follow their own width, not the window: when the list is narrower than 26em of its own text (only at
+   big sizes; the narrowest default list is about 28em), a card takes the phone's layout (picture left, name and price
+   in two rows, the radio right). */
+@media (min-width: 768px) {
+	.vehs { container-type: inline-size; }
+	@container (max-width: 26em) {
+		.vcard { display: grid; grid-template-columns: calc(124 * var(--u)) minmax(0, 1fr) auto; grid-template-areas: "img two radio" "img price radio"; align-items: center; column-gap: calc(12.5 * var(--u)); row-gap: calc(4 * var(--u)); padding: calc(12.5 * var(--u)) calc(7 * var(--u)); }
+		.vcard .vc-img { grid-area: img; width: calc(124 * var(--u)); height: calc(83 * var(--u)); }
+		.vcard .two { grid-area: two; align-self: end; } .vcard .vc-p { grid-area: price; align-self: start; text-align: left; align-items: flex-start; }
+		.vcard > .radio { grid-area: radio; margin-top: 0; align-self: center; }
+		.vcard:not(:has(.vc-p)) .two { grid-row: 1 / span 2; align-self: center; }
+		.vcard b { font-size: calc(16 * var(--u)); } .vcard .vc-p b { font-size: calc(17 * var(--u)); }
+	}
+}
+.aw-pin-hit { background: none; border: 0; cursor: grab; } .aw-pin-hit:active { cursor: grabbing; }
+/* Owner decision, 31 Dec (map pins V1): the itinerary's stops (lib/stopMarks.ts), in the marks layer (map-marks.css):
+   the small drop pin with the number, ink; the stop looked at in the accent; names in white chips. */
+.st-pin { position: absolute; z-index: 1; width: calc(28 * var(--u)); height: calc(34 * var(--u)); transform: translate(-50%, -100%); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .3)); }
+.st-pin .st-d { display: block; width: 100%; height: 100%; fill: #111418; }
+.st-pin.on { z-index: 3; } .st-pin.on .st-d { fill: var(--accent); }
+.st-pin b { position: absolute; left: 50%; top: calc(12.5 * var(--u)); transform: translate(-50%, -50%); color: #fff; font-size: calc(11.5 * var(--u)); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.st-pin.on b { color: var(--on-accent, #fff); }
+.st-chip { position: absolute; z-index: 2; height: calc(28 * var(--u)); max-width: calc(170 * var(--u)); display: flex; align-items: center; padding: 0 calc(10 * var(--u)); background: #fff; color: #1d1d1f; border-radius: calc(8 * var(--u) * var(--rk)); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .3), 0 0 0 1px rgba(0, 0, 0, .06); font-size: calc(12 * var(--u)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.st-chip.on { z-index: 4; }
+.aw-stop-hit { background: none; border: 0; }
+/* Owner, 31 Dec (big text, correction): a very narrow car list (under 18em of its own text: size 120 to 150 on a
+   tablet) puts the picture on top at full width, then name, seats and price in one column, the radio in the top
+   corner. A very narrow receipt (under 17em) puts a ticket row's − 2 + under its label. The narrowest lists at the
+   default size are about 28em and 20em: nothing changes there. */
+@media (min-width: 768px) {
+	@container (max-width: 18em) {
+		.vcard { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "img radio" "two two" "price price"; row-gap: calc(6 * var(--u)); padding: calc(11 * var(--u)); }
+		.vcard .vc-img { width: 100%; height: auto; aspect-ratio: 3 / 2; max-width: calc(210 * var(--u)); }
+		.vcard > .radio { align-self: start; }
+		.vcard .two, .vcard:not(:has(.vc-p)) .two { grid-row: auto; align-self: start; min-width: 0; }
+		.vcard .two b, .vcard .two small { white-space: normal; overflow-wrap: anywhere; }
+	}
+	.tbx { container-type: inline-size; }
+	@container (max-width: 17em) {
+		.tbx .tln { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label sum" "count count"; row-gap: calc(4 * var(--u)); }
+		.tbx .tln .tl { grid-area: label; } .tbx .tln .tls { grid-area: sum; } .tbx .tln .cnt.sm { grid-area: count; justify-self: start; }
+	}
+}
+/* Owner, 31 Dec (min passengers): "This trip is for 8 people or more." with the number of people right there. */
+.minp > span { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(9 * var(--u)); }
+.minp > span > b { flex-basis: 100%; }
+.minp-c { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); }
+/* Same calm box as the transfer form: neutral background, the accent icon, ink text (not a warning). */
+.seats-left.minp { background: var(--line-2); color: var(--ink); border-color: transparent; } .seats-left.minp > svg { color: var(--brand); }
+/* Owner, 31 Dec: the "for 8 people or more" box looks like the transfer form's (.zone-out.min-people, F3 9aa645b):
+   calm, a neutral line, a soft brand background, the people icon in the accent, dark text, the counter inside,
+   WhatsApp under it. No orange, no triangle. */
+.minp { display: flex; align-items: flex-start; gap: calc(11 * var(--u)); padding: calc(14.5 * var(--u)) calc(16 * var(--u)); border: 1px solid var(--line); border-radius: var(--r-card); background: color-mix(in oklab, var(--brand-soft) 45%, #fff); color: var(--text); font-size: calc(13 * var(--u)); }
+.minp > svg { flex: none; color: var(--brand); margin-top: calc(2 * var(--u)); }
+.minp > span > b { color: var(--ink); font-size: calc(14.5 * var(--u)); }
+.minp a { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); color: var(--brand-d); } .minp a svg { flex: none; }
+.minp > span > a { flex-basis: auto; width: 100%; }
+.minp .cb svg { color: inherit; margin: 0; }

@@ -40,6 +40,8 @@ export interface ServerForm {
 		tickets?: { maxPerBooking?: number; infantsCountTowardMax?: boolean };
 		contact?: { languages?: string[]; allowPasteConfirmEmail?: boolean };
 		help?: { whatsappNumber?: string | null };
+		/** Owner, 31 Dec: the guide language's flag on the receipt, at the top level (missing = on). */
+		guideFlagOnReceipt?: boolean | null;
 		payment?: { available?: boolean; timeToPayMinutes?: number; holdMinutes?: number; publishableKey?: string | null; mode?: string | null } | null;
 		/** Batch 16c: {accent "#RRGGBB", size 50..150 (steps of 5), font}. */
 		appearance?: { accent?: string; size?: number; font?: string } | null;
@@ -75,7 +77,7 @@ export interface ServerForm {
 				/** Owner, 23 Dec: the stops (name, lat, lng; the rest unused here) and the stored road route (encoded polyline). */
 				itinerary?: unknown;
 				/** Owner, 25 Dec: the ribbon text on the option's card (back office switch + text, at most 24); null = none. */
-				ribbon?: string | null; ribbonColor?: string | null; ribbonFont?: string | null }[];
+				ribbon?: string | null; ribbonColor?: string | null; ribbonTextColor?: string | null; ribbonFont?: string | null }[];
 		/** Batch 12: the product's add-ons (server name: extras). `required` is new; left out = false. */
 		extras?: { id?: string; name?: string; type?: string | null; pricing?: string; price?: number | null; required?: boolean;
 			peopleTypePrices?: { peopleType?: string; price?: number }[] | null }[] | null;
@@ -91,7 +93,7 @@ export interface ServerForm {
 type ServerPeople = { mode?: string;
 	types?: { code?: string; label?: string | null; minAge?: number | null; maxAge?: number | null; countsInSeats?: boolean }[] | null;
 	priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null;
-	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; price?: number | null;
+	vehicles?: { vehicleClassId?: string; name?: string | null; maxPeople?: number | null; minCapacity?: number | null; price?: number | null;
 		/** Owner, 24 Dec: the class's cover image, a same-site path (/api/public/vehicle-classes/{classId}/images/{imageId}) or null. */
 		imageUrl?: string | null;
 		priceRanges?: { from?: number; to?: number; price?: number; oldPrice?: number | null }[] | null }[] | null };
@@ -186,6 +188,8 @@ function mapOption(o: NonNullable<NonNullable<ServerForm['product']>['options']>
 		ribbon: str(o.ribbon).replace(/\s+/g, ' ').trim().slice(0, 24) || null,
 		// Owner, 30 Dec: the ribbon's colour and font; anything unknown = null (today's look).
 		ribbonColor: typeof o.ribbonColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.ribbonColor) ? o.ribbonColor.toLowerCase() : null,
+		// Owner, 31 Dec: the ribbon's own text colour, read strictly like its colour (null = by contrast, as before).
+		ribbonTextColor: typeof o.ribbonTextColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.ribbonTextColor) ? o.ribbonTextColor.toLowerCase() : null,
 		ribbonFont: typeof o.ribbonFont === 'string' && o.ribbonFont in FONTS ? (o.ribbonFont as FontKey) : null,
 		// Batch 15: travelers price ranges ("from 3 tickets: €90 each"); unusable ranges = the single price.
 		priceRanges: o.people?.mode === 'travelers' ? mapRanges(o.people.priceRanges) : null,
@@ -233,7 +237,7 @@ export function mapVehicles(p: ServerPeople | null | undefined, apiBase = ''): V
 			if (price === null || !(price > 0)) continue;
 			ranges = [{ from: 1, to: cap, price, oldPrice: null }];
 		}
-		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, imageUrl: imageUrl(v.imageUrl, apiBase), price: Math.min(...ranges.map((r) => r.price)), ranges });
+		vehicles.push({ id: str(v.vehicleClassId), name: str(v.name, T.vehicleDefault).slice(0, 80), maxPeople: cap, minCapacity: whole(v.minCapacity) && v.minCapacity >= 1 && v.minCapacity <= cap ? v.minCapacity : null, imageUrl: imageUrl(v.imageUrl, apiBase), price: Math.min(...ranges.map((r) => r.price)), ranges });
 	}
 	if (!vehicles.length) return null;
 	vehicles.sort((a, b) => a.price - b.price);
@@ -334,6 +338,8 @@ function mapSettings(s: ServerForm['formSettings']): FormSettings {
 		languages: langs.length ? langs : D.languages,
 		allowPasteConfirmEmail: typeof c?.allowPasteConfirmEmail === 'boolean' ? c.allowPasteConfirmEmail : D.allowPasteConfirmEmail,
 		helpWhatsapp: str(s?.help?.whatsappNumber).replace(/\D/g, '') || null,
+		// Owner, 31 Dec: only a real false turns the flag off.
+		guideFlagOnReceipt: s?.guideFlagOnReceipt !== false,
 		look: parseLook(s?.appearance),
 	};
 }
@@ -393,9 +399,9 @@ type Msg = string;
 const REASONS: Record<string, { field: string | ((code: string) => string); text: Record<string, Msg> }> = {
 	date: { field: 'date', text: { required: T.errDate, invalid: T.errDate, too_soon: T.errDateSoon, too_far: T.errDateFar, closed: T.errDayClosed, full: T.errDayFull } },
 	time: { field: 'time', text: { required: T.errTime, invalid: T.errTime, not_offered: T.errTimeList } },
-	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle } },
+	tickets: { field: 'tickets', text: { none: T.errTickets, invalid: T.errTicketsBad, under_min: T.errTicketsMin, over_max: T.errTicketsMax, not_enough_seats: T.errSeats, no_vehicle_fits: T.errNoVehicle, too_few_people: T.errTicketsFew } },
 	// Batch 18: the chosen vehicle (shown under the people and the vehicles, like tickets).
-	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall } },
+	vehicle: { field: 'tickets', text: { not_offered: T.errVehicleGone, too_small: T.errVehicleSmall, too_few_people: T.errVehicleFew } },
 	fullName: { field: 'fullName', text: { required: T.errName, too_long: T.errNameLong } },
 	note: { field: 'note', text: { too_long: T.errNoteLong } },
 	// Batch 19: the safety items (step 2).
@@ -471,13 +477,14 @@ export function decodePolyline(enc: string): [number, number][] {
 /** options[].itinerary {stops[{name, lat, lng, …}], route{geometry}} → the stops that have a place (in order) and the
  *  road line. No stop with a place → null (no map). */
 function mapItinerary(raw: unknown): Itinerary | null {
-	const it = raw as { stops?: { name?: unknown; lat?: unknown; lng?: unknown }[]; route?: { geometry?: unknown } | null } | null;
+	const it = raw as { stops?: { name?: unknown; lat?: unknown; lng?: unknown }[]; route?: { geometry?: unknown; source?: unknown } | null } | null;
 	if (!it || !Array.isArray(it.stops)) return null;
 	const stops = it.stops
 		.filter((x) => x && finite(x.lat) && finite(x.lng) && Math.abs(x.lat as number) <= 90 && Math.abs(x.lng as number) <= 180)
 		.slice(0, 30)
 		.map((x) => ({ name: str(x.name).slice(0, 80), lat: x.lat as number, lng: x.lng as number }));
 	if (!stops.length) return null;
-	const g = typeof it.route?.geometry === 'string' ? decodePolyline(it.route.geometry) : [];
+	// Owner, 31 Dec (real roads): only a real road is drawn; a "straight" route (straight segments) is no road.
+	const g = typeof it.route?.geometry === 'string' && it.route.source !== 'straight' ? decodePolyline(it.route.geometry) : [];
 	return { stops, route: g.length >= 2 ? g : null };
 }
